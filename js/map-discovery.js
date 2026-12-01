@@ -120,6 +120,8 @@ export function mountMapDiscovery(root,results,onSelect,onFilter){
       if(focus)reset();
       else if(changed)render();
     },
+    closeResults(){dismissed=true;browse='';render();},
+    clearProgress(){inProgress=false;render();},
     dispose(){controller.abort();}
   };
 }

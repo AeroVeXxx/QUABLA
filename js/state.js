@@ -36,7 +36,7 @@ function normalize(value){
       collectionIds.add(c.id); return [{id:c.id,name:cleanText(c.name,100).trim(),articles:unique(c.articles,validId)}];
     }),
     recent:unique(value.recent,q=>typeof q==='string' && q.length>0 && q.length<=120,9),
-    camera:record(value.camera)?{x:bounded(value.camera.x,-1e6,1e6,0),y:bounded(value.camera.y,-1e6,1e6,0),z:bounded(value.camera.z,.10,7,1),layout:Number.isInteger(value.camera.layout)?value.camera.layout:0}:null,
+    camera:record(value.camera)?{x:bounded(value.camera.x,-1e6,1e6,0),y:bounded(value.camera.y,-1e6,1e6,0),z:bounded(value.camera.z,.10,7,1),layout:Number.isInteger(value.camera.layout)?value.camera.layout:0,mode:value.camera.mode==='topics'?'topics':'detail'}:null,
     prefs:{theme:themes.includes(p.theme)?p.theme:defaults.prefs.theme,font:bounded(p.font,16,30,20),leading:bounded(p.leading,1.35,2.16,1.72),width:bounded(p.width,49,86,71),focus:p.focus===true,compact:p.compact===true}
   };
 }

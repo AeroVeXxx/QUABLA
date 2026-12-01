@@ -6,7 +6,7 @@ import {mapCards} from './map-visuals.js';
 import {defaultTopic,preferredTopic,topicConnections} from './topic-network.js';
 import {mountMapDiscovery} from './map-discovery.js';
 import {mountTopicRelations} from './topic-relations-view.js';
-import {drawTopicPlane,mapTopics,matchesTopic,topicBounds,topicLabelsScale,topicPoint} from './map-topic-plane.js';
+import {drawTopicPlane,layoutTopicPlane,mapTopics,matchesTopic,topicLabelsScale} from './map-topic-plane.js';
 import {readingControls} from './reading-status.js';
 import {mountProgressNodes,mountProgressPanel,updateProgressButtons} from './topic-progress.js';
 const e=escape;
@@ -24,17 +24,21 @@ export function renderMap(root,parameters,openFind){
   '<aside id="map-tree" class="map-tree" aria-label="Дерево знань" hidden><div class="map-tree-head"><h2>Дерево знань</h2>'+iconButton('close','Закрити дерево','map-tree-close')+'</div><div class="map-tree-body"></div></aside>'+
   '<div class="map-bottom"><div class="map-tools">'+iconButton('minus','Зменшити масштаб','map-out')+'<output id="scale-label" aria-label="Масштаб"></output>'+iconButton('plus','Збільшити масштаб','map-in')+iconButton('reset','Повернути камеру до огляду','map-reset')+'</div>'+
   '<button type="button" class="btn small map-topic-back" data-map="topic-back" hidden>'+icon('map')+'До карти тем</button><canvas class="minimap" tabindex="0" role="button" aria-label="Мінікарта. Enter повертає до огляду"></canvas></div>'+
-  '<div class="map-selection map-spatial-selection" hidden><span></span>'+iconButton('catalog','Прогрес читання теми','spatial-progress')+iconButton('close','Зняти виділення','spatial-clear')+'</div>'+
+  '<div class="map-selection map-spatial-selection" hidden><span class="map-selected-name"></span><button type="button" class="btn small map-selected-articles" data-action="spatial-articles" aria-label="Відкрити статті вибраної теми" aria-controls="map-spatial-progress">'+icon('catalog')+'Статті теми</button>'+iconButton('close','Зняти виділення','spatial-clear')+'</div>'+
   '<p class="map-progress-empty" role="status" hidden>Немає початих незавершених тем.</p>'+
-  '<aside class="map-panel" aria-label="Вміст вибраного вузла" hidden></aside><aside id="map-spatial-progress" class="topic-remaining" hidden></aside><div class="map-tooltip" aria-hidden="true" hidden></div>'+
+  '<aside class="map-panel" aria-label="Вміст вибраного вузла" hidden></aside><aside id="map-spatial-progress" class="topic-remaining" hidden></aside><div class="map-tooltip" aria-hidden="true" hidden><strong></strong><small></small></div>'+
   '<dialog class="topic-relations-dialog" aria-labelledby="topic-relations-title"></dialog></section>';
   const scene=$('.map-page',root), canvas=$('canvas',scene), ctx=canvas.getContext('2d'), mini=$('.minimap',scene), mctx=mini.getContext('2d'), panel=$('.map-panel',scene);
-  const header=$('.map-header',scene), tools=$('.map-canvas-tools',scene), cards=mapCards($('.map-detail-layer',scene));
+  const header=$('.map-header',scene), tools=$('.map-canvas-tools',scene), bottomBar=$('.map-bottom',scene), cards=mapCards($('.map-detail-layer',scene));
   const progressLayer=$('.map-progress-layer',scene), progressNodes=mountProgressNodes(progressLayer);
   const topicBack=$('.map-topic-back',scene), selection=$('.map-spatial-selection',scene), empty=$('.map-progress-empty',scene);
   const topicRelations=mountTopicRelations($('.topic-relations-dialog',scene),topicConnections);
-  const spatialProgress=mountProgressPanel($('#map-spatial-progress',scene),scene,progressLayer,clearTopic);
-  const tooltip=$('.map-tooltip',scene);
+  const spatialProgress=mountProgressPanel($('#map-spatial-progress',scene),scene,progressLayer,keepSelection=>{
+    if(keepSelection&&topicMode&&chosen)selection.hidden=false;
+    else clearTopic();
+  });
+  const tooltip=$('.map-tooltip',scene), tooltipTitle=$('strong',tooltip), tooltipDetail=$('small',tooltip);
+  const articlesButton=$('.map-selected-articles',selection);
   const tree=$('#map-tree',scene), treeBody=$('.map-tree-body',tree), treeToggle=$('[data-map=tree]',scene);
   const filter=$('#map-filter',scene), typeFilter=$('#relation-filter',scene), lodLabel=$('#lod-label',scene), scaleLabel=$('#scale-label',scene);
   const mapOptions=$('.map-options',scene);
@@ -46,11 +50,12 @@ export function renderMap(root,parameters,openFind){
   const routeFocus=all.get(parameters.get('focus'));
   let topicMode=(!routeFocus||routeFocus.depth===3)&&!['from','to','path'].some(key=>parameters.has(key));
   const previousCamera=getState().camera;
-  const savedCamera=history.state?.fractalMapVisited===layoutVersion&&previousCamera?.layout===layoutVersion&&
-    previousCamera.mode===(topicMode?'topics':'detail')?previousCamera:null;
+  const savedCamera=!topicMode&&history.state?.fractalMapVisited===layoutVersion&&previousCamera?.layout===layoutVersion&&
+    previousCamera.mode==='detail'?previousCamera:null;
   let camera={...(savedCamera||{x:0,y:0,z:.63})}, color,lastLabel='',lastScale=-1,saveTimer;
   let previousSize=false,didPan=false,branch=null,minimapDirty=true,trailIds=new Set(),activeStudy=null;
   let topicFocus=defaultTopic, inProgress=false, topicCamera;
+  let topicOverview=true,topicLayout,layoutWidth,layoutHeight;
   const miniBase=document.createElement('canvas');
   const labelCache=new Map();
   const activePointers=new Map();
@@ -58,16 +63,25 @@ export function renderMap(root,parameters,openFind){
   function storeCamera(){clearTimeout(saveTimer);const state=cameraState();saveTimer=setTimeout(()=>update(s=>s.camera=state),220);}
   function setTrail(ids){trail=ids;trailIds=new Set(ids);}
   function request(){if(!frame)frame=requestAnimationFrame(draw);}
+  const topicInsets=()=>[header.offsetHeight+tools.offsetHeight+13,bottomBar.offsetHeight+16];
   function fit(){
     if(topicMode){
-      const [x0,y0,x1,y1]=topicBounds;
-      const top=header.offsetHeight+tools.offsetHeight+18,bottom=66;
-      const z=clamp(Math.min((w-125)/(x1-x0),(h-top-bottom)/(y1-y0)),.16,1.15);
-      return {x:(x0+x1)/2,y:(y0+y1)/2+(bottom-top)/(2*z),z};
+      const [top,bottom]=topicInsets();
+      return {x:0,y:(bottom-top)/2,z:1};
     }
     const [x0,y0,x1,y1]=overviewBounds;
     const z=clamp(Math.min((w-72)/(x1-x0),(h-252)/(y1-y0)),.10,.72);
     return {x:(x0+x1)/2,y:(y0+y1)/2-30/z,z};
+  }
+  function prepareTopicLayout(force=false){
+    const [top,bottom]=topicInsets();
+    const width=Math.max(66,w-24),height=Math.max(1,h-top-bottom);
+    if(force||width!==layoutWidth||height!==layoutHeight){
+      layoutWidth=width;layoutHeight=height;
+      topicLayout=layoutTopicPlane(ctx,width,height);
+      minimapDirty=true;
+    }
+    if(topicMode&&topicOverview)camera=fit();
   }
   function resize(){
     w=scene.clientWidth;h=scene.clientHeight;
@@ -75,6 +89,7 @@ export function renderMap(root,parameters,openFind){
     canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
     mini.width=Math.round(mini.clientWidth*ratio);mini.height=Math.round(mini.clientHeight*ratio);
     if(!previousSize && !savedCamera)camera=fit();
+    prepareTopicLayout();
     previousSize=true;readColors();request();
   }
   function readColors(){
@@ -89,12 +104,14 @@ export function renderMap(root,parameters,openFind){
   const filterNode=n=>!filter.value||n.d===filter.value;
   const finder=mountMapDiscovery(tools,tools,id=>locateTopic(all.get(id)),started=>{
     if(inProgress===started)return;
+    if(started)switchToTopics();
     inProgress=started;minimapDirty=true;request();
   });
   function switchToTopics(){
     if(topicMode)return;
     topicMode=true;
     transition=null;inertia=false;
+    if(!topicCamera)topicOverview=true;
     camera=topicCamera||fit();
     setTrail([]);branch=null;activeStudy=null;minimapDirty=true;
     spatialProgress.close();closePanel();
@@ -113,7 +130,7 @@ export function renderMap(root,parameters,openFind){
     spatialProgress.close();panel.hidden=true;
     chosen=topic;topicFocus=topic;
     selection.dataset.d=topic.d;
-    $('span',selection).textContent=topic.title;
+    $('.map-selected-name',selection).textContent=topic.title;
     selection.hidden=!topicMode;
     revealInTree(topic);request();
   }
@@ -123,20 +140,21 @@ export function renderMap(root,parameters,openFind){
     if(filter.value&&filter.value!==topic.d){filter.value='';minimapDirty=true;}
     if(inProgress&&!matchesTopic(topic,filter.value,true))finder.clearProgress();
     selectTopic(topic);
-    const {x,y}=topicPoint(topic),z=Math.max(camera.z,topicLabelsScale+.07);
-    const top=header.offsetHeight+tools.offsetHeight;
-    moveTo({x,y:y-(top-66)/(2*z),z});
+    const {x,y}=topicLayout.points.get(topic),z=Math.max(camera.z,1);
+    const [top,bottom]=topicInsets();
+    moveTo({x,y:y-(top-bottom)/(2*z),z});
     canvas.focus({preventScroll:true});
   }
   function reset(){
     filter.value='';typeFilter.value='';
     switchToTopics();spatialProgress.close();closePanel();clearTopic();
-    transition=null;inertia=false;over=null;tooltip.hidden=true;minimapDirty=true;
+    transition=null;inertia=false;clearHover();minimapDirty=true;
     topicFocus=defaultTopic;finder.update(topicFocus,'',true);
-    camera=fit();storeCamera();request();
+    topicOverview=true;camera=fit();storeCamera();request();
     history.replaceState(history.state,'','#/map');
   }
   function moveTo(target){
+    if(topicMode)topicOverview=false;
     inertia=false;
     if(reduced.matches){camera=target;transition=null;storeCamera();request();return;}
     transition={from:{...camera},to:target,start:performance.now()};request();
@@ -168,12 +186,17 @@ export function renderMap(root,parameters,openFind){
   }
   function zoomIn(){zoom(topicMode?1.3:1.45);}
   function zoomOut(){zoom(topicMode?1/1.3:.72);}
-  function openTopicProgress(topic,trigger){
+  function openTopicProgress(topic,trigger,allArticles=false){
+    if(!topic)return;
     selectTopic(topic);
+    clearHover();
+    spatialProgress.open(topic,trigger,{allArticles,
+      connections:'<button type="button" class="btn small" data-topic-relations>'+icon('link')+'Зв’язки теми</button>'});
     selection.hidden=true;
-    spatialProgress.open(topic,trigger,'<button type="button" class="btn small" data-topic-relations>'+icon('link')+'Зв’язки теми</button>');
   }
   function zoom(factor,x=w/2,y=h/2){
+    if(topicMode)topicOverview=false;
+    clearHover();
     const [a,b]=world(x,y);
     transition=null;inertia=false;
     camera.z=clamp(camera.z*factor,.10,7);
@@ -205,7 +228,7 @@ export function renderMap(root,parameters,openFind){
     finder.update(topicFocus,filter.value,false);
     if(topicMode){
       const view=drawTopicPlane(ctx,{screen,width:w,height:h,zoom:camera.z,color,discipline:filter.value,
-        started:inProgress,type:typeFilter.value,chosen,over,metrics:topicMetrics});
+        started:inProgress,type:typeFilter.value,chosen,over,layout:topicLayout});
       hits=view.hits;
       empty.hidden=!view.empty;
       cards.draw([],selected);
@@ -302,18 +325,6 @@ export function renderMap(root,parameters,openFind){
     }
     return metrics;
   }
-  function topicMetrics(n){
-    const key=n.id+'|topic';
-    let metrics=labelCache.get(key);
-    if(!metrics){
-      const font='650 12px "Golos Text", sans-serif';
-      ctx.font=font;
-      const lines=wrap(n.title,114,2);
-      metrics={font,lines,width:Math.max(...lines.map(line=>ctx.measureText(line).width))+51,height:lines.length===1?31:40};
-      labelCache.set(key,metrics);
-    }
-    return metrics;
-  }
   const selected=n=>n===chosen||n===over||trailIds.has(n.id);
   function placeNodes(nodes,lod){
     const compact=lod===0;
@@ -363,7 +374,7 @@ export function renderMap(root,parameters,openFind){
     ctx.fillStyle=color[group.d];ctx.fillText(title,left,top-16);
   }
   function drawMini(){
-    const mw=mini.width/ratio,mh=mini.height/ratio,[minX,minY,maxX,maxY]=topicMode?topicBounds:graphBounds;
+    const mw=mini.width/ratio,mh=mini.height/ratio,[minX,minY,maxX,maxY]=topicMode?topicLayout.bounds:graphBounds;
     if(minimapDirty){
       const k=Math.min((mw-14)/(maxX-minX),(mh-14)/(maxY-minY)), dx=(mw-(minX+maxX)*k)/2,dy=(mh-(minY+maxY)*k)/2;
       transform={k,dx,dy};
@@ -371,7 +382,7 @@ export function renderMap(root,parameters,openFind){
       const base=miniBase.getContext('2d');
       base.setTransform(ratio,0,0,ratio,0,0);
       for(const n of topicMode?mapTopics:inLevel(3)){
-        const {x,y}=topicMode?topicPoint(n):n;
+        const {x,y}=topicMode?topicLayout.points.get(n):n;
         const show=topicMode?matchesTopic(n,filter.value,inProgress):filterNode(n);
         base.fillStyle=color[n.d];base.globalAlpha=show?.8:.12;
         base.fillRect(x*k+dx-1,y*k+dy-1,2,2);
@@ -384,7 +395,41 @@ export function renderMap(root,parameters,openFind){
     const [x,y]=world(0,0);
     mctx.strokeStyle=color.brand;mctx.strokeRect(x*k+dx,y*k+dy,w/camera.z*k,h/camera.z*k);
   }
-  function hit(x,y){return hits.findLast(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h)?.n;}
+  function hitMarker(x,y){
+    if(!topicMode||camera.z>=topicLabelsScale)return hits.findLast(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h);
+    let nearest, distance=Infinity;
+    for(const marker of hits){
+      const half=marker.w/2;
+      const squared=(x-marker.x-half)**2+(y-marker.y-marker.h/2)**2;
+      if(squared<=half**2&&squared<distance){nearest=marker;distance=squared;}
+    }
+    return nearest;
+  }
+  const hit=(x,y)=>hitMarker(x,y)?.n;
+  function clearHover(){
+    over=null;tooltip.hidden=true;canvas.style.cursor='';
+  }
+  function hoverAt({x,y}){
+    const marker=hitMarker(x,y), next=marker?.n||null;
+    if(next!==over)request();
+    if(!next){clearHover();return;}
+    if(next!==over||tooltip.hidden){
+      tooltip.dataset.d=next.d;
+      tooltipTitle.textContent=next.title;
+      tooltipDetail.textContent=next.depth===3?next.parent.title:next.article?byDiscipline[next.d].title:
+        next.count?next.count+' матеріалів':'Заплановано';
+    }
+    over=next;tooltip.hidden=false;canvas.style.cursor='pointer';
+    const dot=topicMode&&camera.z<topicLabelsScale;
+    const anchorX=dot?marker.x+marker.w/2:x, anchorY=dot?marker.y+marker.h/2:y;
+    const width=tooltip.offsetWidth,height=tooltip.offsetHeight;
+    const minimumTop=topicMode?header.offsetHeight+tools.offsetHeight+4:8;
+    const above=anchorY-height-12;
+    const left=dot?anchorX-width/2:x+14;
+    const top=dot&&above>=minimumTop?above:anchorY+13;
+    tooltip.style.left=clamp(left,8,Math.max(8,w-width-8))+'px';
+    tooltip.style.top=clamp(top,minimumTop,Math.max(minimumTop,h-height-8))+'px';
+  }
   const local=(ev,el=canvas)=>{const bounds=el.getBoundingClientRect();return{x:ev.clientX-bounds.left,y:ev.clientY-bounds.top};};
   const treeNodes=new Map();
   function buildTree(){
@@ -420,6 +465,7 @@ export function renderMap(root,parameters,openFind){
   function closePanel(){panel.hidden=true;chosen=null;contextNode=null;request();if(closeReturn?.isConnected)closeReturn.focus();closeReturn=null;}
   function activate(n){
     tooltip.hidden=true;
+    if(topicMode&&n.depth===3){selectTopic(n);return;}
     jump(n.id,n.article&&detailAt(camera.z)===4?camera.z:undefined);
   }
   function showPanel(n){
@@ -450,7 +496,7 @@ export function renderMap(root,parameters,openFind){
       setTrail(pathBetween(form.elements.from.value,form.elements.to.value));request();
       const target=$('#path-result',panel);
       if(!trail.length){target.textContent='Між цими поняттями шлях не знайдено.';return;}
-      filter.value='';typeFilter.value='';minimapDirty=true;branch=null;topicMode=false;
+      switchToDetails();filter.value='';typeFilter.value='';minimapDirty=true;branch=null;
       target.innerHTML='<ol>'+trail.map(id=>'<li><button type="button" class="text-link" data-map-id="'+id+'">'+e(byId[id].title)+'</button></li>').join('')+'</ol>';
       fitTrail();
     };
@@ -465,7 +511,7 @@ export function renderMap(root,parameters,openFind){
     moveTo({x:(x0+x1)/2+(right-left)/(2*z),y:(y0+y1)/2+(bottom-top)/(2*z),z});
   }
   function openStudyPath(path){
-    filter.value='';typeFilter.value='';minimapDirty=true;branch=null;topicMode=false;
+    switchToDetails();filter.value='';typeFilter.value='';minimapDirty=true;branch=null;
     activeStudy=path;setTrail(path.ids);fitTrail();
     panel.hidden=false;
     panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div><h2>'+e(path.title)+'</h2><p>'+e(path.description)+'</p><ol class="path-map-list">'+path.ids.map((id,i)=>'<li data-d="'+byId[id].discipline+'"><button type="button" class="text-link" data-map-id="'+id+'">'+e(byId[id].title)+'</button><p>'+e(path.notes[i])+'</p></li>').join('')+'</ol><a class="btn small" href="#/routes?path='+path.id+'">Усі кроки маршруту</a>';
@@ -480,8 +526,13 @@ export function renderMap(root,parameters,openFind){
   }
   on(scene,'click',event=>{
     const target=event.target.closest('button');if(!target)return;
-    if(progressLayer.contains(target)&&target.dataset.progressTopic){
-      selectSpatial(all.get(target.dataset.progressTopic),target);
+    if(target.dataset.progressTopic){
+      finder.closeResults();
+      openTopicProgress(all.get(target.dataset.progressTopic),progressLayer.contains(target)?target:canvas);
+      return;
+    }
+    if(target.hasAttribute('data-topic-relations')){
+      topicRelations.open(topicFocus,typeFilter.value);
       return;
     }
     if(target.dataset.mapId){
@@ -503,8 +554,13 @@ export function renderMap(root,parameters,openFind){
       jump(topicFocus.id,undefined,{showArticles:true,showPanel:false});
       requestAnimationFrame(()=>canvas.focus({preventScroll:true}));
     }
-    if(action==='topic-back')focusTopic(topicFocus,true);
-    if(action==='topic-previous'&&history.state?.fractalTopicBack)history.back();
+    if(action==='topic-back'){
+      if(topicCamera){switchToTopics();selectTopic(topicFocus);}
+      else locateTopic(topicFocus);
+      history.replaceState(history.state,'','#/map');
+    }
+    if(action==='spatial-articles')openTopicProgress(chosen,target,true);
+    if(action==='spatial-clear'){clearTopic();canvas.focus({preventScroll:true});}
     if(action==='map-reset')reset();
     if(action==='map-close')closePanel();
     if(action==='map-find')openFind(id=>jump(id));
@@ -514,7 +570,9 @@ export function renderMap(root,parameters,openFind){
     if(action==='copy-node'&&contextNode){const link=new URL(location.href);link.hash='/map?focus='+encodeURIComponent(contextNode.id);copy(link.href);}
   });
   on(filter,'change',()=>{
-    if(atNetwork()){
+    minimapDirty=true;
+    if(topicMode){
+      if(chosen&&!filterNode(chosen)){spatialProgress.close();clearTopic();}
       request();
       return;
     }
@@ -526,12 +584,13 @@ export function renderMap(root,parameters,openFind){
   on(document,'readingchange',event=>{
     const topic=all.get(event.detail.id)?.parent;
     if(topic)updateProgressButtons(progressLayer,topic);
+    if(inProgress)minimapDirty=true;
     request();
   });
   on(canvas,'wheel',event=>{event.preventDefault();const p=local(event);const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?h:1);zoom(Math.exp(clamp(-delta*.002,-.45,.45)),p.x,p.y);},{passive:false});
   on(canvas,'pointerdown',event=>{
     if(event.button!==0)return;
-    tooltip.hidden=true;
+    clearHover();
     canvas.focus({preventScroll:true});canvas.setPointerCapture(event.pointerId);
     const p=local(event);activePointers.set(event.pointerId,p);
     if(activePointers.size===1){moved=false;didPan=false;velocity={x:0,y:0};lastMove=0;}
@@ -541,16 +600,7 @@ export function renderMap(root,parameters,openFind){
   on(canvas,'pointermove',event=>{
     const p=local(event);
     if(!activePointers.has(event.pointerId)){
-      const next=hit(p.x,p.y);
-      if(next!==over){
-        over=next;canvas.style.cursor=next?'pointer':'';request();
-        tooltip.hidden=!next;
-        if(next)tooltip.textContent=next.title+(next.article?' · '+byDiscipline[next.d].title:next.count?' · '+next.count+' матеріалів':' · заплановано');
-      }
-      if(next){
-        tooltip.style.left=Math.min(p.x+14,Math.max(8,w-tooltip.offsetWidth-8))+'px';
-        tooltip.style.top=Math.min(p.y+14,h-tooltip.offsetHeight-8)+'px';
-      }
+      if(!activePointers.size&&event.pointerType!=='touch')hoverAt(p);
       return;
     }
     const before=activePointers.get(event.pointerId);
@@ -564,6 +614,7 @@ export function renderMap(root,parameters,openFind){
       didPan=false;
     }else if(activePointers.size===1){
       const dx=p.x-before.x,dy=p.y-before.y;
+      if(topicMode&&(dx||dy))topicOverview=false;
       if(Math.abs(dx)+Math.abs(dy)>1)moved=true;
       camera.x-=dx/camera.z;camera.y-=dy/camera.z;
       velocity.x=velocity.x*.55+dx*.45;velocity.y=velocity.y*.55+dy*.45;didPan=true;lastMove=performance.now();
@@ -579,12 +630,14 @@ export function renderMap(root,parameters,openFind){
     storeCamera();request();
   }
   on(canvas,'pointerup',release);on(canvas,'pointercancel',release);on(canvas,'lostpointercapture',release);
-  on(canvas,'pointerleave',()=>{over=null;tooltip.hidden=true;request();});
+  on(canvas,'pointerleave',()=>{clearHover();request();});
   on(canvas,'contextmenu',event=>{const p=local(event),n=hit(p.x,p.y);if(n){event.preventDefault();context(n,canvas);}});
   on(canvas,'keydown',event=>{
     const deltas={ArrowLeft:[-60,0],ArrowRight:[60,0],ArrowUp:[0,-60],ArrowDown:[0,60]};
     if(deltas[event.key]){
       event.preventDefault();transition=null;inertia=false;
+      clearHover();
+      if(topicMode)topicOverview=false;
       camera.x+=deltas[event.key][0]/camera.z;camera.y+=deltas[event.key][1]/camera.z;storeCamera();request();
     }
     if(event.key==='+'||event.key==='='){event.preventDefault();zoomIn();}
@@ -592,41 +645,48 @@ export function renderMap(root,parameters,openFind){
     if(event.key==='Home'){event.preventDefault();reset();}
     if(event.key==='Enter'||event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){
       event.preventDefault();
-      const nearest=hits.map(h=>h.n).sort((a,b)=>Math.hypot(a.x-camera.x,a.y-camera.y)-Math.hypot(b.x-camera.x,b.y-camera.y))[0];
-      if(nearest){if(event.key==='Enter')activate(nearest);else context(nearest,canvas);}
+      const nearest=hits.slice().sort((a,b)=>Math.hypot(a.x+a.w/2-w/2,a.y+a.h/2-h/2)-Math.hypot(b.x+b.w/2-w/2,b.y+b.h/2-h/2))[0]?.n;
+      if(nearest&&event.key==='Enter'){
+        activate(nearest);
+        if(topicMode&&nearest.depth===3)articlesButton.focus({preventScroll:true});
+      }else if(nearest)context(nearest,canvas);
     }
   });
   on(document,'keydown',event=>{
     if(event.defaultPrevented||event.key!=='Escape'||document.querySelector('dialog[open]'))return;
+    if(over){clearHover();request();}
     if(spatialProgress.close(true))return;
     if(!tree.hidden&&tree.contains(document.activeElement))showTree(false,true);
     else if(!panel.hidden)closePanel();
     else if(!tree.hidden)showTree(false,true);
-    else network.clearSelection(true);
+    else if(chosen){clearTopic();canvas.focus({preventScroll:true});}
   });
   on(window,'pagehide',()=>update(s=>s.camera=cameraState()));
   on(mini,'keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();reset();}});
   on(mini,'click',event=>{if(!transform)return;const p=local(event,mini);moveTo({x:(p.x-transform.dx)/transform.k,y:(p.y-transform.dy)/transform.k,z:camera.z});});
   const observer=new ResizeObserver(resize);observer.observe(scene);resize();
-  const placeAtlas=()=>scene.style.setProperty('--map-header-height',header.offsetHeight+'px');
-  const headerObserver=new ResizeObserver(placeAtlas);headerObserver.observe(header);placeAtlas();
-  const refreshFonts=()=>{labelCache.clear();request();};
+  const placeControls=()=>{
+    scene.style.setProperty('--map-header-height',header.offsetHeight+'px');
+    scene.style.setProperty('--map-toolbar-height',tools.offsetHeight+'px');
+    prepareTopicLayout();request();
+  };
+  const headerObserver=new ResizeObserver(placeControls);headerObserver.observe(header);headerObserver.observe(tools);headerObserver.observe(bottomBar);placeControls();
+  const refreshFonts=()=>{labelCache.clear();prepareTopicLayout(true);request();};
   if(document.fonts){
     on(document.fonts,'loadingdone',refreshFonts);
     document.fonts.ready.then(()=>{if(!controller.signal.aborted)refreshFonts();});
   }
-  const themeObserver=new MutationObserver(()=>{readColors();network.repaint();request();});
+  const themeObserver=new MutationObserver(()=>{readColors();request();});
   themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  const focus=parameters.get('focus'), from=parameters.get('from'),to=parameters.get('to');
-  if(focus&&all.has(focus)){
-    const n=all.get(focus);
-    if(n.depth===3)focusTopic(n,false,false);
-    else if(savedCamera){chosen=n;showPanel(n);if(n.article)topicFocus=n.parent;}
-    else jump(focus);
+  const from=parameters.get('from'),to=parameters.get('to');
+  if(routeFocus){
+    if(routeFocus.depth===3)locateTopic(routeFocus);
+    else if(savedCamera){chosen=routeFocus;showPanel(routeFocus);if(routeFocus.article)topicFocus=routeFocus.parent;}
+    else jump(routeFocus.id);
   }
   if(from&&to&&byId[from]&&byId[to])openRoute(from,to);
   const studyPath=studyPaths.find(path=>path.id===parameters.get('path'));
   if(studyPath)openStudyPath(studyPath);
   history.replaceState({...history.state,fractalMapVisited:layoutVersion},'');
-  return ()=>{controller.abort();observer.disconnect();headerObserver.disconnect();themeObserver.disconnect();cards.dispose();network.dispose();spatialProgress.dispose();cancelAnimationFrame(frame);clearTimeout(saveTimer);update(s=>s.camera=cameraState());};
+  return ()=>{controller.abort();observer.disconnect();headerObserver.disconnect();themeObserver.disconnect();cards.dispose();finder.dispose();spatialProgress.dispose();cancelAnimationFrame(frame);clearTimeout(saveTimer);update(s=>s.camera=cameraState());};
 }
