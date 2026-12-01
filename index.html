@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="FRACTAL — інтерактивна наукова енциклопедія українською. Досліджуйте математику, фізику, інформатику й програмування.">
+<title>Карта знань · FRACTAL</title>
+<script>
+try {
+  const theme=JSON.parse(localStorage.getItem('fractal.library.v1'))?.prefs?.theme;
+  if(theme==='light'||(theme==='system'&&matchMedia('(prefers-color-scheme: light)').matches)){
+    document.documentElement.dataset.theme='light';
+  }
+} catch {}
+</script>
+<link id="favicon" rel="icon" type="image/svg+xml" href="assets/branding/mark.svg">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/reader.css">
+<link rel="stylesheet" href="css/explore.css">
+<link rel="stylesheet" href="css/labs.css">
+<link rel="stylesheet" href="css/index.css">
+<link rel="stylesheet" href="css/tree.css">
+<link rel="stylesheet" href="css/reading.css">
+<script defer src="vendor/katex/katex.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" id="skip">Перейти до вмісту</a>
+<div id="shell">
+  <aside id="sidebar" class="sidebar"></aside>
+  <button type="button" class="scrim" aria-label="Закрити меню" data-action="nav"></button>
+  <div class="workspace">
+    <header id="topbar" class="topbar"></header>
+    <main id="main" tabindex="-1"><div class="initial"><img src="assets/branding/mark.svg" alt=""><p>Відкриваємо FRACTAL…</p></div></main>
+  </div>
+</div>
+<dialog id="palette" aria-labelledby="palette-title"></dialog>
+<div id="toast" role="status"></div>
+<noscript>Для роботи FRACTAL увімкніть JavaScript.</noscript>
+<script>if(location.protocol==='file:'){document.querySelector('.initial p').textContent='Відкрийте FRACTAL через статичний HTTP-сервер. Інструкція міститься у README.md.';}</script>
+</body>
+</html>

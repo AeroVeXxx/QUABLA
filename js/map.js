@@ -1,0 +1,632 @@
+import {articles,byId,byDiscipline,disciplines,levels,linksFrom,relations,pathBetween,studyPaths} from './data.js';
+import {getState,update} from './state.js';
+import {$,escape,icon,iconButton,equation,math,articleLink,copy} from './ui.js';
+import {all,colors,visibleNodes,inLevel,visibleEdges,edgeStyle,descendants,detailNames,detailAt,zoomFor,graphBounds,overviewBounds,layoutVersion,disciplineNodes} from './graph-layout.js';
+import {mapCards} from './map-visuals.js';
+import {defaultTopic,preferredTopic,topicConnections} from './topic-network.js';
+import {mountMapDiscovery} from './map-discovery.js';
+import {mountTopicRelations} from './topic-relations-view.js';
+import {drawTopicPlane,mapTopics,matchesTopic,topicBounds,topicLabelsScale,topicPoint} from './map-topic-plane.js';
+import {readingControls} from './reading-status.js';
+import {mountProgressNodes,mountProgressPanel,updateProgressButtons} from './topic-progress.js';
+const e=escape;
+const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
+const relationOptions=Object.entries(relations).map(([id,r])=>'<option value="'+id+'">'+r.label+'</option>').join('');
+const articleOptions=articles.map(a=>'<option value="'+a.id+'">'+e(a.title)+'</option>').join('');
+export function renderMap(root,parameters,openFind){
+  root.innerHTML='<section class="map-page" aria-label="Інтерактивна карта знань"><canvas class="main-graph" tabindex="0" aria-label="Полотно карти. Стрілки пересувають камеру, плюс і мінус масштабують. Enter відкриває найближчий вузол."></canvas>'+
+  '<div class="map-detail-layer" aria-hidden="true"></div><div class="map-progress-layer"></div><div class="map-canvas-tools"></div>'+
+  '<div class="map-header"><div class="map-heading"><h1>Карта знань</h1><p id="lod-label" class="sr-only"></p><a class="btn small map-tree-link" href="#/map?view=tree">'+icon('tree')+'Дерево тем</a></div><details class="map-options"><summary aria-label="Інструменти карти">'+icon('settings')+'Інструменти</summary><div class="map-filters">'+
+  '<select id="map-filter" aria-label="Дисципліна"><option value="">Усі дисципліни</option>'+disciplines.map(d=>'<option value="'+d.id+'">'+d.title+'</option>').join('')+'</select>'+
+  '<select id="relation-filter" aria-label="Тип зв’язку"><option value="">Зв’язки вузла</option><option value="all">Усі зв’язки</option>'+relationOptions+'</select>'+
+  '<button type="button" class="btn small" data-map="tree" aria-controls="map-tree" aria-expanded="false">'+icon('panel')+'Гілки</button>'+
+  '<button type="button" class="btn small" data-map="path">'+icon('route')+'Маршрут</button>'+iconButton('search','Знайти вузол','map-find')+iconButton('info','Легенда карти','map-legend')+'</div></details></div>'+
+  '<aside id="map-tree" class="map-tree" aria-label="Дерево знань" hidden><div class="map-tree-head"><h2>Дерево знань</h2>'+iconButton('close','Закрити дерево','map-tree-close')+'</div><div class="map-tree-body"></div></aside>'+
+  '<div class="map-bottom"><div class="map-tools">'+iconButton('minus','Зменшити масштаб','map-out')+'<output id="scale-label" aria-label="Масштаб"></output>'+iconButton('plus','Збільшити масштаб','map-in')+iconButton('reset','Повернути камеру до огляду','map-reset')+'</div>'+
+  '<button type="button" class="btn small map-topic-back" data-map="topic-back" hidden>'+icon('map')+'До карти тем</button><canvas class="minimap" tabindex="0" role="button" aria-label="Мінікарта. Enter повертає до огляду"></canvas></div>'+
+  '<div class="map-selection map-spatial-selection" hidden><span></span>'+iconButton('catalog','Прогрес читання теми','spatial-progress')+iconButton('close','Зняти виділення','spatial-clear')+'</div>'+
+  '<p class="map-progress-empty" role="status" hidden>Немає початих незавершених тем.</p>'+
+  '<aside class="map-panel" aria-label="Вміст вибраного вузла" hidden></aside><aside id="map-spatial-progress" class="topic-remaining" hidden></aside><div class="map-tooltip" aria-hidden="true" hidden></div>'+
+  '<dialog class="topic-relations-dialog" aria-labelledby="topic-relations-title"></dialog></section>';
+  const scene=$('.map-page',root), canvas=$('canvas',scene), ctx=canvas.getContext('2d'), mini=$('.minimap',scene), mctx=mini.getContext('2d'), panel=$('.map-panel',scene);
+  const header=$('.map-header',scene), tools=$('.map-canvas-tools',scene), cards=mapCards($('.map-detail-layer',scene));
+  const progressLayer=$('.map-progress-layer',scene), progressNodes=mountProgressNodes(progressLayer);
+  const topicBack=$('.map-topic-back',scene), selection=$('.map-spatial-selection',scene), empty=$('.map-progress-empty',scene);
+  const topicRelations=mountTopicRelations($('.topic-relations-dialog',scene),topicConnections);
+  const spatialProgress=mountProgressPanel($('#map-spatial-progress',scene),scene,progressLayer,clearTopic);
+  const tooltip=$('.map-tooltip',scene);
+  const tree=$('#map-tree',scene), treeBody=$('.map-tree-body',tree), treeToggle=$('[data-map=tree]',scene);
+  const filter=$('#map-filter',scene), typeFilter=$('#relation-filter',scene), lodLabel=$('#lod-label',scene), scaleLabel=$('#scale-label',scene);
+  const mapOptions=$('.map-options',scene);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const controller=new AbortController();
+  const on=(el,event,fn,options={})=>el.addEventListener(event,fn,{...options,signal:controller.signal});
+  let w=1,h=1, ratio=1, frame=0, chosen=null, over=null, hits=[], trail=[], transform=null, transition=null;
+  let moved=false, velocity={x:0,y:0}, inertia=false, lastMove=0, closeReturn, contextNode;
+  const routeFocus=all.get(parameters.get('focus'));
+  let topicMode=(!routeFocus||routeFocus.depth===3)&&!['from','to','path'].some(key=>parameters.has(key));
+  const previousCamera=getState().camera;
+  const savedCamera=history.state?.fractalMapVisited===layoutVersion&&previousCamera?.layout===layoutVersion&&
+    previousCamera.mode===(topicMode?'topics':'detail')?previousCamera:null;
+  let camera={...(savedCamera||{x:0,y:0,z:.63})}, color,lastLabel='',lastScale=-1,saveTimer;
+  let previousSize=false,didPan=false,branch=null,minimapDirty=true,trailIds=new Set(),activeStudy=null;
+  let topicFocus=defaultTopic, inProgress=false, topicCamera;
+  const miniBase=document.createElement('canvas');
+  const labelCache=new Map();
+  const activePointers=new Map();
+  const cameraState=()=>({...camera,layout:layoutVersion,mode:topicMode?'topics':'detail'});
+  function storeCamera(){clearTimeout(saveTimer);const state=cameraState();saveTimer=setTimeout(()=>update(s=>s.camera=state),220);}
+  function setTrail(ids){trail=ids;trailIds=new Set(ids);}
+  function request(){if(!frame)frame=requestAnimationFrame(draw);}
+  function fit(){
+    if(topicMode){
+      const [x0,y0,x1,y1]=topicBounds;
+      const top=header.offsetHeight+tools.offsetHeight+18,bottom=66;
+      const z=clamp(Math.min((w-125)/(x1-x0),(h-top-bottom)/(y1-y0)),.16,1.15);
+      return {x:(x0+x1)/2,y:(y0+y1)/2+(bottom-top)/(2*z),z};
+    }
+    const [x0,y0,x1,y1]=overviewBounds;
+    const z=clamp(Math.min((w-72)/(x1-x0),(h-252)/(y1-y0)),.10,.72);
+    return {x:(x0+x1)/2,y:(y0+y1)/2-30/z,z};
+  }
+  function resize(){
+    w=scene.clientWidth;h=scene.clientHeight;
+    ratio=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+    mini.width=Math.round(mini.clientWidth*ratio);mini.height=Math.round(mini.clientHeight*ratio);
+    if(!previousSize && !savedCamera)camera=fit();
+    previousSize=true;readColors();request();
+  }
+  function readColors(){
+    const css=getComputedStyle(document.documentElement);
+    color=Object.fromEntries(Object.entries({...colors,ink:'--ink',quiet:'--quiet',line:'--line',brand:'--brand',alt:'--alt',active:'--active'}).map(([k,v])=>[k,css.getPropertyValue(v).trim()]));
+    color.complete=document.documentElement.dataset.theme==='light'?'#176344':'#86e7ad';
+    color.fields=Object.fromEntries(Object.keys(colors).map(id=>[id,css.getPropertyValue('--'+id+'-field').trim()]));
+    minimapDirty=true;
+  }
+  const screen=(x,y)=>[(x-camera.x)*camera.z+w/2,(y-camera.y)*camera.z+h/2];
+  function world(x,y){return [(x-w/2)/camera.z+camera.x,(y-h/2)/camera.z+camera.y];}
+  const filterNode=n=>!filter.value||n.d===filter.value;
+  const finder=mountMapDiscovery(tools,tools,id=>locateTopic(all.get(id)),started=>{
+    if(inProgress===started)return;
+    inProgress=started;minimapDirty=true;request();
+  });
+  function switchToTopics(){
+    if(topicMode)return;
+    topicMode=true;
+    transition=null;inertia=false;
+    camera=topicCamera||fit();
+    setTrail([]);branch=null;activeStudy=null;minimapDirty=true;
+    spatialProgress.close();closePanel();
+  }
+  function switchToDetails(){
+    if(!topicMode)return;
+    topicCamera={...camera};
+    topicMode=false;minimapDirty=true;
+    spatialProgress.close();clearTopic();
+  }
+  function clearTopic(){
+    chosen=null;selection.hidden=true;request();
+  }
+  function selectTopic(topic){
+    if(!topic)return;
+    spatialProgress.close();panel.hidden=true;
+    chosen=topic;topicFocus=topic;
+    selection.dataset.d=topic.d;
+    $('span',selection).textContent=topic.title;
+    selection.hidden=!topicMode;
+    revealInTree(topic);request();
+  }
+  function locateTopic(topic){
+    if(!topic)return;
+    switchToTopics();
+    if(filter.value&&filter.value!==topic.d){filter.value='';minimapDirty=true;}
+    if(inProgress&&!matchesTopic(topic,filter.value,true))finder.clearProgress();
+    selectTopic(topic);
+    const {x,y}=topicPoint(topic),z=Math.max(camera.z,topicLabelsScale+.07);
+    const top=header.offsetHeight+tools.offsetHeight;
+    moveTo({x,y:y-(top-66)/(2*z),z});
+    canvas.focus({preventScroll:true});
+  }
+  function reset(){
+    filter.value='';typeFilter.value='';
+    switchToTopics();spatialProgress.close();closePanel();clearTopic();
+    transition=null;inertia=false;over=null;tooltip.hidden=true;minimapDirty=true;
+    topicFocus=defaultTopic;finder.update(topicFocus,'',true);
+    camera=fit();storeCamera();request();
+    history.replaceState(history.state,'','#/map');
+  }
+  function moveTo(target){
+    inertia=false;
+    if(reduced.matches){camera=target;transition=null;storeCamera();request();return;}
+    transition={from:{...camera},to:target,start:performance.now()};request();
+  }
+  function jump(id,zoom,options={}){
+    const n=all.get(id);if(!n)return;
+    if(n.depth===3&&!options.showArticles){
+      locateTopic(n);
+      return;
+    }
+    spatialProgress.close();switchToDetails();
+    if(n.article)topicFocus=n.parent;
+    else if(n.depth===3)topicFocus=n;
+    else topicFocus=n.depth===2?(n.children[0]||preferredTopic(n.d)):preferredTopic(n.d);
+    if(options.filter!==false && filter.value && filter.value!==n.d){filter.value='';minimapDirty=true;}
+    if(options.showPanel===false)panel.hidden=true;
+    else showPanel(n);
+    chosen=n;
+    branch=n.article?n.parent:n;
+    const children=descendants(n);
+    const targets=n.article||!children.length?[n]:children;
+    const target=targets.length>2?targets[0]:targets.reduce((p,item)=>({x:p.x+item.x/targets.length,y:p.y+item.y/targets.length}),{x:0,y:0});
+    const z=zoom??zoomFor[n.article?4:children.length?n.depth:n.depth-1];
+    const right=!panel.hidden&&w>780?Math.min(175,w*.14):0;
+    const left=!tree.hidden&&w>900?125:0;
+    const vertical=!panel.hidden&&w<590?(h-header.offsetHeight-panel.offsetTop)/2:0;
+    revealInTree(n);
+    moveTo({x:target.x+(right-left)/z,y:target.y+vertical/z,z});
+  }
+  function zoomIn(){zoom(topicMode?1.3:1.45);}
+  function zoomOut(){zoom(topicMode?1/1.3:.72);}
+  function openTopicProgress(topic,trigger){
+    selectTopic(topic);
+    selection.hidden=true;
+    spatialProgress.open(topic,trigger,'<button type="button" class="btn small" data-topic-relations>'+icon('link')+'Зв’язки теми</button>');
+  }
+  function zoom(factor,x=w/2,y=h/2){
+    const [a,b]=world(x,y);
+    transition=null;inertia=false;
+    camera.z=clamp(camera.z*factor,.10,7);
+    camera.x=a-(x-w/2)/camera.z;camera.y=b-(y-h/2)/camera.z;
+    storeCamera();request();
+  }
+  function draw(time){
+    frame=0;
+    if(transition){
+      const t=clamp((time-transition.start)/520,0,1), ease=1-(1-t)**3;
+      for(const k of ['x','y','z'])camera[k]=transition.from[k]+(transition.to[k]-transition.from[k])*ease;
+      if(t<1)request();else {transition=null;storeCamera();}
+    }
+    if(inertia){
+      velocity.x*=.93;velocity.y*=.93;
+      camera.x-=velocity.x/camera.z;camera.y-=velocity.y/camera.z;
+      if(Math.hypot(velocity.x,velocity.y)<.15){inertia=false;storeCamera();}else request();
+    }
+    const lod=detailAt(camera.z);
+    const routeOverview=trail.length>0&&lod<3;
+    const label=routeOverview?'Маршрут · '+trail.length+' матеріалів':topicMode?'Між дисциплінами':lod===0?detailNames[1]:detailNames[lod];
+    if(label!==lastLabel){lodLabel.textContent=label;lastLabel=label;}
+    const scale=Math.round(camera.z*100)+'%';
+    if(scale!==lastScale){scaleLabel.value=scale;lastScale=scale;}
+    ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+    topicBack.hidden=topicMode;
+    scene.toggleAttribute('data-topics',topicMode);
+    scene.toggleAttribute('data-topic-dots',topicMode&&camera.z<topicLabelsScale);
+    finder.update(topicFocus,filter.value,false);
+    if(topicMode){
+      const view=drawTopicPlane(ctx,{screen,width:w,height:h,zoom:camera.z,color,discipline:filter.value,
+        started:inProgress,type:typeFilter.value,chosen,over,metrics:topicMetrics});
+      hits=view.hits;
+      empty.hidden=!view.empty;
+      cards.draw([],selected);
+      progressNodes(view.markers,selected);
+      drawMini();
+      return;
+    }
+    empty.hidden=true;
+    const [a,b]=world(-175,-100),[c,d]=world(w+175,h+100);
+    const view=[a,b,c,d],nodes=routeOverview?[]:visibleNodes(lod,view).filter(n=>filterNode(n)&&(lod>0||n.count));
+    const markers=placeNodes(nodes,lod);
+    if(!routeOverview&&branch)drawGroup(markers,lod);
+    const batches=new Map(), relation=typeFilter.value;
+    const displayed=lod===0?new Set(markers.map(({n})=>n)):null;
+    function batch(key,opts,edge){
+      if(!batches.has(key))batches.set(key,{opts,edges:[]});
+      batches.get(key).edges.push(edge);
+    }
+    for(const edge of routeOverview?[]:visibleEdges(lod,view)){
+      const {a,b,cross,types}=edge;
+      const active=chosen===a||chosen===b||over===a||over===b;
+      if(!active&&!relation)continue;
+      if(!filterNode(a)||!filterNode(b)||(displayed&&(!displayed.has(a)||!displayed.has(b))))continue;
+      const type=relation==='all'||!relation?edge.type:relation;
+      if(relation&&relation!=='all'&&(type==='cross'?!cross:!types.has(type)))continue;
+      const stroke=active?color[a.d]:cross?color.brand:color.quiet;
+      batch(type+stroke+active,[stroke,edgeStyle(type),active?.8:cross?.34:.23,active?1.65:1],edge);
+    }
+    if(branch&&!relation){
+      for(const {n} of markers)if(n.parent===branch)batch('branch',[color[branch.d],[],.52,1.3],{a:branch,b:n});
+    }
+    for(const {opts,edges} of batches.values())drawEdges(edges,...opts);
+    if(trail.length>1){
+      drawEdges(trail.slice(1).map((id,i)=>({a:all.get(trail[i]),b:all.get(id)})),color.brand,[],.82,2.4);
+    }
+    hits=[];
+    if(routeOverview)drawTrailStops();
+    else for(const marker of markers)drawNode(marker,lod);
+    cards.draw(lod===4?markers:[],selected);
+    progressNodes(lod===2?markers:[],selected);
+    drawMini();
+  }
+  function drawEdges(edges,stroke,dashes,alpha,width){
+    ctx.strokeStyle=stroke;ctx.globalAlpha=alpha;ctx.lineWidth=width;ctx.setLineDash(dashes);
+    ctx.beginPath();
+    for(const {a,b} of edges){
+      const [x,y]=screen(a.x,a.y),[u,v]=screen(b.x,b.y);
+      if(Math.max(x,u)<0||Math.min(x,u)>w||Math.max(y,v)<0||Math.min(y,v)>h)continue;
+      ctx.moveTo(x,y);ctx.lineTo(u,v);
+    }
+    ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+  }
+  function drawTrailStops(){
+    ctx.textAlign='center';ctx.font='600 12px "Golos Text", sans-serif';
+    trail.forEach((id,i)=>{
+      const n=all.get(id),[x,y]=screen(n.x,n.y);
+      if(x<-14||x>w+14||y<-14||y>h+14)return;
+      const r=n===over?13:11;
+      ctx.fillStyle=color.alt;ctx.strokeStyle=color[n.d];ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle=color.ink;ctx.fillText(String(i+1),x,y+4);
+      hits.push({n,x:x-r,y:y-r,w:r*2,h:r*2});
+    });
+  }
+  function truncate(text,max){
+    if(ctx.measureText(text).width<=max)return text;
+    let lo=0,hi=text.length;
+    while(lo<hi){
+      const mid=Math.ceil((lo+hi)/2);
+      if(ctx.measureText(text.slice(0,mid)+'…').width<=max)lo=mid;else hi=mid-1;
+    }
+    return text.slice(0,lo).trimEnd()+'…';
+  }
+  function wrap(text,max,count){
+    const lines=[];let current='';
+    for(const word of text.split(' ')){
+      const next=current?current+' '+word:word;
+      if(current&&ctx.measureText(next).width>max){lines.push(current);current=word;}else current=next;
+    }
+    if(current)lines.push(current);
+    return lines.length>count?[...lines.slice(0,count-1),truncate(lines.slice(count-1).join(' '),max)]:lines.map(line=>truncate(line,max));
+  }
+  function nodeMetrics(n,lod){
+    if(lod===4)return {width:Math.min(320,w-24),height:146};
+    const compact=lod===0, font=(compact?'650 12':'680 14')+'px "Golos Text", sans-serif';
+    const cacheKey=n.id+(compact?'|overview':'|label');
+    let metrics=labelCache.get(cacheKey);
+    if(!metrics){
+      ctx.font=font;
+      const lines=wrap(n.title,compact?154:205,2);
+      metrics={lines,font,width:Math.max(...lines.map(line=>ctx.measureText(line).width))+(n.depth===3?74:28),
+        height:Math.max(n.depth===3?47:0,lines.length*(compact?14:16)+14)};
+      labelCache.set(cacheKey,metrics);
+    }
+    return metrics;
+  }
+  function topicMetrics(n){
+    const key=n.id+'|topic';
+    let metrics=labelCache.get(key);
+    if(!metrics){
+      const font='650 12px "Golos Text", sans-serif';
+      ctx.font=font;
+      const lines=wrap(n.title,114,2);
+      metrics={font,lines,width:Math.max(...lines.map(line=>ctx.measureText(line).width))+51,height:lines.length===1?31:40};
+      labelCache.set(key,metrics);
+    }
+    return metrics;
+  }
+  const selected=n=>n===chosen||n===over||trailIds.has(n.id);
+  function placeNodes(nodes,lod){
+    const compact=lod===0;
+    if(compact)nodes.sort((a,b)=>Number(b===chosen)-Number(a===chosen)||b.count-a.count);
+    const markers=[];
+    for(const n of nodes){
+      const metrics=nodeMetrics(n,lod),[x,y]=screen(n.x,n.y),{width,height}=metrics;
+      const left=x-width/2,top=y-height/2;
+      if(compact&&(left<8||left+width>w-8||top<4||top+height>h-4||
+        markers.some(m=>left<m.left+m.metrics.width+6&&left+width+6>m.left&&top<m.top+m.metrics.height+5&&top+height+5>m.top)))continue;
+      markers.push({n,left,top,metrics});
+    }
+    return markers;
+  }
+  function drawNode({n,left,top,metrics},lod){
+    const {width:sizeW,height:sizeH,font,lines}=metrics;
+    hits.push({n,x:left,y:top,w:sizeW,h:sizeH});
+    if(lod===4)return;
+    const active=selected(n);
+    ctx.textAlign='left';
+    ctx.strokeStyle=active?color[n.d]:color.line;ctx.fillStyle=active?color.active:color.alt;ctx.lineWidth=active?2:1;
+    ctx.beginPath();ctx.roundRect(left,top,sizeW,sizeH,6);ctx.fill();ctx.stroke();
+    ctx.fillStyle=color[n.d];ctx.beginPath();ctx.roundRect(left+6,top+7,3,sizeH-14,1);ctx.fill();
+    ctx.fillStyle=n.count===0?color.quiet:color.ink;ctx.font=font;
+    const step=lod===0?14:16;
+    const textTop=top+(sizeH-lines.length*step)/2;
+    lines.forEach((line,i)=>ctx.fillText(line,left+15,textTop+step-2+i*step));
+  }
+  function drawGroup(markers,lod){
+    if(!markers.some(({n})=>n.parent===branch))return;
+    const group=branch;
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    for(const n of group.children){
+      if(n.count===0)continue;
+      const {width,height}=nodeMetrics(n,lod),[x,y]=screen(n.x,n.y);
+      left=Math.min(left,x-width/2);right=Math.max(right,x+width/2);
+      top=Math.min(top,y-height/2);bottom=Math.max(bottom,y+height/2);
+    }
+    if(!Number.isFinite(left))return;
+    ctx.font='720 14px "Golos Text", sans-serif';ctx.textAlign='left';
+    const title=truncate(group.title,Math.min(246,w-45));
+    const width=Math.max(right-left+28,ctx.measureText(title).width+30);
+    const height=bottom-top+52;
+    ctx.fillStyle=color.fields[group.d];ctx.strokeStyle=color[group.d];ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(left-14,top-38,width,height,11);
+    ctx.globalAlpha=.38;ctx.fill();ctx.globalAlpha=.62;ctx.stroke();ctx.globalAlpha=1;
+    ctx.fillStyle=color[group.d];ctx.fillText(title,left,top-16);
+  }
+  function drawMini(){
+    const mw=mini.width/ratio,mh=mini.height/ratio,[minX,minY,maxX,maxY]=topicMode?topicBounds:graphBounds;
+    if(minimapDirty){
+      const k=Math.min((mw-14)/(maxX-minX),(mh-14)/(maxY-minY)), dx=(mw-(minX+maxX)*k)/2,dy=(mh-(minY+maxY)*k)/2;
+      transform={k,dx,dy};
+      miniBase.width=mini.width;miniBase.height=mini.height;
+      const base=miniBase.getContext('2d');
+      base.setTransform(ratio,0,0,ratio,0,0);
+      for(const n of topicMode?mapTopics:inLevel(3)){
+        const {x,y}=topicMode?topicPoint(n):n;
+        const show=topicMode?matchesTopic(n,filter.value,inProgress):filterNode(n);
+        base.fillStyle=color[n.d];base.globalAlpha=show?.8:.12;
+        base.fillRect(x*k+dx-1,y*k+dy-1,2,2);
+      }
+      minimapDirty=false;
+    }
+    const {k,dx,dy}=transform;
+    mctx.setTransform(1,0,0,1,0,0);mctx.clearRect(0,0,mini.width,mini.height);mctx.drawImage(miniBase,0,0);
+    mctx.setTransform(ratio,0,0,ratio,0,0);
+    const [x,y]=world(0,0);
+    mctx.strokeStyle=color.brand;mctx.strokeRect(x*k+dx,y*k+dy,w/camera.z*k,h/camera.z*k);
+  }
+  function hit(x,y){return hits.findLast(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h)?.n;}
+  const local=(ev,el=canvas)=>{const bounds=el.getBoundingClientRect();return{x:ev.clientX-bounds.left,y:ev.clientY-bounds.top};};
+  const treeNodes=new Map();
+  function buildTree(){
+    function nodeMarkup(node){
+      const button='<button type="button" class="tree-node" data-map-id="'+e(node.id)+'">'+e(node.title)+'</button>';
+      if(!node.children.length)return '<li data-node="'+e(node.id)+'">'+button+(node.count===0?'<small>Заплановано</small>':'')+'</li>';
+      return '<li data-node="'+e(node.id)+'" data-d="'+node.d+'"><details><summary><span>'+e(node.title)+'</span> <small>'+node.count+'</small></summary><ul><li class="tree-locate"><button data-map-id="'+e(node.id)+'" type="button">Показати гілку на карті</button></li>'+node.children.map(nodeMarkup).join('')+'</ul></details></li>';
+    }
+    treeBody.innerHTML='<ul class="tree-roots">'+disciplineNodes.map(nodeMarkup).join('')+'</ul>';
+    for(const item of treeBody.querySelectorAll('[data-node]'))treeNodes.set(item.dataset.node,item);
+  }
+  let currentTreeItem;
+  function revealInTree(node){
+    if(!treeNodes.size)return;
+    currentTreeItem?.removeAttribute('aria-current');
+    currentTreeItem=treeNodes.get(node.id)?.querySelector('button');
+    currentTreeItem?.setAttribute('aria-current','true');
+    for(let n=node;n;n=n.parent){
+      const details=treeNodes.get(n.id)?.querySelector(':scope > details');
+      if(details)details.open=true;
+    }
+  }
+  function showTree(open,restoreFocus=false){
+    if(open&&!treeNodes.size)buildTree();
+    tree.hidden=!open;
+    treeToggle.setAttribute('aria-expanded',String(open));
+    if(open){
+      if(chosen)revealInTree(chosen);
+      $('[data-action=map-tree-close]',tree).focus({preventScroll:true});
+    }else if(restoreFocus)treeToggle.focus({preventScroll:true});
+    if(trail.length&&detailAt(camera.z)<3)fitTrail();
+  }
+  function closePanel(){panel.hidden=true;chosen=null;contextNode=null;request();if(closeReturn?.isConnected)closeReturn.focus();closeReturn=null;}
+  function activate(n){
+    tooltip.hidden=true;
+    jump(n.id,n.article&&detailAt(camera.z)===4?camera.z:undefined);
+  }
+  function showPanel(n){
+    panel.hidden=false;
+    const close='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div>';
+    if(!n.article){
+      const section=n.depth===2?n:n.depth===3?n.parent:null;
+      const href='#/discipline/'+n.d+(section?'?section='+encodeURIComponent(section.title)+(n.depth===3?'&topic='+encodeURIComponent(n.title):''):'');
+      panel.innerHTML=close+'<span class="tag" data-d="'+n.d+'">'+byDiscipline[n.d].title+'</span><h2>'+e(n.title)+'</h2>'+(n.count===0?'<p>Напрям заплановано. Статті ще готуються.</p>':
+        '<ul>'+descendants(n).map(child=>'<li><button type="button" class="text-link" data-map-id="'+e(child.id)+'">'+e(child.title)+'</button>'+(!child.count&&!child.article?' · заплановано':'')+'</li>').join('')+'</ul>')+
+        '<div class="actions"><a class="btn small" href="'+href+'">'+(n.depth===1?'Сторінка дисципліни':n.depth===2?'Відкрити розділ':'Відкрити напрям')+'</a></div>';return;
+    }
+    const a=n.article, saved=getState().bookmarks.includes(a.id);
+    const prereq=a.background.map(term=>'<li>'+e(term)+'</li>').join('')+a.prerequisites.map(id=>'<li><a href="'+articleLink(id)+'">'+e(byId[id].title)+'</a></li>').join('');
+    panel.innerHTML=close+'<span class="tag" data-d="'+n.d+'">'+byDiscipline[n.d].title+' · '+e(a.category)+'</span><h2>'+e(a.title)+'</h2><p>'+e(a.summary)+'</p><p class="meta">'+e(levels[a.level])+' · '+a.estimatedReadingTime+' хв</p>'+
+      '<div class="map-panel-reading"><span>Статус читання</span>'+readingControls(a,true)+'</div>'+
+      equation(a.formulas[0].tex,true)+(prereq?'<details><summary>Попередні знання</summary><ul>'+prereq+'</ul></details>':'')+
+      '<details><summary>Пов’язані поняття</summary><ul>'+linksFrom(a.id).map(item=>'<li><button type="button" class="text-link" data-map-id="'+item.id+'">'+e(byId[item.id].title)+'</button><br>'+relations[item.type].label+'</li>').join('')+'</ul></details><div class="actions"><a class="btn small primary" href="'+articleLink(a.id)+'">Читати статтю</a>'+iconButton('bookmark',saved?'Вилучити закладку':'Зберегти статтю','bookmark','data-id="'+a.id+'" aria-pressed="'+saved+'"')+(activeStudy?'<button class="btn small" type="button" data-map="guide-back">До маршруту</button>':'')+'</div>';
+    math(panel);
+  }
+  function openRoute(from='',to=''){
+    activeStudy=null;
+    panel.hidden=false;
+    panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div><h2>Маршрут між поняттями</h2><form id="path-form"><label>Початок<select name="from" required><option value="">Виберіть статтю</option>'+articleOptions+'</select></label><label>Кінець<select name="to" required><option value="">Виберіть статтю</option>'+articleOptions+'</select></label><button class="btn small primary" type="submit">Знайти маршрут</button></form><div id="path-result" role="status"></div>';
+    const form=$('#path-form',panel);form.elements.from.value=from;form.elements.to.value=to;
+    form.onsubmit=event=>{
+      event.preventDefault();
+      setTrail(pathBetween(form.elements.from.value,form.elements.to.value));request();
+      const target=$('#path-result',panel);
+      if(!trail.length){target.textContent='Між цими поняттями шлях не знайдено.';return;}
+      filter.value='';typeFilter.value='';minimapDirty=true;branch=null;topicMode=false;
+      target.innerHTML='<ol>'+trail.map(id=>'<li><button type="button" class="text-link" data-map-id="'+id+'">'+e(byId[id].title)+'</button></li>').join('')+'</ol>';
+      fitTrail();
+    };
+    if(from&&to)form.requestSubmit();
+  }
+  function fitTrail(){
+    const nodes=trail.map(id=>all.get(id)), xs=nodes.map(n=>n.x),ys=nodes.map(n=>n.y);
+    const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    const left=tree.hidden||w<900?26:318, right=w>780?351:26;
+    const top=w<600?125:86, bottom=w<600?Math.min(h*.55,h-225):72;
+    const z=clamp(Math.min((w-left-right)/Math.max(220,x1-x0),(h-top-bottom)/Math.max(160,y1-y0)),.12,2.7);
+    moveTo({x:(x0+x1)/2+(right-left)/(2*z),y:(y0+y1)/2+(bottom-top)/(2*z),z});
+  }
+  function openStudyPath(path){
+    filter.value='';typeFilter.value='';minimapDirty=true;branch=null;topicMode=false;
+    activeStudy=path;setTrail(path.ids);fitTrail();
+    panel.hidden=false;
+    panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div><h2>'+e(path.title)+'</h2><p>'+e(path.description)+'</p><ol class="path-map-list">'+path.ids.map((id,i)=>'<li data-d="'+byId[id].discipline+'"><button type="button" class="text-link" data-map-id="'+id+'">'+e(byId[id].title)+'</button><p>'+e(path.notes[i])+'</p></li>').join('')+'</ol><a class="btn small" href="#/routes?path='+path.id+'">Усі кроки маршруту</a>';
+  }
+  const legend=()=>{
+    panel.hidden=false;
+    panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div><h2>Зв’язки та керування</h2><ul>'+Object.entries(relations).map(([id,r])=>'<li><svg class="map-key" viewBox="0 0 26 6" style="border:0" aria-hidden="true"><path d="M0 3h26" stroke="var(--brand)" stroke-width="2" stroke-dasharray="'+edgeStyle(id).join(' ')+'"/></svg>'+r.label+'</li>').join('')+'</ul><p>Наведіть вказівник або виберіть вузол, щоб побачити його зв’язки. Коліщатко, щипок або кнопки змінюють масштаб. Перетягуйте полотно чи рухайтеся стрілками. Натисніть Enter, щоб вибрати вузол у центрі.</p><div class="actions"><a class="btn small" href="#/map">До дерева знань</a></div>';
+  };
+  function context(n,via){contextNode=n;panel.hidden=false;closeReturn=via;
+    panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити меню вузла','map-close')+'</div><h2>'+e(n.title)+'</h2><div class="actions"><button class="btn small" data-map="center-node">Центрувати</button><button class="btn small" data-map="copy-node">Копіювати посилання</button>'+(n.article?'<a class="btn small primary" href="'+articleLink(n.id)+'">Читати</a>':'')+'</div>';
+    $('[data-map="center-node"]',panel).focus();
+  }
+  on(scene,'click',event=>{
+    const target=event.target.closest('button');if(!target)return;
+    if(progressLayer.contains(target)&&target.dataset.progressTopic){
+      selectSpatial(all.get(target.dataset.progressTopic),target);
+      return;
+    }
+    if(target.dataset.mapId){
+      const n=all.get(target.dataset.mapId);
+      if(n){
+        if(tree.contains(target)&&w<900)showTree(false);
+        jump(n.id);
+      }
+      return;
+    }
+    const action=target.dataset.map||target.dataset.action;
+    if(mapOptions.contains(target))mapOptions.open=false;
+    if(action==='tree')showTree(tree.hidden,!tree.hidden);
+    if(action==='map-tree-close')showTree(false,true);
+    if(action==='guide-back'&&activeStudy)openStudyPath(activeStudy);
+    if(action==='map-out')zoomOut();
+    if(action==='map-in')zoomIn();
+    if(action==='topic-detail'){
+      jump(topicFocus.id,undefined,{showArticles:true,showPanel:false});
+      requestAnimationFrame(()=>canvas.focus({preventScroll:true}));
+    }
+    if(action==='topic-back')focusTopic(topicFocus,true);
+    if(action==='topic-previous'&&history.state?.fractalTopicBack)history.back();
+    if(action==='map-reset')reset();
+    if(action==='map-close')closePanel();
+    if(action==='map-find')openFind(id=>jump(id));
+    if(action==='map-legend'){closeReturn=target;legend();$('.close-panel button',panel).focus();}
+    if(action==='path'){closeReturn=target;openRoute(chosen?.article?chosen.id:'');$('select',panel).focus();}
+    if(action==='center-node'&&contextNode)jump(contextNode.id);
+    if(action==='copy-node'&&contextNode){const link=new URL(location.href);link.hash='/map?focus='+encodeURIComponent(contextNode.id);copy(link.href);}
+  });
+  on(filter,'change',()=>{
+    if(atNetwork()){
+      request();
+      return;
+    }
+    if(!filter.value){reset();return;}
+    setTrail([]);activeStudy=null;minimapDirty=true;
+    jump(filter.value,undefined,{filter:false});
+  });
+  on(typeFilter,'change',request);
+  on(document,'readingchange',event=>{
+    const topic=all.get(event.detail.id)?.parent;
+    if(topic)updateProgressButtons(progressLayer,topic);
+    request();
+  });
+  on(canvas,'wheel',event=>{event.preventDefault();const p=local(event);const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?h:1);zoom(Math.exp(clamp(-delta*.002,-.45,.45)),p.x,p.y);},{passive:false});
+  on(canvas,'pointerdown',event=>{
+    if(event.button!==0)return;
+    tooltip.hidden=true;
+    canvas.focus({preventScroll:true});canvas.setPointerCapture(event.pointerId);
+    const p=local(event);activePointers.set(event.pointerId,p);
+    if(activePointers.size===1){moved=false;didPan=false;velocity={x:0,y:0};lastMove=0;}
+    else moved=true;
+    transition=null;inertia=false;canvas.classList.add('dragging');request();
+  });
+  on(canvas,'pointermove',event=>{
+    const p=local(event);
+    if(!activePointers.has(event.pointerId)){
+      const next=hit(p.x,p.y);
+      if(next!==over){
+        over=next;canvas.style.cursor=next?'pointer':'';request();
+        tooltip.hidden=!next;
+        if(next)tooltip.textContent=next.title+(next.article?' · '+byDiscipline[next.d].title:next.count?' · '+next.count+' матеріалів':' · заплановано');
+      }
+      if(next){
+        tooltip.style.left=Math.min(p.x+14,Math.max(8,w-tooltip.offsetWidth-8))+'px';
+        tooltip.style.top=Math.min(p.y+14,h-tooltip.offsetHeight-8)+'px';
+      }
+      return;
+    }
+    const before=activePointers.get(event.pointerId);
+    if(activePointers.size===2){
+      const other=[...activePointers.entries()].find(([id])=>id!==event.pointerId)[1];
+      const oldLength=Math.hypot(before.x-other.x,before.y-other.y),newLength=Math.hypot(p.x-other.x,p.y-other.y);
+      const oldCenter={x:(before.x+other.x)/2,y:(before.y+other.y)/2};
+      const newCenter={x:(p.x+other.x)/2,y:(p.y+other.y)/2};
+      camera.x-=(newCenter.x-oldCenter.x)/camera.z;camera.y-=(newCenter.y-oldCenter.y)/camera.z;
+      if(oldLength>5)zoom(newLength/oldLength,newCenter.x,newCenter.y);
+      didPan=false;
+    }else if(activePointers.size===1){
+      const dx=p.x-before.x,dy=p.y-before.y;
+      if(Math.abs(dx)+Math.abs(dy)>1)moved=true;
+      camera.x-=dx/camera.z;camera.y-=dy/camera.z;
+      velocity.x=velocity.x*.55+dx*.45;velocity.y=velocity.y*.55+dy*.45;didPan=true;lastMove=performance.now();
+    }
+    activePointers.set(event.pointerId,p);request();
+  });
+  function release(event){
+    if(!activePointers.delete(event.pointerId)||activePointers.size)return;
+    canvas.classList.remove('dragging');
+    const p=local(event), n=hit(p.x,p.y);
+    if(event.type==='pointerup'&&!moved&&n)activate(n);
+    if(event.type==='pointerup'&&moved&&didPan&&!reduced.matches&&performance.now()-lastMove<90&&Math.hypot(velocity.x,velocity.y)>1)inertia=true;
+    storeCamera();request();
+  }
+  on(canvas,'pointerup',release);on(canvas,'pointercancel',release);on(canvas,'lostpointercapture',release);
+  on(canvas,'pointerleave',()=>{over=null;tooltip.hidden=true;request();});
+  on(canvas,'contextmenu',event=>{const p=local(event),n=hit(p.x,p.y);if(n){event.preventDefault();context(n,canvas);}});
+  on(canvas,'keydown',event=>{
+    const deltas={ArrowLeft:[-60,0],ArrowRight:[60,0],ArrowUp:[0,-60],ArrowDown:[0,60]};
+    if(deltas[event.key]){
+      event.preventDefault();transition=null;inertia=false;
+      camera.x+=deltas[event.key][0]/camera.z;camera.y+=deltas[event.key][1]/camera.z;storeCamera();request();
+    }
+    if(event.key==='+'||event.key==='='){event.preventDefault();zoomIn();}
+    if(event.key==='-'){event.preventDefault();zoomOut();}
+    if(event.key==='Home'){event.preventDefault();reset();}
+    if(event.key==='Enter'||event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){
+      event.preventDefault();
+      const nearest=hits.map(h=>h.n).sort((a,b)=>Math.hypot(a.x-camera.x,a.y-camera.y)-Math.hypot(b.x-camera.x,b.y-camera.y))[0];
+      if(nearest){if(event.key==='Enter')activate(nearest);else context(nearest,canvas);}
+    }
+  });
+  on(document,'keydown',event=>{
+    if(event.defaultPrevented||event.key!=='Escape'||document.querySelector('dialog[open]'))return;
+    if(spatialProgress.close(true))return;
+    if(!tree.hidden&&tree.contains(document.activeElement))showTree(false,true);
+    else if(!panel.hidden)closePanel();
+    else if(!tree.hidden)showTree(false,true);
+    else network.clearSelection(true);
+  });
+  on(window,'pagehide',()=>update(s=>s.camera=cameraState()));
+  on(mini,'keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();reset();}});
+  on(mini,'click',event=>{if(!transform)return;const p=local(event,mini);moveTo({x:(p.x-transform.dx)/transform.k,y:(p.y-transform.dy)/transform.k,z:camera.z});});
+  const observer=new ResizeObserver(resize);observer.observe(scene);resize();
+  const placeAtlas=()=>scene.style.setProperty('--map-header-height',header.offsetHeight+'px');
+  const headerObserver=new ResizeObserver(placeAtlas);headerObserver.observe(header);placeAtlas();
+  const refreshFonts=()=>{labelCache.clear();request();};
+  if(document.fonts){
+    on(document.fonts,'loadingdone',refreshFonts);
+    document.fonts.ready.then(()=>{if(!controller.signal.aborted)refreshFonts();});
+  }
+  const themeObserver=new MutationObserver(()=>{readColors();network.repaint();request();});
+  themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  const focus=parameters.get('focus'), from=parameters.get('from'),to=parameters.get('to');
+  if(focus&&all.has(focus)){
+    const n=all.get(focus);
+    if(n.depth===3)focusTopic(n,false,false);
+    else if(savedCamera){chosen=n;showPanel(n);if(n.article)topicFocus=n.parent;}
+    else jump(focus);
+  }
+  if(from&&to&&byId[from]&&byId[to])openRoute(from,to);
+  const studyPath=studyPaths.find(path=>path.id===parameters.get('path'));
+  if(studyPath)openStudyPath(studyPath);
+  history.replaceState({...history.state,fractalMapVisited:layoutVersion},'');
+  return ()=>{controller.abort();observer.disconnect();headerObserver.disconnect();themeObserver.disconnect();cards.dispose();network.dispose();spatialProgress.dispose();cancelAnimationFrame(frame);clearTimeout(saveTimer);update(s=>s.camera=cameraState());};
+}
