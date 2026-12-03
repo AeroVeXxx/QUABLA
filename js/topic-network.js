@@ -49,7 +49,7 @@ for(const [a,b,note] of notes){
 const ranked=(a,b)=>b.evidence.length-a.evidence.length||a.topic.title.localeCompare(b.topic.title,'uk');
 export const topicEdges=topics.flatMap(source=>[...links.get(source.id).values()]
   .filter(({topic})=>topic.id>source.id)
-  .map(link=>({...link,source}))).sort(ranked);
+  .map(link=>({...link,source,note:topicNotes.get(source.id+'|'+link.topic.id)}))).sort(ranked);
 
 export function topicConnections(source,type=''){
   const neighbors=[...links.get(source.id).values()];

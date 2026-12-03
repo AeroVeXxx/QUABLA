@@ -11,6 +11,7 @@ import physicsLabSeries from '../content/physics/lab-series.js';
 import computingLabSeries from '../content/cs/lab-series.js';
 import programmingLabSeries from '../content/program/lab-series.js';
 import topics from '../content/topics.js';
+import fieldNotes from '../content/field-notes.js';
 
 export const disciplines = [
   {id:'math', title:'Математика', description:'Форми, структури та строгі доведення', areas:'Алгебра|Теорія чисел|Комбінаторика|Геометрія|Математичний аналіз|Вища математика'},
@@ -19,10 +20,10 @@ export const disciplines = [
   {id:'program', title:'Програмування', description:'Мови, пам’ять і побудова систем', areas:'Архітектура комп’ютерів|Мови та компілятори|Парадигми програмування|Системне програмування|Комп’ютерна графіка|Програмна архітектура|Комп’ютерні мережі'}
 ];
 export const articles = [
-  ...mathematics,...mathematicsSeries,...mathematicsLabSeries,
-  ...physics,...physicsSeries,...physicsLabSeries,
-  ...computing,...computingSeries,...computingLabSeries,
-  ...programming,...programmingSeries,...programmingLabSeries
+  ...mathematics,...mathematicsSeries,...mathematicsLabSeries,...fieldNotes.math,
+  ...physics,...physicsSeries,...physicsLabSeries,...fieldNotes.physics,
+  ...computing,...computingSeries,...computingLabSeries,...fieldNotes.cs,
+  ...programming,...programmingSeries,...programmingLabSeries,...fieldNotes.program
 ];
 export const byId = Object.fromEntries(articles.map(a => [a.id,a]));
 export const byDiscipline = Object.fromEntries(disciplines.map(d => [d.id,d]));
@@ -181,6 +182,7 @@ const cache = new Map();
 export function loadArticle(id) {
   const meta = byId[id];
   if (!meta) return Promise.reject(new Error('Статтю не знайдено'));
+  if (meta.body) return Promise.resolve({...meta,...meta.body});
   if (!cache.has(id)) {
     const url = new URL('../content/'+meta.discipline+'/'+id+'.json',import.meta.url);
     cache.set(id, fetch(url).then(response => {

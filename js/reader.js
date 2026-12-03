@@ -8,7 +8,7 @@ import {practiceFor} from './learning-resources.js';
 import {readingControls} from './reading-status.js';
 const e=escape;
 const resourcesTitle='Джерела й задачі';
-const kinds={definition:'Означення',theorem:'Основний результат',lemma:'Лема',corollary:'Наслідок',proof:'Доведення',derivation:'Виведення',interpretation:'Фізичний зміст',insight:'Метод і приклад',misconception:'Межі методу',remark:'Наукові зв’язки'};
+const kinds={definition:'Означення',theorem:'Основний результат',lemma:'Лема',corollary:'Наслідок',proof:'Доведення',derivation:'Виведення',interpretation:'Фізичний зміст',insight:'Метод і приклад',misconception:'Межі методу',remark:'Наукові зв’язки',exercise:'Практика'};
 const blockLink=(id,anchor)=>new URL(articleLink(id,anchor),location.href).href;
 const categoryLink=a=>'#/discipline/'+a.discipline+'?section='+encodeURIComponent(a.category);
 export const articleOptions=(items,current)=>items.map(a=>'<option value="'+a.id+'"'+(a.id===current?' selected':'')+'>'+e(a.title)+'</option>').join('');
@@ -34,7 +34,7 @@ function sourceMarkup(a,compare=false){
   return '<section class="article-resources" id="'+(compare?'compare-':'')+'references" data-section>'+
     '<div class="section-label meta">'+String(a.sections.length+1).padStart(2,'0')+'</div><h2>'+resourcesTitle+'</h2>'+
     '<h3>Поглибити тему</h3>'+resourceList(a.references)+
-    '<h3>Складні задачі</h3>'+resourceList(practiceFor(a.id))+'</section>';
+    '<h3>Складні задачі</h3>'+resourceList(a.practice??practiceFor(a.id))+'</section>';
 }
 function codeMarkup([language,code]=[]){
   if(!code)return '';
@@ -90,7 +90,7 @@ export function renderReader(root,a,other,parameters){
   const related=linksFrom(a.id);
   const seq=related.map(item=>item.id);
   root.innerHTML='<div class="reading-progress" role="progressbar" aria-label="Прогрес читання" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div class="reader-shell discipline'+(focus?' focus-mode':'')+(other?' comparing':'')+'" data-d="'+a.discipline+'">'+
-    '<nav class="breadcrumb reader-crumb" aria-label="Шлях до статті"><a href="#/">Огляд</a>'+icon('chevron')+'<a href="#/discipline/'+a.discipline+'">'+byDiscipline[a.discipline].title+'</a>'+icon('chevron')+'<a href="'+categoryLink(a)+'">'+e(a.category)+'</a>'+icon('chevron')+'<span>'+e(a.subcategory)+'</span></nav>'+
+    '<nav class="breadcrumb reader-crumb" aria-label="Шлях до статті"><a href="#/atlas">Атлас</a>'+icon('chevron')+'<a href="#/discipline/'+a.discipline+'">'+byDiscipline[a.discipline].title+'</a>'+icon('chevron')+'<a href="'+categoryLink(a)+'">'+e(a.category)+'</a>'+icon('chevron')+'<span>'+e(a.subcategory)+'</span></nav>'+
     '<div class="reader-toolbar"><div class="actions">'+iconButton('bookmark',saved?'Вилучити закладку':'Зберегти статтю','bookmark','data-id="'+a.id+'" aria-pressed="'+saved+'"')+iconButton('link','Скопіювати посилання на статтю','anchor','data-id="'+a.id+'"')+
     '<button class="btn small" type="button" data-action="reader-focus" aria-pressed="'+focus+'">Концентрація</button><button class="btn small" type="button" data-action="article-print">Друк</button><button class="btn small" type="button" data-action="reader-notes">'+icon('notes')+'Нотатки</button><button class="btn small" type="button" data-action="highlight" disabled>Виділити</button></div>'+
     '<div class="actions"><a class="btn small" href="#/map?focus='+a.id+'">'+icon('map')+'На карті</a>'+(other?'<a class="btn small" href="'+articleLink(a.id)+'">Закрити порівняння</a>':

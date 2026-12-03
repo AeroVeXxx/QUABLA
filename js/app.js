@@ -1,6 +1,6 @@
 import {articles,byDiscipline,byId,disciplines,formulas,loadArticle,validateCatalog} from './data.js';
 import {getState,update,toggle,exportState,importState,setPreferences,canPersist,readingLabels,readingStatus,syncReading,toggleReadingStatus} from './state.js';
-import {$,$$,escape,icon,iconButton,articleLink,copy,toast,math} from './ui.js';
+import {$,$$,icon,iconButton,articleLink,copy,toast,math} from './ui.js';
 import {home,heading,footer,navlink} from './home.js';
 import {catalog,atlas,lexicon,readingRoutes,library,settings,about,notFound} from './pages.js';
 import {openNodeSearch} from './palette.js';
@@ -8,8 +8,8 @@ import {labs} from './lab-links.js';
 import {refreshReadingControls} from './reading-status.js';
 
 const main=$('#main'),shell=$('#shell'), topbar=$('#topbar'), side=$('#sidebar');
-const mobile=matchMedia('(max-width: 780px)');
-let renderToken=0,cleanup,navReturn,current;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let renderToken=0,cleanup,navReturn,current,routeTransition,routeFade;
 const titles={home:'Огляд',map:'Дерево знань',lab:'Лабораторія',formulas:'Атлас формул',glossary:'Глосарій',routes:'Маршрути читання',library:'Моя бібліотека',settings:'Налаштування',about:'Про проєкт'};
 const showsGraph=params=>!['articles','tree'].includes(params.get('view'));
 const navGroups=[
@@ -40,86 +40,139 @@ function readRoute() {
 function updateNavigation(route=current){
   if(!route)return;
   const paper=document.documentElement.dataset.theme==='light';
-  const title=route.name==='discipline'?(byDiscipline[route.id]?.title||'Дисципліна'):route.name==='article'?(byDiscipline[byId[route.id]?.discipline]?.title||'Стаття'):titles[route.name]||'FRACTAL';
+  const menuLeft=getState().prefs.menuSide==='left';
   const graphView=route.name==='map'&&showsGraph(route.params);
+  topbar.toggleAttribute('data-map-route',graphView);
   const navLink=([href,label,glyph,disc])=>{
     const active=route.href===href||(route.name==='article'&&disc===byId[route.id]?.discipline)||(route.name==='lab'&&href==='#/lab');
     return '<a class="nav-link" href="'+href+'" title="'+label+'" aria-label="'+label+'"'+(disc?' data-d="'+disc+'"':'')+(active?' aria-current="page"':'')+'>'+(disc?'<i class="dot"></i>':icon(glyph))+'<span>'+label+'</span></a>';
   };
-  side.innerHTML='<a class="brand" href="#/map" aria-label="FRACTAL · Головна"><img src="assets/branding/mark'+(paper?'-paper':'')+'.svg" alt=""><strong>FRACTAL</strong></a><nav aria-label="Основна навігація">'+navGroups.map(([label,items])=>'<section class="nav-group"><h2>'+label+'</h2>'+items.map(navLink).join('')+'</section>').join('')+'</nav><div class="sidebar-bottom">'+navLink(['#/settings','Налаштування','settings'])+navLink(['#/about','Про проєкт','info'])+'</div>';
+  const brand='<a class="brand" href="#/map" aria-label="FRACTAL · Карта знань"><img src="assets/branding/mark'+(paper?'-paper':'')+'.svg" alt=""><strong>FRACTAL</strong></a>';
+  side.innerHTML='<div class="sidebar-head">'+brand+iconButton('close','Закрити меню','nav')+'</div>'+
+    '<button type="button" class="nav-link menu-side-switch" data-action="menu-side">'+icon('panel')+'<span>Перенести меню '+(menuLeft?'праворуч':'ліворуч')+'</span></button>'+
+    '<nav aria-label="Повна навігація">'+navGroups.map(([label,items])=>'<section class="nav-group"><h2>'+label+'</h2>'+items.map(navLink).join('')+'</section>').join('')+'</nav><div class="sidebar-bottom">'+
+    navLink(['#/settings','Налаштування','settings'])+navLink(['#/about','Про проєкт','info'])+'</div>';
   const open=shell.classList.contains('nav-open');
   const query=route.name==='map'&&route.params.get('view')==='articles'?route.params.get('q')||'':'';
   const themeLabel=paper?'Темна тема':'Світла тема';
-  topbar.innerHTML='<div class="left"><span class="menu-mobile">'+iconButton('menu','Відкрити меню','nav','aria-expanded="'+open+'" aria-controls="sidebar"')+'</span><span class="menu-desktop">'+iconButton('panel','Згорнути або розгорнути навігацію','compact','aria-pressed="'+getState().prefs.compact+'" aria-controls="sidebar"')+'</span><span class="current">'+escape(graphView?'Карта знань':title)+'</span></div>'+
-    '<div class="right">'+(route.href==='#/map'&&graphView&&!route.params.size?'':'<a class="btn small top-map-link" href="#/map">'+icon('map')+'Карта</a>')+
-    '<form class="site-search" role="search" aria-label="Пошук у FRACTAL"><label class="sr-only" for="site-query">Стаття, поняття або формула</label><input id="site-query" name="q" type="search" placeholder="Стаття, поняття або формула" value="'+escape(query)+'"><button type="submit" class="icon-btn" aria-label="Пошук">'+icon('search')+'</button></form>'+
-    '<a class="icon-btn search-mobile" href="#/map?view=articles&search=1" title="Пошук статей" aria-label="Пошук статей">'+icon('search')+'</a>'+
-    '<button class="theme-control" type="button" data-action="theme" title="'+themeLabel+'" aria-label="'+themeLabel+'">'+icon(paper?'moon':'sun')+'<span>'+themeLabel+'</span></button></div>';
+  const primary=route.name==='map'?'map':route.name==='lab'?'lab':route.name==='library'?'library':
+    ['home','atlas','discipline','article','formulas','glossary','routes'].includes(route.name)?'atlas':'';
+  const tabs=[['map','Карта','map'],['atlas','Атлас','glossary'],['lab','Лабораторія','formula'],['library','Бібліотека','bookmark']];
+  const menu='<button class="masthead-menu" type="button" data-action="nav" aria-label="Відкрити меню" aria-haspopup="dialog" aria-expanded="'+open+'" aria-controls="sidebar">'+icon('menu')+'<span>Меню</span></button>';
+  const layout=(paper?'light':'dark')+(menuLeft?'-left':'-right');
+  if(topbar.dataset.layout!==layout){
+    topbar.dataset.layout=layout;
+    topbar.innerHTML='<div class="topbar-start">'+(menuLeft?menu:'')+brand+'<nav class="primary-nav" aria-label="Головні розділи">'+
+      tabs.map(([id,label,glyph])=>'<a href="#/'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(glyph)+'<span>'+label+'</span></a>').join('')+
+      '</nav></div><div class="topbar-actions">'+
+      '<form class="site-search" role="search" aria-label="Пошук у FRACTAL"><label class="sr-only" for="site-query">Стаття, поняття або формула</label><input id="site-query" name="q" type="search" placeholder="Стаття, поняття або формула"><button type="submit" class="icon-btn" aria-label="Пошук">'+icon('search')+'</button></form>'+
+      '<a class="icon-btn search-compact" href="#/map?view=articles&search=1" title="Пошук статей" aria-label="Пошук статей">'+icon('search')+'</a>'+
+      iconButton(paper?'moon':'sun',themeLabel,'theme')+(menuLeft?'':menu)+'</div>';
+  }
+  for(const tab of $$('.primary-nav a',topbar)){
+    if(tab.hash==='#/'+primary)tab.setAttribute('aria-current','location');
+    else tab.removeAttribute('aria-current');
+  }
+  const search=$('#site-query',topbar);
+  if(document.activeElement!==search)search.value=query;
 }
 function setNav(open,returnFocus=false){
   if(open)navReturn=document.activeElement;
   shell.classList.toggle('nav-open',open);
   $('button[data-action=nav]',topbar)?.setAttribute('aria-expanded',String(open));
-  const modal=open&&mobile.matches;
-  document.body.classList.toggle('nav-visible',modal);
-  main.inert=modal;
-  topbar.inert=modal;
-  if(open)requestAnimationFrame(()=>{if(shell.classList.contains('nav-open'))$('.brand',side)?.focus();});
+  document.body.classList.toggle('nav-visible',open);
+  main.inert=open;
+  topbar.inert=open;
+  if(!open&&side.contains(document.activeElement))document.activeElement.blur();
+  side.inert=!open;
+  side.setAttribute('aria-hidden',String(!open));
+  if(open)requestAnimationFrame(()=>{if(shell.classList.contains('nav-open'))$('[data-action=nav]',side)?.focus();});
   else if(returnFocus){(navReturn?.isConnected?navReturn:$('button[data-action=nav]',topbar))?.focus();}
+}
+async function prepareView({name,id,params,parts}){
+  const markup=html=>()=>{main.innerHTML=html();};
+  if(parts.length>2||id&&!['discipline','library','article','lab'].includes(name))return markup(notFound);
+  if(name==='home'||name==='atlas')return markup(home);
+  if(name==='map'){
+    if(showsGraph(params)){
+      const {renderMap}=await import('./map.js');
+      return ()=>renderMap(main,params,openNodeSearch);
+    }
+    const {renderExplorer}=await import('./topic-tree.js');
+    return ()=>renderExplorer(main,params);
+  }
+  if(name==='article'&&Object.hasOwn(byId,id)){
+    const compare=params.get('compare'),otherId=compare!==id&&Object.hasOwn(byId,compare)?compare:null;
+    const [article,other,{renderReader}]=await Promise.all([loadArticle(id),otherId?loadArticle(otherId):null,import('./reader.js')]);
+    return ()=>renderReader(main,article,other,params);
+  }
+  if(name==='lab'&&(!id||Object.hasOwn(labs,id))){
+    const {renderLab}=await import('./labs.js');
+    return ()=>renderLab(main,id);
+  }
+  if(name==='discipline'&&Object.hasOwn(byDiscipline,id))return ()=>catalog(main,id,params);
+  if(name==='formulas')return ()=>atlas(main);
+  if(name==='glossary')return ()=>lexicon(main,params);
+  if(name==='routes')return ()=>readingRoutes(main,params);
+  if(name==='library')return ()=>library(main,id);
+  if(name==='settings')return ()=>settings(main);
+  if(name==='about')return ()=>about(main);
+  return markup(notFound);
+}
+function renderError(error){
+  console.error(error);
+  main.innerHTML='<div class="page">'+heading('Виникла помилка завантаження','Перевірте підключення до статичного сервера або поверніться на карту.')+'<div class="actions"><button class="btn primary" data-action="retry">Повторити</button><a class="btn" href="#/map">До карти</a></div>'+footer()+'</div>';
 }
 async function render({focus=false}={}){
   const token=++renderToken;
-  cleanup?.();cleanup=null;
-  setNav(false);current=readRoute();updateNavigation();
-  const {name,id,params,parts}=current;
-  const overview=name==='home'||name==='atlas';
-  const pageTitle=overview?'Атлас знань':name==='map'&&showsGraph(params)?'Карта знань':byId[id]?.title||byDiscipline[id]?.title||(name==='lab'?labs[id]?.title:null)||titles[name]||'Сторінку не знайдено';
-  document.title=pageTitle+' · FRACTAL';
-  window.scrollTo({top:0,behavior:'instant'});
-  if(focus)main.focus({preventScroll:true});
-  if(parts.length>2||id&&!['discipline','library','article','lab'].includes(name)){
-    main.innerHTML=notFound();return;
-  }
+  routeTransition?.skipTransition();
+  setNav(false);
+  const route=readRoute();
+  if(!current)updateNavigation(route);
+  let mount;
+  const busy=setTimeout(()=>{if(token===renderToken)main.setAttribute('aria-busy','true');},150);
   try {
-    if(overview)main.innerHTML=home();
-    else if(name==='map'){
-      if(showsGraph(params)){
-        const {renderMap}=await import('./map.js');
-        if(token!==renderToken)return;
-        cleanup=renderMap(main,params,openNodeSearch);
-      }else{
-        const {renderExplorer}=await import('./topic-tree.js');
-        if(token!==renderToken)return;
-        cleanup=renderExplorer(main,params);
-      }
-    }
-    else if(name==='article'&&Object.hasOwn(byId,id)){
-      main.innerHTML='<div class="page article-skeleton" role="status"><span class="meta quiet">Завантажуємо матеріал…</span><i></i><i></i><i></i></div>';
-      const compare=params.get('compare'), otherId=compare!==id&&Object.hasOwn(byId,compare)?compare:null;
-      const [article,other,{renderReader}]=await Promise.all([loadArticle(id),otherId?loadArticle(otherId):null,import('./reader.js')]);
-      if(token!==renderToken)return;
-      cleanup=renderReader(main,article,other,params);
-    }
-    else if(name==='lab'&&(!id||Object.hasOwn(labs,id))){
-      const {renderLab}=await import('./labs.js');
-      if(token!==renderToken)return;
-      cleanup=renderLab(main,id);
-    }
-    else if(name==='discipline'&&Object.hasOwn(byDiscipline,id))cleanup=catalog(main,id,params);
-    else if(name==='formulas')cleanup=atlas(main);
-    else if(name==='glossary')lexicon(main,params);
-    else if(name==='routes')readingRoutes(main,params);
-    else if(name==='library')cleanup=library(main,id);
-    else if(name==='settings')settings(main);
-    else if(name==='about')about(main);
-    else main.innerHTML=notFound();
-    math(main);
+    mount=await prepareView(route);
   } catch(error) {
+    mount=()=>renderError(error);
+  } finally {
+    clearTimeout(busy);
+  }
+  if(token!==renderToken)return;
+  main.removeAttribute('aria-busy');
+  const animate=Boolean(current)&&!reducedMotion.matches&&!document.hidden;
+  const commit=()=>{
     if(token!==renderToken)return;
-    console.error(error);
-    main.innerHTML='<div class="page">'+heading('Виникла помилка завантаження','Перевірте підключення до статичного сервера або поверніться на карту.')+'<div class="actions"><button class="btn primary" data-action="retry">Повторити</button><a class="btn" href="#/map">До карти</a></div>'+footer()+'</div>';
+    routeFade?.cancel();
+    cleanup?.();cleanup=null;
+    current=route;
+    updateNavigation();
+    const {name,id,params}=route;
+    const title=name==='home'||name==='atlas'?'Атлас знань':name==='map'&&showsGraph(params)?'Карта знань':
+      byId[id]?.title||byDiscipline[id]?.title||(name==='lab'?labs[id]?.title:null)||titles[name]||'Сторінку не знайдено';
+    document.title=title+' · FRACTAL';
+    if(focus)main.focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:'instant'});
+    try{
+      const dispose=mount();
+      if(typeof dispose==='function')cleanup=dispose;
+      math(main);
+    }catch(error){renderError(error);}
+  };
+  if(animate&&document.startViewTransition){
+    const transition=document.startViewTransition(commit);
+    routeTransition=transition;
+    transition.ready.catch(()=>{});
+    await transition.finished.catch(()=>{});
+    if(routeTransition===transition)routeTransition=null;
+  }else{
+    commit();
+    if(animate)routeFade=main.animate?.([{opacity:.45},{opacity:1}],{duration:170,easing:'ease-out'});
   }
 }
+reducedMotion.addEventListener('change',event=>{
+  if(event.matches){routeTransition?.skipTransition();routeFade?.cancel();}
+});
 function updateToggle(action,id,active,activeLabel,inactiveLabel){
   $$('button[data-action="'+action+'"]').filter(button=>button.dataset.id===id).forEach(button=>{
     const label=active?activeLabel:inactiveLabel;
@@ -154,7 +207,13 @@ document.addEventListener('click',event=>{
   if(!button)return;
   const {action,id,anchor,collection}=button.dataset;
   if(action==='nav'){const open=!shell.classList.contains('nav-open');setNav(open,!open);}
-  if(action==='compact'){update(s=>s.prefs.compact=!s.prefs.compact);applyPrefs('compact');}
+  if(action==='menu-side'){
+    setNav(false);
+    update(s=>s.prefs.menuSide=s.prefs.menuSide==='left'?'right':'left');
+    applyPrefs('nav');
+    const choice=$('#menu-side-choice');
+    if(choice)choice.value=getState().prefs.menuSide;
+  }
   if(action==='theme'){
     update(s=>s.prefs.theme=document.documentElement.dataset.theme==='dark'?'light':'dark');
     applyPrefs('theme');const select=$('#theme-choice');if(select)select.value=getState().prefs.theme;
@@ -191,14 +250,16 @@ document.addEventListener('click',event=>{
     document.dispatchEvent(new Event('librarychange'));toast('Запис вилучено');
   }
 });
-side.addEventListener('click',event=>{
+function followMapLink(event){
   const link=event.target.closest('a');
   if(!link)return;
   if(shell.classList.contains('nav-open'))setNav(false,true);
   if(link.getAttribute('href')==='#/map'&&location.hash==='#/map'){
     event.preventDefault();render({focus:true});
   }
-});
+}
+side.addEventListener('click',followMapLink);
+topbar.addEventListener('click',followMapLink);
 $('#skip').addEventListener('click',event=>{event.preventDefault();main.focus();});
 window.addEventListener('hashchange',()=>render({focus:true}));
 window.addEventListener('storage',event=>{
@@ -209,11 +270,11 @@ window.addEventListener('storage',event=>{
 });
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&!document.querySelector('dialog[open]')){
-    if(shell.classList.contains('nav-open'))setNav(false,true);
+    if(shell.classList.contains('nav-open')){event.preventDefault();setNav(false,true);return;}
     const reader=$('.show-reader-notes');if(reader){reader.classList.remove('show-reader-notes');$('[data-action=reader-notes]',reader)?.focus();}
   }
   if(event.key==='Tab'&&shell.classList.contains('nav-open')&&!document.querySelector('dialog[open]')){
-    const links=$$('a',side), first=links[0],last=links.at(-1);
+    const controls=$$('a, button',side), first=controls[0],last=controls.at(-1);
     if(event.shiftKey&&(document.activeElement===first||!side.contains(document.activeElement))){event.preventDefault();last.focus();}
     if(!event.shiftKey&&(document.activeElement===last||!side.contains(document.activeElement))){event.preventDefault();first.focus();}
   }
@@ -241,7 +302,6 @@ document.addEventListener('input',event=>{
   const out=input.nextElementSibling;if(out?.tagName==='OUTPUT')out.value=value;
   applyPrefs();
 });
-mobile.addEventListener('change',()=>{if(!mobile.matches)setNav(false);});
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(getState().prefs.theme==='system')applyPrefs();});
 setPreferences();
 const catalogIssues=validateCatalog();

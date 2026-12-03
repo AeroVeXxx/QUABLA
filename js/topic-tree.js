@@ -36,13 +36,31 @@ function renderBranches(root,parameters,status,toggle,showAll){
   let searching=false,revealMatches=true;
   const expanded=new Set([...byScience.values()].map(sections=>sections[0]?.id).filter(Boolean));
   root.innerHTML='<div class="knowledge-tools"><div class="knowledge-filters" role="group" aria-label="Фільтр дисциплін">'+
-    '<button type="button" data-science="">Усі дисципліни</button>'+
-    disciplines.map(({id,title})=>'<button type="button" data-science="'+id+'" data-d="'+id+'"><i aria-hidden="true"></i>'+title+'</button>').join('')+
+    '<button type="button" class="btn small" data-science="">Усі дисципліни</button>'+
+    disciplines.map(({id,title})=>'<button type="button" class="btn small" data-science="'+id+'" data-d="'+id+'"><i aria-hidden="true"></i>'+title+'</button>').join('')+
     '</div><div class="knowledge-actions"><label class="knowledge-search">'+icon('search')+
     '<input type="search" aria-label="Пошук у дереві" placeholder="Знайти в дереві"></label>'+
     '<a class="knowledge-map-link" href="#/map">'+icon('map')+'Карта знань</a></div></div>'+
     '<div id="knowledge-diagram" class="knowledge-diagram"></div>';
   const diagram=$('.knowledge-diagram',root), search=$('.knowledge-search input',root), presets=$$('[data-science]',root);
+
+  function transferredRow(event){
+    const summary=event.target.closest('[data-branch]>summary');
+    return summary&&!summary.contains(event.relatedTarget)?summary:null;
+  }
+  diagram.addEventListener('pointerover',event=>{
+    const summary=transferredRow(event);
+    if(!summary)return;
+    const {left,width}=summary.getBoundingClientRect();
+    if(!width)return;
+    const origin=Math.max(0,Math.min(100,100*(event.clientX-left)/width));
+    summary.style.setProperty('--tree-origin',origin+'%');
+    if(event.pointerType!=='touch')summary.setAttribute('data-revealing','');
+  });
+  diagram.addEventListener('pointerout',event=>transferredRow(event)?.removeAttribute('data-revealing'));
+  diagram.addEventListener('click',event=>{
+    event.target.closest('[data-branch]>summary')?.parentElement.setAttribute('data-branch-motion','');
+  });
 
   function updateToggle(){
     toggle.setAttribute('aria-expanded',String(showAll));
@@ -58,7 +76,10 @@ function renderBranches(root,parameters,status,toggle,showAll){
         for(const topic of area.topicGroups)expanded.add(topic.id);
       }
     }
-    for(const detail of $$('details[data-branch]',diagram))detail.open=open;
+    for(const detail of $$('details[data-branch]',diagram)){
+      detail.removeAttribute('data-branch-motion');
+      detail.open=open;
+    }
     updateToggle();
   }
   function refresh(){

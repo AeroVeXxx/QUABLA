@@ -1,219 +1,244 @@
 import {disciplines} from './data.js';
 import {inLevel} from './graph-layout.js';
 import {topicEdges} from './topic-network.js';
-import {topicInProgress,topicProgress} from './topic-progress.js';
+import {topicInProgress} from './topic-progress.js';
+import {matchesMapNode} from './map-scope.js';
 
 export const mapTopics=inLevel(2);
-export const topicLabelsScale=.86;
-const columnOffsets=[0,9,4,12,6];
 const degree=new Map(mapTopics.map(n=>[n,0]));
 for(const {source,topic} of topicEdges){
-  const weight=source.d===topic.d?1:2;
-  degree.set(source,degree.get(source)+weight);
-  degree.set(topic,degree.get(topic)+weight);
+  degree.set(source,degree.get(source)+1);
+  degree.set(topic,degree.get(topic)+1);
 }
+const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+const fieldPins=[[-84,-46],[64,-78],[-64,70],[80,54]];
 
-const groups=disciplines.map(d=>({...d,topics:mapTopics.filter(n=>n.d===d.id).sort((a,b)=>degree.get(b)-degree.get(a))}));
-
-function wrapTitle(text,maxWidth,measure){
-  const lines=[];
-  let line='';
-  for(const word of text.split(' ')){
-    const next=line?line+' '+word:word;
-    if(measure(next)<=maxWidth){line=next;continue;}
-    if(line)lines.push(line);
-    line='';
-    if(measure(word)<=maxWidth*1.22){line=word;continue;}
-    for(const letter of word){
-      if(line&&measure(line+letter)>maxWidth){lines.push(line);line='';}
-      line+=letter;
+function networkPositions(){
+  const pins=new Map(disciplines.map(({id},i)=>[id,fieldPins[i]]));
+  const goldenAngle=Math.PI*(3-Math.sqrt(5));
+  const points=mapTopics.map((n,i)=>{
+    const angle=i*goldenAngle,r=24*Math.sqrt(i+1);
+    const [ax,ay]=pins.get(n.d);
+    return {n,x:r*Math.cos(angle),y:r*Math.sin(angle),ax,ay,dx:0,dy:0};
+  });
+  const byNode=new Map(points.map(point=>[point.n,point]));
+  const links=topicEdges.map(({source,topic,evidence})=>({
+    a:byNode.get(source),b:byNode.get(topic),
+    strength:(.082+.012*Math.min(4,evidence.length))/Math.sqrt(Math.min(degree.get(source),degree.get(topic)))
+  }));
+  for(let step=0;step<190;step++){
+    for(const p of points){
+      p.dx=.009*(p.ax-p.x)-.006*p.x;
+      p.dy=.009*(p.ay-p.y)-.006*p.y;
     }
-  }
-  if(line)lines.push(line);
-  return lines;
-}
-
-export function layoutTopicPlane(ctx,width,height){
-  const narrow=width<590;
-  const fontSize=narrow?11:12, progressSize=narrow?17:24, lineHeight=fontSize+2;
-  const textLeft=narrow?9:15, textRight=progressSize+7;
-  const verticalPadding=narrow?4:6;
-  ctx.font='650 '+fontSize+'px "Golos Text", sans-serif';
-  const widths=new Map();
-  function measure(text){
-    if(!widths.has(text))widths.set(text,ctx.measureText(text).width);
-    return widths.get(text);
-  }
-
-  function pack(virtualWidth,across,regionWidth,gap,columns){
-    const columnWidth=regionWidth/columns;
-    const maxText=columnWidth-7-textLeft-textRight;
-    const points=new Map(), regions=[];
-    let y=0;
-    for(let index=0;index<groups.length;index+=across){
-      let nextY=y;
-      groups.slice(index,index+across).forEach((group,regionIndex)=>{
-        const x=regionIndex*(regionWidth+gap);
-        regions.push({...group,x:x+regionWidth/2,y:y+11});
-        const lengths=Array.from({length:columns},(_,i)=>y+18+columnOffsets[i%columnOffsets.length]);
-        for(const n of group.topics){
-          const lines=wrapTitle(n.title,maxText,measure);
-          const textWidth=Math.ceil(Math.min(maxText,Math.max(...lines.map(measure))));
-          const size={width:textWidth+textLeft+textRight,
-            height:Math.max(progressSize,lines.length*lineHeight)+verticalPadding,lines,textWidth};
-          const column=lengths.indexOf(Math.min(...lengths));
-          const drift=(degree.get(n)%3-1)*Math.min(5,(columnWidth-size.width-5)/2);
-          points.set(n,{x:x+columnWidth*(column+.5)+drift,y:lengths[column]+size.height/2,size});
-          lengths[column]+=size.height+(narrow?4:5);
-        }
-        nextY=Math.max(nextY,...lengths);
-      });
-      y=nextY+gap;
-    }
-    return {points,regions,width:virtualWidth,height:y-gap};
-  }
-
-  function fitAt(scale){
-    const virtualWidth=width/scale;
-    const bands=width>=670?[2]:width>=500?[2,1]:[1];
-    const minColumnWidth=textLeft+textRight+7+(narrow?76:80);
-    for(const across of bands){
-      const gap=narrow?9:22;
-      const regionWidth=(virtualWidth-gap*(across-1))/across;
-      const preferred=regionWidth<250?2:3;
-      for(const columns of [preferred,preferred+1,preferred+2,preferred-1]){
-        if(regionWidth/columns<minColumnWidth)continue;
-        const candidate=pack(virtualWidth,across,regionWidth,gap,columns);
-        if(candidate.height*scale<=height)return candidate;
+    for(let i=0;i<points.length;i++){
+      const a=points[i];
+      for(let j=i+1;j<points.length;j++){
+        const b=points[j],x=b.x-a.x,y=b.y-a.y;
+        const d2=x*x+y*y+180,force=480/(d2*Math.sqrt(d2));
+        a.dx-=x*force;a.dy-=y*force;b.dx+=x*force;b.dy+=y*force;
       }
     }
-    return null;
-  }
-
-  let scale=1,best=fitAt(scale);
-  if(!best){
-    let low=0,high=1;
-    for(let step=0;step<7;step++){
-      const next=(low+high)/2;
-      const candidate=fitAt(next);
-      if(candidate){best=candidate;low=next;}
-      else high=next;
+    for(const {a,b,strength} of links){
+      const x=b.x-a.x,y=b.y-a.y,len=Math.hypot(x,y)||1;
+      const spring=(len-49)/len*strength;
+      a.dx+=x*spring;a.dy+=y*spring;b.dx-=x*spring;b.dy-=y*spring;
     }
-    scale=low;
+    const cooling=1-.73*step/190;
+    for(const p of points){p.x+=clamp(p.dx,-18,18)*cooling;p.y+=clamp(p.dy,-18,18)*cooling;}
   }
-  if(!best){
-    best=pack(width,1,width,9,1);
-    scale=Math.min(1,height/best.height);
-  }
-  const centered=({x,y})=>({x:(x-best.width/2)*scale,y:(y-best.height/2)*scale});
-  const points=new Map([...best.points].map(([n,point])=>[n,{...point,...centered(point)}]));
-  const regions=best.regions.map(region=>({...region,...centered(region)}));
-  const edges=topicEdges.map(edge=>{
-    const a=points.get(edge.source),b=points.get(edge.topic);
-    return {edge,cost:Math.hypot(a.x-b.x,a.y-b.y)/(1+Math.min(edge.evidence.length,5)*.13)};
-  }).sort((a,b)=>a.cost-b.cost).map(({edge})=>edge);
-  return {points,regions,edges,scale,fontSize,lineHeight,progressSize,textLeft,
-    bounds:[-best.width*scale/2,-best.height*scale/2,best.width*scale/2,best.height*scale/2]};
+  return points;
 }
 
-export function matchesTopic(node,discipline,started){
-  return (!discipline||node.d===discipline)&&(!started||topicInProgress(node));
+let network;
+export function layoutTopicPlane(width,height){
+  network??=networkPositions();
+  const spanX=Math.min(990,width*.92),spanY=Math.min(570,Math.max(107,height*.90));
+  const xs=network.map(p=>p.x),ys=network.map(p=>p.y);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const coordinates=network.map(({n,x,y})=>({n,x:spanX*((x-x0)/(x1-x0)-.5),y:spanY*((y-y0)/(y1-y0)-.5)}));
+  const gap=clamp(Math.sqrt(spanX*spanY/coordinates.length)*.7,8,24);
+  // Resolve close pairs again after fitting to the aspect ratio of the viewport.
+  for(let step=0;step<24;step++)for(let i=0;i<coordinates.length;i++){
+    const a=coordinates[i];
+    for(let j=i+1;j<coordinates.length;j++){
+      const b=coordinates[j],x=b.x-a.x,y=b.y-a.y,d=Math.hypot(x,y);
+      if(d>=gap)continue;
+      const push=(gap-d)/2,dx=d?x/d:1,dy=d?y/d:0;
+      a.x=clamp(a.x-dx*push,-spanX/2,spanX/2);a.y=clamp(a.y-dy*push,-spanY/2,spanY/2);
+      b.x=clamp(b.x+dx*push,-spanX/2,spanX/2);b.y=clamp(b.y+dy*push,-spanY/2,spanY/2);
+    }
+  }
+  const points=new Map(coordinates.map(({n,x,y})=>[n,{x,y}]));
+  return {points,gap,bounds:[-spanX/2,-spanY/2,spanX/2,spanY/2]};
 }
 
-function ambientEdges(edges){
-  const pairs=new Set(),covered=new Set(),result=new Set();
-  for(const edge of edges){
-    const {source,topic}=edge;
-    if(source.d===topic.d)continue;
-    const pair=[source.d,topic.d].sort().join('|');
+export function matchesTopic(node,scope,started){
+  return matchesMapNode(node,scope)&&(!started||topicInProgress(node));
+}
+
+function keyBridges(ranked,limit,coverDisciplines){
+  const chosen=new Set(),pairs=new Set(),nodes=new Set();
+  function add(edge){
+    chosen.add(edge);
+    nodes.add(edge.source);nodes.add(edge.topic);
+  }
+  if(coverDisciplines)for(const {edge} of ranked){
+    const pair=[edge.source.d,edge.topic.d].sort().join(':');
     if(pairs.has(pair))continue;
-    pairs.add(pair);covered.add(source);covered.add(topic);result.add(edge);
+    pairs.add(pair);add(edge);
   }
-  for(const edge of edges){
-    if(covered.has(edge.source)&&covered.has(edge.topic))continue;
-    covered.add(edge.source);covered.add(edge.topic);result.add(edge);
+  for(const {edge} of ranked){
+    if(chosen.size>=limit)break;
+    if(!nodes.has(edge.source)||!nodes.has(edge.topic))add(edge);
   }
-  return result;
+  for(const {edge} of ranked){
+    if(chosen.size>=limit)break;
+    add(edge);
+  }
+  return chosen;
 }
 
-export function drawTopicPlane(ctx,{screen,width,height,zoom,color,discipline,started,type,chosen,over,layout}){
-  const topics=mapTopics.filter(n=>matchesTopic(n,discipline,started));
-  const visible=new Set(topics);
-  const connections=layout.edges.filter(({source,topic,evidence})=>visible.has(source)&&visible.has(topic)&&
-    (!type||type==='all'||(type==='cross'?source.d!==topic.d:evidence.some(item=>item.type===type))));
-  const active=edge=>edge.source===chosen||edge.topic===chosen;
-  const focus=new Set(connections.filter(active).flatMap(({source,topic})=>[source,topic]));
-  const project=node=>{const {x,y}=layout.points.get(node);return screen(x,y);};
+export function createTopicMotion(){
+  let previous,dim=0;
+  const opacity=new Map(),edges=new Map(),bridges=new Map(),centres=new Map();
+  return (over,view,labelled,time,reduced)=>{
+    const {visible,connections,secondary,primaryBridges}=view;
+    const elapsed=clamp(time-(previous??time),8,40);
+    const step=reduced?1:1-Math.exp(-elapsed/64);
+    let running=false;
+    function approach(current,target){
+      const next=current+(target-current)*step;
+      if(Math.abs(next-target)<.012)return target;
+      running=true;
+      return next;
+    }
+    function followEdges(current,targets){
+      for(const edge of targets.keys())if(!current.has(edge))current.set(edge,0);
+      for(const [edge,value] of current){
+        const next=approach(value,targets.get(edge)??0);
+        if(next)current.set(edge,next);else current.delete(edge);
+      }
+    }
+    for(const node of mapTopics){
+      const target=Number(visible.has(node));
+      opacity.set(node,approach(opacity.get(node)??target,target));
+    }
+    previous=time;
+    dim=approach(dim,Number(!!over));
 
-  const [gridX,gridY]=screen(0,0),spacing=zoom<.65?32:26;
-  ctx.fillStyle=color.line;ctx.globalAlpha=.19;
-  ctx.beginPath();
-  for(let x=gridX%spacing;x<width;x+=spacing)for(let y=gridY%spacing;y<height;y+=spacing)ctx.rect(x,y,1,1);
-  ctx.fill();ctx.globalAlpha=1;
+    const targets=new Map(connections.map(edge=>{
+      const named=labelled.has(edge.source===over?edge.topic:edge.source);
+      const intensity=secondary.has(edge)?(named?.53:.27):(named?1:.66);
+      return [edge,intensity];
+    }));
+    followEdges(edges,targets);
+    const extraOpacity=.25/Math.max(1,Math.sqrt(view.bridges.length/48));
+    followEdges(bridges,new Map(view.bridges.map(edge=>[edge,primaryBridges.has(edge)?.57:extraOpacity])));
+    const highlights=new Map();
+    for(const [edge,intensity] of edges){
+      for(const node of [edge.source,edge.topic])highlights.set(node,Math.max(highlights.get(node)??0,intensity));
+    }
+    if(over&&!centres.has(over))centres.set(over,0);
+    for(const [node,current] of centres){
+      const next=approach(current,Number(node===over));
+      if(next)centres.set(node,next);else centres.delete(node);
+    }
+    return {dim,opacity,edges,bridges,highlights,centres,running};
+  };
+}
 
-  function edgePath({source,topic},alpha){
-    const [x,y]=project(source),[u,v]=project(topic);
+export function projectTopicPlane({screen,width,height,zoom,scope,started,type,over,expanded,showAllBridges,layout}){
+  const visible=new Set(mapTopics.filter(n=>matchesTopic(n,scope,started)));
+  const comparingSections=scope.sections.size>1;
+  const comparingDisciplines=scope.disciplines.size>1;
+  const comparing=comparingSections||comparingDisciplines;
+  const neighbors=[],rankedBridges=[];
+  if(comparing||visible.has(over))for(const edge of topicEdges){
+    const {source,topic,evidence}=edge,cross=source.d!==topic.d;
+    if(!visible.has(source)||!visible.has(topic))continue;
+    if(type==='cross'&&!cross)continue;
+    const count=!type||type==='all'||type==='cross'?evidence.length:evidence.filter(item=>item.type===type).length;
+    if(!count)continue;
+    const score=count+2*Number(!!edge.note);
+    if(comparingDisciplines?cross:comparingSections&&source.parent!==topic.parent)rankedBridges.push({edge,score});
+    if(source===over||topic===over){
+      const neighbor=source===over?topic:source;
+      neighbors.push({edge,neighbor,score,cross});
+    }
+  }
+  neighbors.sort((a,b)=>b.score-a.score||Number(b.cross)-Number(a.cross)||a.neighbor.title.localeCompare(b.neighbor.title,'uk'));
+  const limit=width<560?4:6;
+  rankedBridges.sort((a,b)=>b.score-a.score);
+  const primaryBridges=keyBridges(rankedBridges,width<560?6:10,comparingDisciplines);
+  const bridgeTotal=rankedBridges.length;
+  const bridges=showAllBridges?rankedBridges.map(({edge})=>edge):[...primaryBridges];
+  const remaining=Math.max(0,neighbors.length-limit);
+  const displayed=expanded?neighbors:neighbors.slice(0,limit);
+  const connections=displayed.map(({edge})=>edge),secondary=new Set(connections.slice(limit));
+  const positions=new Map(),onscreen=[],hits=[];
+  const radius=clamp(Math.min(layout.gap*.23,5.1)*zoom**.26,2.6,6);
+  for(const n of mapTopics){
+    const {x,y}=layout.points.get(n);
+    const [cx,cy]=screen(x,y),half=14;
+    const r=radius*(.67+.32*Math.min(1,Math.sqrt(degree.get(n)/10)));
+    const marker={n,x:cx-half,y:cy-half,w:half*2,h:half*2,cx,cy,r};
+    positions.set(n,marker);
+    if(cx>=-half&&cx<=width+half&&cy>=-half&&cy<=height+half){
+      onscreen.push(marker);
+      if(visible.has(n))hits.push(marker);
+    }
+  }
+  const related=displayed.map(({edge,neighbor})=>({...positions.get(neighbor),secondary:secondary.has(edge)}));
+  return {positions,onscreen,related,hits,connections,secondary,remaining,bridges,primaryBridges,bridgeTotal,visible,radius,comparing,empty:!visible.size};
+}
+
+export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
+  const {positions,onscreen,hits,primaryBridges}=view;
+  const dot=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);};
+  function edgePath({source,topic},opacity,lineWidth){
+    const {cx:x,cy:y}=positions.get(source),{cx:u,cy:v}=positions.get(topic);
     if(Math.max(x,u)<0||Math.min(x,u)>width||Math.max(y,v)<0||Math.min(y,v)>height)return;
+    const bend=source.d===topic.d?.06:.11;
+    const cx=(x+u)/2+(v-y)*bend,cy=(y+v)/2+(x-u)*bend;
     const gradient=ctx.createLinearGradient(x,y,u,v);
     gradient.addColorStop(0,color[source.d]);gradient.addColorStop(1,color[topic.d]);
-    ctx.strokeStyle=gradient;ctx.globalAlpha=alpha;
-    ctx.beginPath();ctx.moveTo(x,y);
-    if(Math.abs(u-x)>Math.abs(v-y))ctx.bezierCurveTo((x+u)/2,y,(x+u)/2,v,u,v);
-    else ctx.bezierCurveTo(x,(y+v)/2,u,(y+v)/2,u,v);
-    ctx.stroke();
+    ctx.strokeStyle=gradient;
+    ctx.lineWidth=lineWidth;
+    ctx.globalAlpha=opacity;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,u,v);ctx.stroke();
   }
-  ctx.lineWidth=1.25;
-  for(const edge of ambientEdges(connections))if(!active(edge))edgePath(edge,chosen ? .095 : .31);
-  ctx.lineWidth=2;
-  for(const edge of connections)if(active(edge))edgePath(edge,.93);
-  ctx.globalAlpha=1;
-
-  const compact=zoom<topicLabelsScale;
-  const factor=layout.scale*Math.min(zoom,1.2);
-  ctx.font='700 '+(compact?11:11*factor)+'px "Golos Text", sans-serif';ctx.textAlign='center';
-  for(const region of layout.regions){
-    if(!topics.some(n=>n.d===region.id))continue;
-    const [x,y]=screen(region.x,region.y);
-    ctx.fillStyle=color[region.id];ctx.globalAlpha=chosen&&chosen.d!==region.id ? .4 : .86;
-    ctx.fillText(region.title,x,y);
+  const alphaFor=edge=>Math.min(motion.opacity.get(edge.source),motion.opacity.get(edge.topic));
+  for(const primary of [false,true])for(const [edge,intensity] of motion.bridges){
+    if(primaryBridges.has(edge)!==primary)continue;
+    const opacity=intensity*(1-motion.dim)*alphaFor(edge);
+    if(opacity>.01)edgePath(edge,opacity,primary?1.15:.85);
+  }
+  for(const [edge,intensity] of motion.edges){
+    const opacity=.94*intensity*alphaFor(edge);
+    if(opacity>.01)edgePath(edge,opacity,.9+.7*intensity);
   }
 
-  const markers=[],hits=[];
-  const font='650 '+layout.fontSize*factor+'px "Golos Text", sans-serif';
-  const lineHeight=layout.lineHeight*factor;
-  for(const n of topics){
-    const [x,y]=project(n);
-    const base=layout.points.get(n).size;
-    const size={width:base.width*factor,height:base.height*factor};
-    const left=x-size.width/2,top=y-size.height/2;
-    if(left+size.width<0||left>width||top+size.height<0||top>height)continue;
-    const emphasized=n===chosen||focus.has(n)||n===over;
-    ctx.globalAlpha=chosen&&!emphasized ? .32 : 1;
-    ctx.strokeStyle=color[n.d];ctx.lineWidth=n===chosen?2:1;
-    if(compact){
-      const radius=n===chosen?8:5;
-      ctx.fillStyle=color[n.d];ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
-      if(n===chosen){ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.stroke();}
-      const {read,total}=topicProgress(n);
-      if(total&&read===total){
-        ctx.strokeStyle=color.complete;ctx.lineWidth=1.8;
-        ctx.beginPath();ctx.moveTo(x+6,y-3);ctx.lineTo(x+8,y-1);ctx.lineTo(x+12,y-7);ctx.stroke();
-      }
-      hits.push({n,x:x-12,y:y-12,w:24,h:24});
-      continue;
+  for(const {n,cx,cy,r:baseRadius} of onscreen){
+    const alpha=motion.opacity.get(n);
+    if(!alpha||n===chosen)continue;
+    const centre=motion.centres.get(n)??0;
+    const emphasis=Math.max(centre,motion.highlights.get(n)??0);
+    const r=baseRadius*(.82+.18*alpha+.16*emphasis);
+    if(centre>.01){
+      ctx.globalAlpha=.24*alpha*centre;
+      ctx.strokeStyle=color[n.d];ctx.lineWidth=1;
+      dot(cx,cy,r+3+3*centre);ctx.stroke();
     }
-    ctx.fillStyle=n===chosen?color.fields[n.d]:color.alt;
-    ctx.beginPath();ctx.roundRect(left,top,size.width,size.height,6);ctx.fill();
-    if(!emphasized)ctx.strokeStyle=color.line;
-    ctx.stroke();
-    ctx.fillStyle=color[n.d];ctx.beginPath();ctx.arc(left+layout.textLeft*factor*.52,y,Math.max(1.25,2.3*factor),0,Math.PI*2);ctx.fill();
-    ctx.font=font;ctx.textAlign='left';ctx.fillStyle=color.ink;
-    base.lines.forEach((line,i)=>ctx.fillText(line,left+layout.textLeft*factor,
-      y-(base.lines.length-1)*lineHeight/2+4*factor+i*lineHeight,base.textWidth*factor));
-    const muted=Boolean(chosen&&!emphasized);
-    markers.push({n,left,top,metrics:size,progressSize:layout.progressSize*factor,progressInset:5*factor,muted});
-    hits.push({n,x:left,y:top,w:size.width,h:size.height});
+    ctx.globalAlpha=alpha*(1-.69*motion.dim*(1-emphasis));
+    ctx.fillStyle=color[n.d];dot(cx,cy,r);ctx.fill();
+  }
+  const selected=hits.find(({n})=>n===chosen);
+  if(selected){
+    const {cx:x,cy:y,r}=selected;
+    ctx.fillStyle=color[chosen.d];ctx.strokeStyle=color[chosen.d];ctx.lineWidth=1;
+    ctx.globalAlpha=1;dot(x,y,r);ctx.fill();
+    ctx.globalAlpha=.84;dot(x,y,r+4);ctx.stroke();
   }
   ctx.globalAlpha=1;
-  return {markers,hits,empty:topics.length===0};
 }
