@@ -1,5 +1,5 @@
 import {articles,byDiscipline,byId,disciplines,formulas,loadArticle,validateCatalog} from './data.js';
-import {getState,update,toggle,exportState,importState,setPreferences,canPersist,readingLabels,readingStatus,syncReading,toggleReadingStatus} from './state.js';
+import {getState,update,toggle,exportState,importState,setPreferences,setColorTheme,canPersist,readingLabels,readingStatus,syncReading,toggleReadingStatus} from './state.js';
 import {$,$$,icon,iconButton,articleLink,copy,toast,math,refreshMathLanguage,playIcon} from './ui.js';
 import {home,heading,footer,navlink} from './home.js';
 import {catalog,atlas,lexicon,readingRoutes,library,settings,about,notFound} from './pages.js';
@@ -11,15 +11,15 @@ import {loadContentLocale} from './localized-content.js';
 
 const main=$('#main'),shell=$('#shell'), topbar=$('#topbar'), side=$('#sidebar'), mobileNav=$('#mobile-nav');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const systemColors=matchMedia('(prefers-color-scheme: dark)');
 document.addEventListener('interfacechange',refreshMathLanguage);
 const mobileLayout=matchMedia('(max-width: 620px)');
 const iconControls='button,a[href],summary,label,[role=button]';
-let renderToken=0,languageToken=0,cleanup,navReturn,current,routeTransition,routeFade,themeTransition;
+let renderToken=0,languageToken=0,cleanup,navReturn,current,routeTransition,routeFade;
 const titles={home:'Огляд',map:'Дерево знань',lab:'Лабораторія',formulas:'Атлас формул',glossary:'Глосарій',routes:'Маршрути читання',library:'Моя бібліотека',settings:'Налаштування',about:'Про проєкт'};
 const showsGraph=params=>!['articles','tree'].includes(params.get('view'));
 const primaryLinks=[['map','Карта','map'],['atlas','Атлас','glossary'],['lab','Лабораторія','lab'],['library','Бібліотека','library']]
   .map(([id,label,glyph])=>'<a href="#/'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(glyph)+'<span>'+label+'</span></a>').join('');
-mobileNav.innerHTML=primaryLinks;
 const navGroups=[
  ['Огляд',[['#/map','Карта знань','map'],['#/atlas','Огляд атласу','glossary'],['#/lab','Лабораторія','lab']]],
  ['Дисципліни',disciplines.map(d=>['#/discipline/'+d.id,d.title,'',d.id])],
@@ -31,6 +31,17 @@ const languageMenu='<details class="language-menu" id="site-language"><summary c
   Object.entries(languages).map(([code,label])=>'<button type="button" data-action="language" data-locale="'+code+'" lang="'+code+'" data-original-language aria-pressed="false">'+label+'<span>'+languageCode(code)+'</span></button>').join('')+
   '</div></div></details>';
 function languageCode(code){return code==='uk'?'UA':code.split('-')[0].toUpperCase();}
+const themeAction=theme=>theme==='light'?'Темна тема':'Світла тема';
+function updateThemeControl(theme){
+  const label=translateText(themeAction(theme));
+  const button=$('[data-action=theme]',topbar);
+  if(button&&button.getAttribute('aria-label')!==label){
+    button.setAttribute('aria-label',label);
+    button.title=label;
+  }
+  const select=$('#theme-choice');
+  if(select)select.value=getState().prefs.theme;
+}
 function updateLanguageControl(){
   const language=getState().prefs.language;
   const code=$('[data-language-code]',topbar);
@@ -64,7 +75,7 @@ function readRoute() {
 }
 function updateNavigation(route=current){
   if(!route)return;
-  const paper=document.documentElement.dataset.theme==='light';
+  const theme=document.documentElement.dataset.theme;
   const menuLeft=getState().prefs.menuSide==='left';
   const graphView=route.name==='map'&&showsGraph(route.params);
   topbar.toggleAttribute('data-map-route',graphView);
@@ -82,11 +93,10 @@ function updateNavigation(route=current){
     navLink(['#/settings','Налаштування','settings'])+navLink(['#/about','Про проєкт','info'])+'</div>';
   const open=shell.classList.contains('nav-open');
   const query=route.name==='map'&&route.params.get('view')==='articles'?route.params.get('q')||'':'';
-  const themeLabel=paper?'Темна тема':'Світла тема';
   const primary=route.name==='map'?'map':route.name==='lab'?'lab':route.name==='library'?'library':
     ['home','atlas','discipline','article','formulas','glossary','routes'].includes(route.name)?'atlas':'';
   const menu='<button class="masthead-menu" type="button" data-action="nav" aria-label="Відкрити меню" aria-haspopup="dialog" aria-expanded="'+open+'" aria-controls="sidebar">'+icon('menu')+'<span>Меню</span></button>';
-  const layout=(paper?'light':'dark')+(menuLeft?'-left':'-right');
+  const layout=menuLeft?'left':'right';
   if(topbar.dataset.layout!==layout){
     topbar.dataset.layout=layout;
     topbar.innerHTML='<div class="topbar-start">'+(menuLeft?menu:'')+brand+'<nav class="primary-nav" aria-label="Головні розділи">'+
@@ -94,9 +104,11 @@ function updateNavigation(route=current){
       '</nav></div><div class="topbar-actions">'+
       '<form class="site-search" role="search" aria-label="Пошук у QUABLA"><label class="sr-only" for="site-query">Стаття, поняття або формула</label><input id="site-query" name="q" type="search" placeholder="Стаття, поняття або формула"><button type="submit" class="icon-btn" aria-label="Пошук">'+icon('search')+'</button></form>'+
       '<a class="icon-btn search-compact" href="#/map?view=articles&search=1" title="Пошук статей" aria-label="Пошук статей">'+icon('search')+'</a>'+
-      languageMenu+iconButton(paper?'moon':'sun',themeLabel,'theme')+(menuLeft?'':menu)+'</div>';
+      languageMenu+iconButton('theme',themeAction(theme),'theme')+(menuLeft?'':menu)+'</div>';
     updateLanguageControl();
   }
+  if(!mobileNav.firstElementChild)mobileNav.innerHTML=primaryLinks;
+  updateThemeControl(theme);
   for(const tab of $$('.primary-nav a,.mobile-nav a',shell)){
     if(tab.hash==='#/'+primary)tab.setAttribute('aria-current','location');
     else tab.removeAttribute('aria-current');
@@ -153,19 +165,14 @@ async function prepareView({name,id,params,parts}){
 }
 function renderError(error){
   console.error(error);
+  document.title=translateText('Виникла помилка завантаження')+' · QUABLA';
   main.innerHTML='<div class="page">'+heading('Виникла помилка завантаження','Перевірте підключення до статичного сервера або поверніться на карту.')+'<div class="actions"><button class="btn primary" data-action="retry">Повторити</button><a class="btn" href="#/map">До карти</a></div>'+footer()+'</div>';
 }
 async function render({focus=false}={}){
   const token=++renderToken;
   routeTransition?.skipTransition();
-  if(themeTransition){
-    themeTransition.skipTransition();
-    themeTransition=null;
-    document.documentElement.removeAttribute('data-theme-transition');
-  }
   setNav(false);
   const route=readRoute();
-  if(!current)updateNavigation(route);
   let mount;
   const busy=setTimeout(()=>{if(token===renderToken)main.setAttribute('aria-busy','true');},150);
   try {
@@ -176,8 +183,11 @@ async function render({focus=false}={}){
     }while(language!==getState().prefs.language&&token===renderToken);
     if(token!==renderToken)return;
     setInterfaceLanguage(language);
+    if(!current)updateNavigation(route);
     mount=await prepareView(route);
   } catch(error) {
+    if(token!==renderToken)return;
+    setInterfaceLanguage(getState().prefs.language);
     mount=()=>renderError(error);
   } finally {
     clearTimeout(busy);
@@ -192,6 +202,7 @@ async function render({focus=false}={}){
     current=route;
     updateNavigation();
     updatePageTitle(route);
+    $('#skip').hidden=false;
     if(focus)main.focus({preventScroll:true});
     window.scrollTo({top:0,behavior:'instant'});
     try{
@@ -214,7 +225,7 @@ async function render({focus=false}={}){
 }
 reducedMotion.addEventListener('change',event=>{
   if(event.matches){
-    routeTransition?.skipTransition();routeFade?.cancel();themeTransition?.skipTransition();
+    routeTransition?.skipTransition();routeFade?.cancel();
     for(const glyph of $$('[data-icon-playing]'))glyph.removeAttribute('data-icon-playing');
   }
 });
@@ -265,32 +276,9 @@ async function changeLanguage(locale,switcher){
   }
 }
 function changeTheme(){
-  const root=document.documentElement;
-  function applyTheme(){
-    update(s=>s.prefs.theme=root.dataset.theme==='dark'?'light':'dark');
-    applyPrefs('theme');
-    playControlIcons($('[data-action=theme]',topbar));
-    const select=$('#theme-choice');
-    if(select)select.value=getState().prefs.theme;
-  }
-  if(reducedMotion.matches||document.hidden||!document.startViewTransition||routeTransition||themeTransition){
-    themeTransition?.skipTransition();
-    applyTheme();
-    return;
-  }
-  root.setAttribute('data-theme-transition','');
-  const transition=document.startViewTransition(async()=>{
-    applyTheme();
-    // Wait for the canvas to paint the new palette before taking the new frame.
-    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  });
-  themeTransition=transition;
-  transition.ready.catch(()=>{});
-  transition.finished.catch(()=>{}).then(()=>{
-    if(themeTransition!==transition)return;
-    themeTransition=null;
-    root.removeAttribute('data-theme-transition');
-  });
+  routeTransition?.skipTransition();
+  update(s=>s.prefs.theme=document.documentElement.dataset.theme==='dark'?'light':'dark');
+  updateThemeControl(setColorTheme());
 }
 function importDialog(){
   const initial=document.activeElement, node=document.createElement('dialog');
@@ -412,10 +400,17 @@ document.addEventListener('input',event=>{
   const input=event.target, key=input.dataset?.pref;if(!key)return;
   const value=input.type==='checkbox'?input.checked:input.type==='range'?+input.value:input.value;
   update(s=>s.prefs[key]=value);
+  if(key==='theme'){
+    routeTransition?.skipTransition();
+    updateThemeControl(setColorTheme());
+    return;
+  }
   const out=input.nextElementSibling;if(out?.tagName==='OUTPUT')out.value=value;
   applyPrefs();
 });
-matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(getState().prefs.theme==='system')applyPrefs();});
+systemColors.addEventListener('change',()=>{
+  if(getState().prefs.theme==='system')updateThemeControl(setColorTheme());
+});
 setPreferences();
 const catalogIssues=validateCatalog();
 if(catalogIssues.length)console.error('Проблеми в каталозі QUABLA',catalogIssues);

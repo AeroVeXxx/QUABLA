@@ -10,7 +10,6 @@ import {mountTopicRelations} from './topic-relations-view.js';
 import {createTopicMotion,drawTopicPlane,layoutTopicPlane,mapTopics,matchesTopic,projectTopicPlane,topicPulseDuration} from './map-topic-plane.js';
 import {mountTopicPeek} from './map-topic-peek.js';
 import {mountTopicLabels} from './map-topic-labels.js';
-import {setMapAtmosphere} from './map-atmosphere.js';
 import {readingControls} from './reading-status.js';
 import {mountProgressNodes,mountProgressPanel} from './topic-progress.js';
 import {getInterfaceLanguage,translateText} from './interface-language.js';
@@ -38,7 +37,7 @@ export function renderMap(root,parameters,openFind){
   '<select id="relation-filter" aria-label="Тип зв’язку"><option value="">Зв’язки вузла</option><option value="all">Усі зв’язки</option>'+relationOptions+'</select>'+
   '<button type="button" class="btn small" data-map="tree" aria-controls="map-tree" aria-expanded="false">'+icon('panel')+'Гілки</button>'+
   '<button type="button" class="btn small" data-map="path">'+icon('route')+'Маршрут</button>'+iconButton('search','Знайти вузол','map-find')+iconButton('info','Типи зв’язків і керування','map-legend')+'</div></details></div>'+disciplineLegend+'</header>'+
-  '<div class="map-workspace"><div class="map-atmosphere" aria-hidden="true"><div class="map-sky-glow"></div></div><aside id="map-filter-panel" class="map-canvas-tools" aria-labelledby="map-filter-title" hidden>'+
+  '<div class="map-workspace"><div class="map-atmosphere" aria-hidden="true"><div class="map-daylight"><div class="map-sky-glow"></div></div></div><aside id="map-filter-panel" class="map-canvas-tools" aria-labelledby="map-filter-title" hidden>'+
   '<header class="map-tools-header"><h2 id="map-filter-title">Пошук і фільтри</h2>'+iconButton('close','Згорнути фільтри','close-map-filters')+'</header>'+
   '<div class="map-discovery-body"></div></aside><div class="map-stage">'+
   '<canvas id="map-graph" class="main-graph" tabindex="0" aria-label="Полотно карти. Стрілки пересувають камеру, плюс і мінус масштабують. Enter відкриває найближчий вузол."></canvas>'+
@@ -59,15 +58,6 @@ export function renderMap(root,parameters,openFind){
   const scene=$('.map-page',root), canvas=$('#map-graph',scene), ctx=canvas.getContext('2d'), mini=$('.minimap',scene), mctx=mini.getContext('2d'), panel=$('.map-panel',scene);
   const atmosphere=$('.map-atmosphere',scene),skyGlow=$('.map-sky-glow',atmosphere);
   const isLightTheme=()=>document.documentElement.dataset.theme==='light';
-  function syncAtmosphere(){
-    if(!isLightTheme()){driftAtmosphere();return;}
-    if(atmosphere.hasAttribute('data-ready'))return;
-    const paint=()=>{
-      if(atmosphere.isConnected&&isLightTheme()&&!atmosphere.hasAttribute('data-ready'))setMapAtmosphere(atmosphere);
-    };
-    if(window.requestIdleCallback)window.requestIdleCallback(paint,{timeout:220});
-    else requestAnimationFrame(paint);
-  }
   const stage=$('.map-stage',scene), tools=$('.map-canvas-tools',scene), bottomBar=$('.map-bottom',scene), cards=mapCards($('.map-detail-layer',scene));
   const progressLayer=$('.map-progress-layer',scene), progressNodes=mountProgressNodes(progressLayer);
   const topicBack=$('.map-topic-back',scene), empty=$('.map-progress-empty',scene);
@@ -98,7 +88,7 @@ export function renderMap(root,parameters,openFind){
   const previousCamera=getState().camera;
   const savedCamera=!topicMode&&history.state?.fractalMapVisited===layoutVersion&&previousCamera?.layout===layoutVersion&&
     previousCamera.mode==='detail'?previousCamera:null;
-  let camera={...(savedCamera||{x:0,y:0,z:.63})}, color,lastLabel='',lastScale=-1,saveTimer;
+  let camera={...(savedCamera||{x:0,y:0,z:.63})},color,colorTheme,lastLabel='',lastScale=-1,saveTimer;
   let lastMetrics='',lastBridgeLabel='';
   let previousSize=false,didPan=false,branch=null,minimapDirty=true,trailIds=new Set(),activeStudy=null;
   let topicFocus=defaultTopic, scope=emptyMapScope, displayedScope,inProgress=false, topicCamera;
@@ -182,9 +172,10 @@ export function renderMap(root,parameters,openFind){
     mini.width=Math.round(mini.clientWidth*ratio);mini.height=Math.round(mini.clientHeight*ratio);
     if(!previousSize && !savedCamera && !topicMode)camera=fit();
     prepareTopicLayout();
-    previousSize=true;readColors();request();
+    previousSize=true;minimapDirty=true;request();
   }
   function readColors(){
+    colorTheme=document.documentElement.dataset.theme;
     const css=getComputedStyle(document.documentElement);
     color=Object.fromEntries(Object.entries({...colors,ink:'--ink',quiet:'--quiet',line:'--line',brand:'--brand',alt:'--alt',active:'--active'}).map(([k,v])=>[k,css.getPropertyValue(v).trim()]));
     color.fields=Object.fromEntries(Object.keys(colors).map(id=>[id,css.getPropertyValue('--'+id+'-field').trim()]));
@@ -363,6 +354,7 @@ export function renderMap(root,parameters,openFind){
   }
   function draw(time){
     frame=0;
+    if(!color||colorTheme!==document.documentElement.dataset.theme)readColors();
     if(transition){
       const t=clamp((time-transition.start)/transition.duration,0,1), ease=1-(1-t)**3;
       for(const k of ['x','y','z'])camera[k]=transition.from[k]+(transition.to[k]-transition.from[k])*ease;
@@ -981,9 +973,11 @@ export function renderMap(root,parameters,openFind){
     on(document.fonts,'loadingdone',refreshFonts);
     document.fonts.ready.then(()=>{if(!controller.signal.aborted)refreshFonts();});
   }
-  const themeObserver=new MutationObserver(()=>{syncAtmosphere();readColors();request();});
+  const themeObserver=new MutationObserver(()=>{
+    if(!isLightTheme())driftAtmosphere();
+    request();
+  });
   themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  syncAtmosphere();
   const from=parameters.get('from'),to=parameters.get('to');
   if(routeFocus){
     if(routeFocus.depth===3)locateTopic(routeFocus);

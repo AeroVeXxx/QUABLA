@@ -99,16 +99,23 @@ export function exportState(){
   const url=URL.createObjectURL(new Blob([JSON.stringify(object,null,2)],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download='quabla-library.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+export function setColorTheme(){
+  const setting=state.prefs.theme;
+  const theme=setting==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):setting;
+  const root=document.documentElement;
+  if(root.dataset.theme!==theme)root.dataset.theme=theme;
+  const favicon=document.getElementById('favicon'),href='assets/branding/mark'+(theme==='light'?'-paper':'')+'.svg';
+  if(favicon.getAttribute('href')!==href)favicon.setAttribute('href',href);
+  return theme;
+}
 export function setPreferences(){
   const {prefs}=state;
-  const theme=prefs.theme==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):prefs.theme;
   const html=document.documentElement;
-  html.dataset.theme=theme;
+  setColorTheme();
   html.style.setProperty('--reading-size',prefs.font+'px');
   html.style.setProperty('--reading-leading',prefs.leading);
   html.style.setProperty('--reading-width',prefs.width+'ch');
   const shell=document.getElementById('shell');
   shell.classList.toggle('compact',prefs.compact);
   shell.dataset.menuSide=prefs.menuSide;
-  document.getElementById('favicon').href='assets/branding/mark'+(theme==='light'?'-paper':'')+'.svg';
 }

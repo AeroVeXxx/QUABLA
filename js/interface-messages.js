@@ -264,6 +264,7 @@ export default {
   'Відкриваємо QUABLA…':['Opening QUABLA…','Открываем QUABLA…','正在打开 QUABLA…','QUABLA を開いています…','Abriendo QUABLA…'],
   'Сторінку не знайдено':['Page not found','Страница не найдена','找不到页面','ページが見つかりません','Página no encontrada'],
   'Виникла помилка завантаження':['Could not load page','Не удалось загрузить страницу','无法加载页面','ページを読み込めませんでした','No se pudo cargar la página'],
+  'Перевірте підключення до статичного сервера або поверніться на карту.':['Check the connection to the site server or return to the map.','Проверьте соединение с сервером сайта или вернитесь к карте.','请检查与网站服务器的连接，或返回地图。','サイトのサーバーへの接続を確認するか、マップに戻ってください。','Comprueba la conexión con el servidor del sitio o vuelve al mapa.'],
   'Повторити':['Retry','Повторить','重试','再試行','Reintentar'],
   'Відкрити карту':['Open map','Открыть карту','打开地图','マップを開く','Abrir mapa'],
   'Продовжити читання':['Continue reading','Продолжить чтение','继续阅读','続きを読む','Seguir leyendo'],

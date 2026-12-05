@@ -1,16 +1,26 @@
+[data-icon=theme] :is(.icon-theme-disc,.icon-theme-rays){transform-box:view-box;transform-origin:12px 12px}
+.icon-theme-disc{transform:scale(.51)}
+.icon-theme-cutout{transform:translate(11px,-11px)}
+:root[data-theme=light] .icon-theme-disc{transform:scale(1)}
+:root[data-theme=light] .icon-theme-cutout{transform:translate(0,0)}
+:root[data-theme=light] .icon-theme-rays{opacity:0;transform:rotate(35deg) scale(.55)}
 @media(prefers-reduced-motion:no-preference){
+  .icon-theme-disc,.icon-theme-cutout{transition:transform var(--theme-change) var(--ease)}
+  .icon-theme-rays{transition:transform var(--theme-change) var(--ease),opacity 190ms ease}
+
   [data-icon]{--icon-duration:360ms;--glyph-motion:icon-motion-pulse}
   [data-icon]:is([data-icon=map],[data-icon=lab],[data-icon=filter]){
     --icon-duration:680ms;--glyph-motion:none
   }
-  [data-icon]:is([data-icon=glossary],[data-icon=library]){
+  [data-icon=glossary]{--icon-duration:560ms;--glyph-motion:none}
+  [data-icon=library]{
     --icon-duration:760ms;--glyph-motion:none
   }
   [data-icon]:is([data-icon=pendulum],[data-icon=heat],[data-icon=route]){
     --icon-duration:600ms;--glyph-motion:none
   }
   [data-icon]:is([data-icon=tree],[data-icon=catalog],[data-icon=history],[data-icon=notes],
-    [data-icon=globe],[data-icon=sun],[data-icon=settings],[data-icon=panel],
+    [data-icon=globe],[data-icon=theme],[data-icon=settings],[data-icon=panel],
     [data-icon=reset],[data-icon=copy],[data-icon=link],[data-icon=info]){
     --glyph-motion:none
   }
@@ -26,7 +36,6 @@
   [data-icon=formula]{--glyph-motion:icon-motion-formula}
   [data-icon=bookmark]{--glyph-motion:icon-motion-bookmark}
   [data-icon=search]{--glyph-motion:icon-motion-search}
-  [data-icon=moon]{--glyph-motion:icon-motion-moon}
   [data-icon=dice]{--glyph-motion:icon-motion-dice}
   [data-icon=arrow],[data-icon=up],[data-icon=chevron],[data-icon=play]{--glyph-motion:icon-motion-forward}
   [data-icon=arrow]{--icon-x:3px}
@@ -65,14 +74,11 @@
     stroke-dasharray:1;animation:icon-motion-reading-check var(--icon-duration) var(--ease)
   }
 
-  [data-icon-playing] .icon-atlas-leaf{
-    transform-box:view-box;transform-origin:12px 12px;
-    animation:icon-motion-atlas-leaf var(--icon-duration) var(--ease)
+  [data-icon-playing] .icon-atlas-highlight{
+    stroke:color-mix(in srgb,var(--brand) 44%,var(--physics));stroke-dasharray:1;
+    animation:icon-motion-atlas-highlight var(--icon-duration) ease-out
   }
-  .icon-atlas-leaf:first-child{--atlas-lean:-14deg}
-  .icon-atlas-leaf:nth-child(2){--atlas-lean:14deg}
-  [data-icon-playing] .icon-atlas-paper{animation:icon-motion-atlas-paper var(--icon-duration) var(--ease)}
-  [data-icon-playing] .icon-atlas-ink{animation:icon-motion-atlas-ink var(--icon-duration) var(--ease)}
+  [data-icon-playing] .icon-atlas-highlight:last-child{animation-name:icon-motion-atlas-highlight-next}
   [data-icon-playing] .icon-library-book{animation:icon-motion-library-book var(--icon-duration) var(--ease)}
   [data-icon-playing] .icon-library-neighbor{
     transform-box:fill-box;transform-origin:center bottom;
@@ -118,7 +124,7 @@
   [data-icon-playing] .icon-route-marker{animation:icon-motion-route var(--icon-duration) ease-in-out}
 
   [data-icon-playing] :is(.icon-tree-tips,.icon-note-lines,.icon-history-hands,.icon-globe-meridian,
-    .icon-sun-rays,.icon-gear-teeth,.icon-panel-divider,.icon-reset-frame,.icon-copy-front,.icon-link-end,.icon-info-mark){
+    .icon-gear-teeth,.icon-panel-divider,.icon-reset-frame,.icon-copy-front,.icon-link-end,.icon-info-mark){
     transform-box:view-box;transform-origin:12px 12px;
     animation:var(--part-motion) var(--icon-duration) var(--ease)
   }
@@ -126,7 +132,6 @@
   .icon-note-lines{--part-motion:icon-motion-notes}
   .icon-history-hands{--part-motion:icon-motion-clock}
   .icon-globe-meridian{--part-motion:icon-motion-globe}
-  .icon-sun-rays{--part-motion:icon-motion-rays}
   [data-icon-playing] .icon-gear-teeth{--part-motion:icon-motion-gear;transform-origin:12px 12.5px}
   .icon-panel-divider{--part-motion:icon-motion-forward;--icon-x:4px}
   .icon-reset-frame{--part-motion:icon-motion-pulse;--icon-scale:.8}
@@ -160,7 +165,6 @@
     73%{opacity:1;transform:none}
   }
   @keyframes icon-motion-reading-check{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-  @keyframes icon-motion-moon{44%{transform:rotate(-24deg)}}
   @keyframes icon-motion-dice{
     28%{transform:translateY(-1px) rotate(-13deg)}
     63%{transform:rotate(11deg)}
@@ -171,20 +175,19 @@
     32%{transform:scaleX(.25)}
     68%{transform:scaleX(1.55)}
   }
-  @keyframes icon-motion-rays{42%{transform:rotate(22deg) scale(1.05)}}
   @keyframes icon-motion-gear{43%{transform:rotate(32deg)}}
 
-  @keyframes icon-motion-atlas-leaf{
-    28%{transform:scaleX(.51) skewY(var(--atlas-lean))}
-    63%{transform:scaleX(1.1) skewY(calc(var(--atlas-lean) * -.16))}
+  @keyframes icon-motion-atlas-highlight{
+    0%{opacity:0;stroke-dashoffset:1}
+    12%{opacity:1}
+    37%,58%{opacity:1;stroke-dashoffset:0}
+    83%,100%{opacity:0;stroke-dashoffset:0}
   }
-  @keyframes icon-motion-atlas-paper{
-    0%,100%{fill:transparent}
-    63%{fill:color-mix(in srgb,var(--brand) 26%,transparent)}
-  }
-  @keyframes icon-motion-atlas-ink{
-    25%{stroke-opacity:.14}
-    62%{stroke-opacity:1;stroke:var(--brand)}
+  @keyframes icon-motion-atlas-highlight-next{
+    0%,29%{opacity:0;stroke-dashoffset:1}
+    42%{opacity:1}
+    68%,76%{opacity:1;stroke-dashoffset:0}
+    100%{opacity:0;stroke-dashoffset:0}
   }
   @keyframes icon-motion-library-book{
     0%,100%{transform:none;fill:transparent}

@@ -5,7 +5,7 @@
   --brand:#aebfff;--crest:#879beb;--link:#c0cdff;
   --math:#92aeff;--physics:#61ddc7;--cs:#ffc482;--program:#dea8fa;
   --math-field:#27365e;--physics-field:#193a40;--cs-field:#433326;--program-field:#3a2b4c;
-  --map-ground:#11192c;--map-wash:#1d2b46;--sidebar-ground:#171e34;
+  --map-night:#11192c;--map-day:#edf0fb;--map-ground:var(--map-night);--sidebar-ground:#171e34;
   --dark-text:#101730;--hover:#263351;--button:#aebfff;--button-hover:#c7d3ff;--paper:#fff;--shadow:#070c225f;--overlay:#090d2399;
   --reading-planned:#efba70;--reading-current:#98baff;--reading-complete:#83e4aa;
   --header:61px;--gutter:clamp(18px,3.25vw,52px);
@@ -18,7 +18,9 @@
   --nav-surface:color-mix(in srgb,var(--bg) 90%,transparent);
   --floating-line:color-mix(in srgb,var(--hair) 78%,var(--crest));
   --dock-space:0px;
-  --ease:cubic-bezier(.22,.74,.28,1);--micro:150ms;--standard:260ms;--panel:350ms;--spatial:480ms
+  --ease:cubic-bezier(.22,.74,.28,1);--micro:150ms;--standard:260ms;--panel:350ms;--spatial:480ms;
+  --theme-change:300ms;
+  --theme-paint:background-color var(--theme-change) var(--ease),border-color var(--theme-change) var(--ease)
 }
 :root[data-theme=light]{
   color-scheme:light;
@@ -27,15 +29,17 @@
   --brand:#2949ba;--crest:#6077cf;--link:#2543ae;
   --math:#3159c0;--physics:#087168;--cs:#955012;--program:#8741a9;
   --math-field:#e8eeff;--physics-field:#e0f3ed;--cs-field:#faebdc;--program-field:#f2e8fa;
-  --map-ground:#edf0fb;--map-wash:#d5e1ff;--map-ambient:#e9e0f8;--sidebar-ground:#fafaff;
-  --sky-cloud:#fafbff;--sky-light:#fff;--sky-depth:.70;--sky-haze:.57;
-  --sky-glow-core:#a0b8ff;--sky-glow-rim:#b99aec;--sky-glow-opacity:.24;
+  --map-ground:var(--map-day);--sidebar-ground:#fafaff;
   --dark-text:#fff;--hover:#eef2ff;--button:#2949ba;--button-hover:#213d9e;--paper:#fff;--shadow:#292e6826;--overlay:#17204474;
   --reading-planned:#8b500a;--reading-current:#3159b8;--reading-complete:#176343
 }
 *,*::before,*::after{box-sizing:border-box}
 html{min-width:300px;scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--sans);font-optical-sizing:auto}
+body{
+  margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--sans);font-optical-sizing:auto;
+  transition:background-color var(--theme-change) var(--ease)
+}
+:where(.topbar,.mobile-nav,.paper-card,.preview-card,.article-formula){transition:var(--theme-paint)}
 a{color:inherit;text-decoration:none}
 button,select,input,textarea{font:inherit;color:inherit}
 button,select{cursor:pointer}
@@ -85,7 +89,8 @@ body.nav-visible{overflow:hidden}
   position:fixed;inset:0 0 0 auto;z-index:8;display:flex;flex-direction:column;
   width:min(340px,calc(100% - 26px));padding:0 18px 18px;overflow:auto;scrollbar-width:thin;
   border-inline-start:1px solid var(--line);background:var(--sidebar-ground);
-  transform:translateX(101%);visibility:hidden;transition:transform var(--panel) var(--ease),visibility var(--panel);
+  transform:translateX(101%);visibility:hidden;
+  transition:transform var(--panel) var(--ease),visibility var(--panel),var(--theme-paint);
 }
 #shell[data-menu-side=left] .sidebar{
   inset:0 auto 0 0;border-inline-start:0;border-inline-end:1px solid var(--line);
@@ -231,6 +236,7 @@ dialog::backdrop{background:var(--overlay)}dialog[open]{animation:appear var(--s
     background:var(--floating-surface);backdrop-filter:blur(16px);
     border:1px solid var(--floating-line);border-radius:var(--radius-surface);box-shadow:var(--lift)
   }
+  .mobile-nav:empty{display:none}
   .mobile-nav a{
     position:relative;isolation:isolate;display:grid;place-items:center;align-content:center;grid-template-rows:24px auto;gap:2px;min-height:49px;min-width:0;
     color:var(--muted);font-size:.65rem;font-weight:520;white-space:nowrap;
@@ -263,7 +269,6 @@ dialog::backdrop{background:var(--overlay)}dialog[open]{animation:appear var(--s
   .language-menu .language-trigger{padding-inline:6px}
 }
 @media(prefers-reduced-motion:no-preference){
-  :root[data-theme-transition] *{transition-duration:0s!important}
   .primary-nav [aria-current]::after,.mobile-nav a[aria-current]::before{animation:nav-indicator 250ms var(--ease) both}
   .mobile-nav a:active{transform:scale(.975)}
   @keyframes nav-indicator{from{opacity:.3;transform:scaleX(.4)}}
@@ -274,14 +279,14 @@ dialog::backdrop{background:var(--overlay)}dialog[open]{animation:appear var(--s
   ::view-transition-group(masthead){animation:none;z-index:1}
   ::view-transition-old(masthead){display:none}
   ::view-transition-new(masthead){animation:none;mix-blend-mode:normal}
-  :root[data-theme-transition]::view-transition-group(*){animation-duration:330ms}
-  :root[data-theme-transition]::view-transition-old(masthead){display:block}
-  :root[data-theme-transition]::view-transition-new(root),
-  :root[data-theme-transition]::view-transition-new(masthead){animation:route-arrive 330ms ease-out both}
   @keyframes route-arrive{from{opacity:0}to{opacity:1}}
 }
 @media print{.mobile-nav{display:none}#main{padding-bottom:0}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important
+  }
+}
 
 
 
