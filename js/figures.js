@@ -1,4 +1,5 @@
 import {$,$$,escape,iconButton} from './ui.js';
+import {translateText} from './interface-language.js';
 const line=(points,attrs='')=>'<path d="'+points+'" '+attrs+'/>';
 const circle=(x,y,r=6,attrs='')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" '+attrs+'/>';
 const text=(x,y,value)=>'<text x="'+x+'" y="'+y+'">'+escape(value)+'</text>';
@@ -73,9 +74,9 @@ const drawings={
  compose:chain(['Вхід x','g(x)','f(g(x))']),
  triangle:[mesh(100,42,12,8,216,108)+line('M113 133 230 45l68 95z','stroke-width="2"'),circle(209,95,6)+line('M209 95l-96 38m96-38 21-50m-21 50 89 45','stroke-dasharray="4 4"'),text(96,144,'A')+text(224,35,'B')+text(305,152,'C')+text(217,98,'P')]
 };
-export function figure(entry,index=1) {
+export function figure(entry,index=1,group='catalog') {
   if(!entry||!drawings[entry[0]])return '';
-  const [id,caption]=entry,[base,layer,labels]=drawings[id];
+  const [id,title]=entry,[base,layer,labels]=drawings[id],caption=translateText(title,group);
   return '<figure class="science-figure"><div class="fig-stage" tabindex="0" aria-label="'+escape(caption)+'"><svg viewBox="0 0 420 185" role="img" aria-label="'+escape(caption)+'"><g class="fig-world" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><g opacity=".61">'+base+'</g><g class="fig-layer">'+layer+'</g><g class="fig-labels" stroke="none" fill="currentColor">'+labels+'</g></g></svg></div><div class="fig-controls">'+
   iconButton('minus','Віддалити ілюстрацію','figure-minus')+iconButton('plus','Наблизити ілюстрацію','figure-plus')+iconButton('reset','Повернути початковий вид','figure-reset')+
   '<label><input type="checkbox" data-figure-layer="layer" checked> Побудова</label><label><input type="checkbox" data-figure-layer="labels" checked> Підписи</label></div><figcaption><b>Рис. '+index+'.</b> '+escape(caption)+'</figcaption></figure>';

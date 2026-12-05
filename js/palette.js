@@ -1,10 +1,11 @@
 import {byId,byDiscipline,disciplines} from './data.js';
 import {$,$$,escape,icon,iconButton} from './ui.js';
 import {find,fullSearch} from './search.js';
+import {getInterfaceLanguage,translateText} from './interface-language.js';
 const palette=$('#palette');
 let selected=-1,entries=[],from,refreshId=0,timer;
 const mark=(title,q)=>{
-  const at=title.toLocaleLowerCase('uk').indexOf(q.toLocaleLowerCase('uk'));
+  const language=getInterfaceLanguage(),at=title.toLocaleLowerCase(language).indexOf(q.toLocaleLowerCase(language));
   return q&&at>=0?escape(title.slice(0,at))+'<mark>'+escape(title.slice(at,at+q.length))+'</mark>'+escape(title.slice(at+q.length)):escape(title);
 };
 export function openNodeSearch(onSelect) {
@@ -26,7 +27,7 @@ export function openNodeSearch(onSelect) {
     choices[selected]?.scrollIntoView({block:'nearest'});
   };
   function paint(results,q){
-    entries=results.slice(0,22).map(r=>({id:r.id,title:byId[r.id].title,detail:byDiscipline[byId[r.id].discipline].title+' · '+r.snippet}));
+    entries=results.slice(0,22).map(r=>({id:r.id,title:translateText(byId[r.id].title),detail:translateText(byDiscipline[byId[r.id].discipline].title)+' · '+r.snippet}));
     $('#palette-count').textContent=q?(results.length?'Результатів: '+results.length:'Нічого не знайдено'):'Виберіть статтю';
     out.innerHTML=entries.map((item,i)=>'<button class="palette-item" type="button" data-result="'+i+'"><span>'+mark(item.title,q)+'</span><small>'+mark(item.detail,q)+'</small></button>').join('') || '<div class="empty">Спробуйте інший термін або змініть фільтр.</div>';
     selected=-1;if(entries.length)activate(0);
@@ -41,6 +42,7 @@ export function openNodeSearch(onSelect) {
     },120);
   }
   input.oninput=refresh;filter.onchange=refresh;
+  document.addEventListener('interfacechange',refresh);
   out.onclick=event=>{const item=event.target.closest('[data-result]');if(item)choose(+item.dataset.result);};
   palette.querySelector('[data-action=palette-close]').onclick=()=>palette.close();
   palette.onkeydown=event=>{
@@ -49,6 +51,6 @@ export function openNodeSearch(onSelect) {
     if(event.key==='Enter'&&event.target===input){event.preventDefault();choose(selected);}
   };
   palette.onclick=event=>{if(event.target===palette)palette.close();};
-  palette.onclose=()=>{clearTimeout(timer);refreshId++;if(from?.isConnected)from.focus();};
+  palette.onclose=()=>{clearTimeout(timer);refreshId++;document.removeEventListener('interfacechange',refresh);if(from?.isConnected)from.focus();};
   palette.showModal();refresh();input.focus();
 }

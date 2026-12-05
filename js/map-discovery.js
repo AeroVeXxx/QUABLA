@@ -1,23 +1,33 @@
-import {areas,byDiscipline,byId,disciplines} from './data.js';
+import {areas,byDiscipline,byId,disciplines,glossary} from './data.js';
 import {inLevel} from './graph-layout.js';
 import {emptyMapScope,matchesMapArticle,matchesMapNode} from './map-scope.js';
 import {readingLabels,readingStatus} from './state.js';
 import {find,normalize} from './search.js';
-import {markReadingFilter,readingFilters,trackedArticle} from './reading-status.js';
+import {markReadingFilter,readingFilters,readingMark,trackedArticle} from './reading-status.js';
 import {$,escape,icon,iconButton} from './ui.js';
 import {progressButton,topicInProgress} from './topic-progress.js';
+import {getInterfaceLanguage,translateText} from './interface-language.js';
 
 const topics=inLevel(2);
 const e=escape;
-const topicIndex=topics.map(n=>({
-  n,title:normalize(n.title),
-  context:normalize([n.title,n.parent.title,byDiscipline[n.d].title].join(' ')),
-  materials:n.children.map(({article:a})=>normalize([a.title,...a.keywords].join(' ')))
-}));
+const indexes=new Map();
+function topicIndex(){
+  const language=getInterfaceLanguage();
+  if(!indexes.has(language)){
+    const both=values=>normalize(values.flatMap(value=>[value,translateText(value)]).join(' '));
+    indexes.set(language,topics.map(n=>({
+      n,title:normalize(translateText(n.title)),
+      context:both([n.title,n.parent.title,byDiscipline[n.d].title]),
+      materials:n.children.map(({article:a})=>both([a.title,...a.keywords,
+        ...glossary.filter(([, ,id])=>id===a.id).flatMap(([term,definition])=>[term,definition])]))
+    })));
+  }
+  return indexes.get(language);
+}
 
 export function discoverTopics(query,scope=emptyMapScope){
   const q=normalize(query), terms=q.match(/[\p{L}\p{N}]+/gu)||[];
-  return topicIndex.filter(({n})=>matchesMapNode(n,scope)).map(({n,title,context,materials})=>{
+  return topicIndex().filter(({n})=>matchesMapNode(n,scope)).map(({n,title,context,materials})=>{
     const matches=text=>terms.every(term=>text.includes(term));
     const score=title===q?5:title.startsWith(q)?4:title.includes(q)?3:matches(context)?2:
       materials.some(material=>matches(context+' '+material))?1:0;
@@ -43,7 +53,7 @@ export function mountMapDiscovery(root,results,onSelect,onFilter,onSection){
       iconButton('close','Закрити розділи','close-map-sections')+'</header>'+
       '<div class="map-section-groups">'+sectionGroupMarkup+'</div></section><div class="map-finder-actions">'+
       '<button class="btn small" type="button" data-finder="topics" aria-expanded="false" aria-controls="map-finder-results">Список тем</button>'+
-      '<button class="btn small" type="button" data-finder="progress" aria-label="Теми в процесі" aria-pressed="false">У процесі</button>'+
+      '<button class="btn small" type="button" data-finder="progress" aria-label="Теми в процесі" aria-pressed="false">'+readingMark('reading')+'<span>У процесі</span></button>'+
       '<button class="btn small map-tool-icon" type="button" data-finder="articles" aria-label="Статті теми" title="Статті теми">'+icon('catalog')+'<span>Статті теми</span></button>'+
       '<button class="btn small map-tool-icon" type="button" data-topic-relations aria-label="Зв’язки теми" title="Зв’язки теми">'+icon('link')+'<span>Зв’язки теми</span></button>'+
       '<details class="map-reading-tools"><summary class="map-tool-icon" aria-label="Читання" title="Читання">'+icon('bookmark')+'<span>Читання</span></summary><div>'+readingFilters()+'</div></details>'+
@@ -162,6 +172,7 @@ export function mountMapDiscovery(root,results,onSelect,onFilter,onSection){
     render();
   }
   root.onclick=clickFinder;view.onclick=clickFinder;
+  document.addEventListener('interfacechange',render,{signal:controller.signal});
   document.addEventListener('readingchange',event=>{
     if(inProgress)onFilter(true);
     if(!status||view.hidden)return;

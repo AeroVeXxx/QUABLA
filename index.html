@@ -30,19 +30,49 @@ try {
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
+<div class="site-intro" aria-hidden="true">
+  <div class="site-intro-lockup">
+    <svg class="site-intro-mark brand-mark" viewBox="0 0 40 40" focusable="false">
+      <use class="brand-mark-frame" href="assets/branding/mark.svg#quabla-frame"></use>
+      <use href="assets/branding/mark.svg#quabla-letter"></use>
+    </svg>
+    <div class="site-intro-name"><span><strong>QUABLA</strong></span></div>
+  </div>
+</div>
 <a class="skip" href="#main" id="skip">Перейти до вмісту</a>
 <div id="shell">
   <aside id="sidebar" class="sidebar" role="dialog" aria-modal="true" aria-label="Меню QUABLA" aria-hidden="true" inert></aside>
   <button type="button" class="scrim" aria-label="Закрити меню" data-action="nav" tabindex="-1"></button>
   <div class="workspace">
     <header id="topbar" class="topbar"></header>
-    <main id="main" tabindex="-1"><div class="initial"><img src="assets/branding/mark-paper.svg" alt=""><p>Відкриваємо QUABLA…</p></div></main>
+    <main id="main" tabindex="-1"><div class="initial" role="status"><p>Відкриваємо QUABLA…</p></div></main>
     <nav id="mobile-nav" class="mobile-nav" aria-label="Головні розділи"></nav>
   </div>
 </div>
 <dialog id="palette" aria-labelledby="palette-title"></dialog>
 <div id="toast" role="status"></div>
 <noscript>Для роботи QUABLA увімкніть JavaScript.</noscript>
-<script>if(location.protocol==='file:'){document.querySelector('.initial p').textContent='Відкрийте QUABLA через статичний HTTP-сервер. Інструкція міститься у README.md.';}</script>
+<script>
+{
+  const intro=document.querySelector('.site-intro');
+  if(location.protocol==='file:'){
+    intro.hidden=true;
+    document.querySelector('.initial p').textContent='Відкрийте QUABLA через статичний HTTP-сервер. Інструкція міститься у README.md.';
+  }else if(matchMedia('(prefers-reduced-motion: no-preference)').matches){
+    const controller=new AbortController();
+    const options={signal:controller.signal};
+    const dismiss=()=>{
+      intro.hidden=true;
+      controller.abort();
+    };
+    const finish=event=>{if(event.target===intro)dismiss();};
+    intro.addEventListener('animationend',finish,options);
+    intro.addEventListener('animationcancel',finish,options);
+    window.addEventListener('pointerdown',dismiss,{...options,capture:true,passive:true});
+    window.addEventListener('keydown',dismiss,{...options,capture:true});
+    window.addEventListener('pagehide',dismiss,options);
+  }else intro.hidden=true;
+}
+</script>
 </body>
 </html>

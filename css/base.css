@@ -145,7 +145,6 @@ body.nav-visible{overflow:hidden}
 .language-options button:focus-visible{outline-offset:-2px}
 .language-options button[aria-pressed=true]{background:var(--active);color:var(--brand);font-weight:650}
 .language-options button span{font-size:.69rem;color:var(--quiet)}
-.language-options p{border-top:1px solid var(--hair);padding:6px 8px 3px;margin-top:4px;color:var(--quiet);font-size:.73rem}
 @media(prefers-reduced-motion:no-preference){.language-menu[open] .language-options{animation:appear 170ms var(--ease)}}
 .primary-nav{display:flex;align-self:stretch;gap:5px}
 .primary-nav a{position:relative;display:flex;align-items:center;gap:7px;padding-inline:11px;color:var(--muted);font-size:.85rem;font-weight:500;white-space:nowrap;transition:color var(--micro)}
@@ -170,7 +169,44 @@ kbd{font: .68rem var(--mono);border:1px solid var(--hair);border-radius:var(--ra
   transition:opacity 230ms ease,visibility 0s linear 230ms
 }
 .nav-open .scrim{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
-.initial{min-height:55vh;display:grid;align-content:center;justify-items:center;gap:1rem;color:var(--quiet)}.initial img{width:45px}
+.initial{
+  min-height:55vh;min-height:calc(100svh - var(--header) - var(--dock-space));
+  display:grid;place-content:center;text-align:center;padding:0 var(--gutter);color:var(--quiet)
+}
+.site-intro{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .site-intro{
+    display:grid;place-items:center;position:fixed;inset:0;z-index:11;pointer-events:none;
+    background:var(--bg);color:var(--ink);animation:site-intro-exit 760ms ease-in both
+  }
+  .site-intro-lockup{display:flex;align-items:center;font-size:clamp(1.6rem,5.4vw,2.6rem)}
+  .site-intro-mark{width:1.8em;height:1.8em;animation:site-intro-mark-in 260ms var(--ease) both}
+  .site-intro-mark .brand-mark-frame{animation:site-intro-frame 530ms var(--ease) both}
+  .site-intro-name{display:grid;grid-template-columns:0fr;animation:site-intro-width 410ms 110ms var(--ease) both}
+  .site-intro-name>span{display:block;min-width:0;overflow:hidden}
+  .site-intro-name strong{
+    display:block;padding-inline-start:.45em;white-space:nowrap;font-weight:750;letter-spacing:.13em;line-height:1.15;
+    animation:site-intro-name-in 390ms 130ms var(--ease) both
+  }
+  @keyframes site-intro-exit{
+    0%,72%{opacity:1;visibility:visible}
+    100%{opacity:0;visibility:hidden}
+  }
+  @keyframes site-intro-mark-in{
+    from{opacity:0;scale:.82}
+    to{opacity:1;scale:1}
+  }
+  @keyframes site-intro-frame{
+    0%{transform:rotate(-86deg);color:color-mix(in srgb,var(--brand) 62%,var(--program))}
+    71%{transform:rotate(8deg)}
+    100%{transform:rotate(0deg)}
+  }
+  @keyframes site-intro-width{from{grid-template-columns:0fr}to{grid-template-columns:1fr}}
+  @keyframes site-intro-name-in{
+    from{opacity:0;transform:translateX(-.6em)}
+    to{opacity:1;transform:none}
+  }
+}
 #toast{position:fixed;bottom:max(20px,var(--dock-space));right:20px;z-index:9;max-width:calc(100vw - 40px);padding:12px 18px;background:var(--raised);border:1px solid var(--hair);border-radius:var(--radius-surface);box-shadow:var(--lift);transform:translateY(16px);opacity:0;pointer-events:none;transition:opacity var(--standard),transform var(--standard)}
 #toast.shown{transform:none;opacity:1}
 dialog{background:var(--alt);color:var(--ink);border:1px solid var(--hair);border-radius:var(--radius-surface);width:min(660px,calc(100% - 26px));padding:0;box-shadow:0 12px 36px var(--shadow);margin: min(12dvh,110px) auto auto;max-height:82dvh}

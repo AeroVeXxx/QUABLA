@@ -2,10 +2,17 @@ import {$,escape,articleLink} from './ui.js';
 import {heading,footer,navlink} from './home.js';
 import {labs,labCards} from './lab-links.js';
 import {heatDuration,heatPoints,heatTrace,heatSample,spatialMean,pendulumDuration,pendulumTrace,timeSample} from './lab-models.js';
+import {getInterfaceLanguage} from './interface-language.js';
 
 const e=escape;
-const localized=new Intl.NumberFormat('uk-UA',{maximumFractionDigits:2});
-const metric=(value,unit='',precision=2)=>localized.format(Number(value.toFixed(precision)))+(unit?' '+unit:'');
+const numberFormats=new Map();
+const siUnits={м:'m',см:'cm',с:'s','с⁻¹':'s⁻¹','мм²/с':'mm²/s'};
+function metric(value,unit='',precision=2){
+  const locale=getInterfaceLanguage();
+  if(!numberFormats.has(locale))numberFormats.set(locale,new Intl.NumberFormat(locale,{maximumFractionDigits:2}));
+  const symbol=locale==='uk'||locale==='ru'?unit:siUnits[unit]??unit;
+  return numberFormats.get(locale).format(Number(value.toFixed(precision)))+(symbol?' '+symbol:'');
+}
 
 const pendulumSettings={
   duration:pendulumDuration,start:1.35,timeStep:.05,playback:1,timeDigits:2,
@@ -68,6 +75,10 @@ function pendulumView(root,get){
   let trace;
   function rebuild(){
     trace=pendulumTrace(get());
+    for(const tick of chart.querySelectorAll('[data-axis-x]')){
+      const i=Number(tick.dataset.axisX);
+      tick.textContent=metric(pendulumDuration*i/4,i===4?'с':'',1);
+    }
     nonlinear.setAttribute('d',curve(trace.nonlinear,-160,160));
     linear.setAttribute('d',curve(trace.linear,-160,160));
     setMetric(root,'linear',metric(trace.periods.small,'с'));
@@ -108,16 +119,18 @@ function heatView(root,get){
   const stage=$('.lab-stage svg',root),chart=$('.lab-chart',root);
   const current=$('.lab-current',chart),reference=$('.lab-reference',chart),dot=$('.lab-dot',chart),cursor=$('.lab-cursor',chart);
   const stops=[...stage.querySelectorAll('stop')],profile=new Float64Array(heatPoints);
-  let trace, previousLength;
+  let trace, previousLength,previousLanguage;
   function rebuild(){
     const settings=get();
     trace=heatTrace(settings);
-    if(previousLength!==settings.length){
+    const language=getInterfaceLanguage();
+    if(previousLength!==settings.length||previousLanguage!==language){
       for(const tick of chart.querySelectorAll('[data-axis-x]')){
         const i=Number(tick.dataset.axisX);
         tick.textContent=metric(settings.length*i/4,i===4?'см':'',1);
       }
       previousLength=settings.length;
+      previousLanguage=language;
     }
     $('[data-part=rod-length]',stage).textContent=metric(settings.length,'см');
     reference.setAttribute('d',curve(trace.history[0],0,100));
@@ -226,6 +239,7 @@ export function renderLab(root,id){
     if(playing)request();
   }
   function request(){if(!frame)frame=requestAnimationFrame(paint);}
+  document.addEventListener('interfacechange',()=>{syncInputs();dirty=true;request();},{signal});
   root.addEventListener('input',event=>{
     const input=event.target;
     if(input===range){time=+range.value;request();return;}

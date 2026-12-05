@@ -1,14 +1,25 @@
 import {articles,byDiscipline,glossary} from './data.js';
+import {getInterfaceLanguage,translationFor} from './interface-language.js';
 export const normalize = s => String(s).toLocaleLowerCase('uk').normalize('NFKC')
   .replace(/[’'`ʼ]/g,'').replace(/[іи]й\b/g,'ий')
+  .replace(/[áéíóúü]/g,char=>char.normalize('NFD')[0])
   .replace(/[\u0300-\u036f]/g,'').replace(/[\s]+/g,' ').trim();
 const words = s => normalize(s).match(/[\p{L}\p{N}]+/gu)||[];
-const catalogIndex = articles.map(a=>{
-  const terms=glossary.filter(([, ,id])=>id===a.id).flatMap(([title,definition])=>[title,definition]);
-  const heading=normalize([a.title,...a.keywords,...terms,a.category,a.subcategory,byDiscipline[a.discipline].title].join(' '));
-  const formula=normalize(a.formulas.map(f=>[f.tex,f.name,f.plain].join(' ')).join(' '));
-  return {a,title:normalize(a.title),heading,formula,tokens:[...new Set(words(heading))],summary:normalize(a.summary)};
-});
+const catalogIndexes=new Map();
+function indexFor(locale){
+  if(!catalogIndexes.has(locale)){
+    const text=value=>translationFor(value,locale);
+    const both=values=>values.flatMap(value=>[value,text(value)]).join(' ');
+    catalogIndexes.set(locale,articles.map(a=>{
+      const terms=glossary.filter(([, ,id])=>id===a.id).flatMap(([title,definition])=>[title,definition]);
+      const heading=normalize(both([a.title,...a.keywords,...terms,a.category,a.subcategory,byDiscipline[a.discipline].title]));
+      const formula=normalize(both(a.formulas.flatMap(f=>[f.tex,f.name,f.plain])));
+      return {a,title:normalize(text(a.title)),heading,formula,tokens:[...new Set(words(heading))],
+        summary:normalize(both([a.summary])),description:text(a.summary)};
+    }));
+  }
+  return catalogIndexes.get(locale);
+}
 function near(a,b){
   if (Math.abs(a.length-b.length)>1 || a.length<4) return false;
   let i=0,j=0,used=false;
@@ -23,11 +34,11 @@ function near(a,b){
   }
   return !used || (i===a.length && j===b.length);
 }
-export function find(query,discipline='',bodies=new Map(),limit=articles.length){
+export function find(query,discipline='',bodies=new Map(),limit=articles.length,locale=getInterfaceLanguage()){
   const q=normalize(query), terms=words(q);
-  if (!q) return articles.filter(a=>!discipline||a.discipline===discipline).slice(0,limit).map(a=>({id:a.id,snippet:a.summary}));
-  return catalogIndex.flatMap(item=>{
-    const {a,title,heading,formula,summary,tokens}=item;
+  if (!q) return articles.filter(a=>!discipline||a.discipline===discipline).slice(0,limit).map(a=>({id:a.id,snippet:translationFor(a.summary,locale)}));
+  return indexFor(locale).flatMap(item=>{
+    const {a,title,heading,formula,summary,tokens,description}=item;
     if (discipline && a.discipline!==discipline) return [];
     const passages=bodies.get(a.id)||[];
     const snippet=passages.find(p=>normalize(p).includes(q)) || passages.find(p=>terms.length>1 && terms.every(t=>normalize(p).includes(t)));
@@ -43,7 +54,7 @@ export function find(query,discipline='',bodies=new Map(),limit=articles.length)
       if(matches.every(Boolean))score+=matches.reduce((sum,item)=>sum+item,0);
     }
     if(!score) return [];
-    const source=snippet||a.summary;
+    const source=snippet||description;
     const at=Math.max(0,normalize(source).indexOf(q)-42);
     return [{id:a.id,score,snippet:(at?'…':'')+source.slice(at,at+185)+(source.length>at+185?'…':'')}];
   }).sort((a,b)=>b.score-a.score).slice(0,limit);
@@ -51,13 +62,15 @@ export function find(query,discipline='',bodies=new Map(),limit=articles.length)
 let worker, request=0;
 const pending=new Map();
 export function fullSearch(query,discipline){
-  if(!query.trim()) return Promise.resolve(find(query,discipline));
+  const locale=getInterfaceLanguage();
+  if(!query.trim()) return Promise.resolve(find(query,discipline,undefined,undefined,locale));
+  const fallback=()=>find(query,discipline,undefined,undefined,locale);
   try{
     if(!worker){
       worker=new Worker(new URL('./search-worker.js',import.meta.url),{type:'module'});
       worker.onmessage=event=>{const {id,results}=event.data;pending.get(id)?.(results);pending.delete(id);};
       worker.onerror=()=>{for(const finish of pending.values())finish(null);pending.clear();worker.terminate();worker=null;};
     }
-    return new Promise(resolve=>{const id=++request;pending.set(id,results=>resolve(results||find(query,discipline)));worker.postMessage({id,query,discipline});});
-  }catch{return Promise.resolve(find(query,discipline));}
+    return new Promise(resolve=>{const id=++request;pending.set(id,results=>resolve(results||fallback()));worker.postMessage({id,query,discipline,locale});});
+  }catch{return Promise.resolve(fallback());}
 }

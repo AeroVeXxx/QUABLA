@@ -29,7 +29,7 @@ function normalize(value){
     formulas:unique(value.formulas,id=>validFormulas.has(id)),
     notes:cleanRecord(value.notes,n=>cleanText(n,16000).trim()||null),
     highlights:cleanRecord(value.highlights,items=>{
-      const valid=Array.isArray(items)?items.filter(item=>record(item) && /^[a-z]+-\d+$/.test(item.block) && Number.isInteger(item.start) && Number.isInteger(item.end) && item.start>=0 && item.end>item.start && item.end<30000 && typeof item.quote==='string' && item.quote.length<=1500).slice(0,120):[];
+      const valid=Array.isArray(items)?items.filter(item=>record(item) && /^[a-z][a-z-]*-(?:\d+|solution)$/.test(item.block) && Number.isInteger(item.start) && Number.isInteger(item.end) && item.start>=0 && item.end>item.start && item.end<30000 && typeof item.quote==='string' && item.quote.length<=1500).slice(0,120).map(item=>({...item,language:interfaceLanguage(item.language)})):[];
       return valid.length?valid:null;
     }),
     history:cleanRecord(value.history,h=>record(h)?{time:bounded(h.time,0,8.64e15,0),offset:bounded(h.offset,0,1e7,0),progress:bounded(h.progress,0,100,0)}:null),

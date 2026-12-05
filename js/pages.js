@@ -6,6 +6,7 @@ import {heading,footer,tile,navlink,studyCard,studyFields} from './home.js';
 import {formulaBody} from './reader.js';
 import {labForPath,labLink} from './lab-links.js';
 import {readingFilters,markReadingFilter,trackedArticle} from './reading-status.js';
+import {getInterfaceLanguage,translateText} from './interface-language.js';
 const e=escape;
 const directions=disciplines.map(d=>'<option value="'+d.id+'">'+d.title+'</option>').join('');
 const levelOpts=levels.slice(1).map((label,i)=>'<option value="'+(i+1)+'">'+label+'</option>').join('');
@@ -36,7 +37,7 @@ export function catalog(root,discipline,parameters,{embedded=false}={}){
   let time,seq=0;
   function paint(results){
     const items=results.map(r=>byId[r.id]).filter(a=>(!area||a.category===area.title)&&(!topic||a.subcategory===topic)&&(!level.value||a.level===+level.value));
-    if(order.value==='name')items.sort((a,b)=>a.title.localeCompare(b.title,'uk'));
+    if(order.value==='name')items.sort((a,b)=>translateText(a.title).localeCompare(translateText(b.title),getInterfaceLanguage()));
     if(order.value==='reading')items.sort((a,b)=>a.estimatedReadingTime-b.estimatedReadingTime);
     $('#catalog-count',root).textContent='Результатів: '+items.length+(q.value||level.value||disc?.value?' · застосовано фільтри':'');
     out.innerHTML=items.length?(embedded?'<ul class="tracked-list">'+items.map(a=>trackedArticle(a,a.subcategory+' · '+a.estimatedReadingTime+' хв')).join('')+'</ul>':items.map(tile).join('')):empty('За цими фільтрами матеріалів немає.');
@@ -47,7 +48,8 @@ export function catalog(root,discipline,parameters,{embedded=false}={}){
     if(query.trim())time=setTimeout(async()=>{const results=await fullSearch(query,filter);if(id===seq&&out.isConnected)paint(results);},140);
   }
   q.oninput=refresh;if(disc)disc.onchange=refresh;level.onchange=refresh;order.onchange=refresh;refresh();
-  return ()=>clearTimeout(time);
+  document.addEventListener('interfacechange',refresh);
+  return ()=>{clearTimeout(time);document.removeEventListener('interfacechange',refresh);};
 }
 export function atlas(root){
   root.innerHTML='<div class="page">'+heading('Атлас формул','Основні співвідношення зі статей, умови застосовності й пояснення позначень.',[['','Атлас формул']])+
@@ -61,16 +63,21 @@ export function atlas(root){
   const refresh=()=>{
     const text=normalize(q.value);
     const items=formulas.filter(f=>(!d.value||f.article.discipline===d.value)&&(!c.value||f.article.discipline+':'+f.article.category===c.value)&&(!saved.checked||getState().formulas.includes(f.key))&&
-      (!text||normalize([f.name,f.tex,f.meaning,f.plain,f.article.title,...f.article.keywords,...f.symbols.flat()].join(' ')).includes(text)));
+      (!text||normalize([f.name,f.tex,f.meaning,f.plain,f.article.title,...f.article.keywords,...f.symbols.flat()]
+        .flatMap(value=>[value,translateText(value)]).join(' ')).includes(text)));
     $('#formula-count').textContent='Формул: '+items.length;
     out.innerHTML=items.map(f=>'<article class="paper-card formula-card discipline" data-d="'+f.article.discipline+'"><span class="tag"><i class="dot"></i>'+e(byDiscipline[f.article.discipline].title)+' · '+e(f.article.category)+'</span><h2>'+e(f.name)+'</h2>'+formulaBody(f,f.article)+
-      '<details><summary>Умови застосовності</summary><p>'+prose(f.conditions)+'</p></details>'+
+      '<details><summary>Умови застосовності</summary><p>'+prose(translateText(f.conditions))+'</p></details>'+
       '<details><summary>Пов’язані формули</summary>'+f.article.relatedArticles.slice(0,3).map(id=>'<div>'+navlink(articleLink(id,'formula'),byId[id].formulas[0].name)+'</div>').join('')+'</details>'+navlink(articleLink(f.article.id,f.id),f.article.title,'arrow')+'</article>').join('')||empty('Формул за цими умовами немає.');
     math(out);
   };
   q.oninput=refresh;d.onchange=()=>{cats();refresh();};c.onchange=refresh;saved.onchange=refresh;
   const changes=()=>{if(saved.checked)refresh();};document.addEventListener('formulachange',changes);
-  cats();refresh();return()=>document.removeEventListener('formulachange',changes);
+  document.addEventListener('interfacechange',refresh);
+  cats();refresh();return()=>{
+    document.removeEventListener('formulachange',changes);
+    document.removeEventListener('interfacechange',refresh);
+  };
 }
 export function lexicon(root,parameters){
   root.innerHTML='<div class="page">'+heading('Глосарій','Короткі означення з переходами до розгорнутих статей.',[['','Глосарій']])+'<div class="filters"><input id="term-query" type="search" aria-label="Пошук терміна" placeholder="Пошук терміна…"><select id="term-disc" aria-label="Дисципліна"><option value="">Усі дисципліни</option>'+directions+'</select></div><dl id="term-results" class="glossary"></dl>'+footer()+'</div>';
@@ -78,9 +85,14 @@ export function lexicon(root,parameters){
   q.value=parameters.get('q')||'';
   function refresh(){
     const key=normalize(q.value);
-    out.innerHTML=glossary.filter(([term,def,id])=>(!d.value||byId[id].discipline===d.value)&&normalize(term+' '+def).includes(key)).sort((a,b)=>a[0].localeCompare(b[0],'uk')).map(([term,def,id])=>'<div class="paper-card"><dt>'+e(term)+'</dt><dd>'+e(def)+'</dd><dd>'+navlink(articleLink(id,'definition'),byId[id].title,'arrow')+'</dd></div>').join('')||empty('Термінів за цими умовами немає.');
+    out.innerHTML=glossary.filter(([term,def,id])=>(!d.value||byId[id].discipline===d.value)&&
+      normalize([term,def,translateText(term),translateText(def)].join(' ')).includes(key))
+      .sort((a,b)=>translateText(a[0]).localeCompare(translateText(b[0]),getInterfaceLanguage()))
+      .map(([term,def,id])=>'<div class="paper-card"><dt>'+e(term)+'</dt><dd>'+e(def)+'</dd><dd>'+navlink(articleLink(id,'definition'),byId[id].title,'arrow')+'</dd></div>').join('')||empty('Термінів за цими умовами немає.');
   }
   q.oninput=refresh;d.onchange=refresh;refresh();
+  document.addEventListener('interfacechange',refresh);
+  return ()=>document.removeEventListener('interfacechange',refresh);
 }
 export function readingRoutes(root,parameters){
   const path=studyPaths.find(item=>item.id===parameters.get('path'));
@@ -114,9 +126,11 @@ export function library(root,tab=''){
   let selectedStatus='';
   const refresh=()=>{
     const state=getState(), search=normalize(q?.value||''),d=disc?.value||'';
+    const locale=getInterfaceLanguage();
     function filtered(ids){
-      const filtered=ids.filter(id=>(!d||byId[id].discipline===d)&&(!search||normalize(byId[id].title+' '+(state.notes[id]||'')).includes(search)));
-      if(sort?.value==='title')filtered.sort((a,b)=>byId[a].title.localeCompare(byId[b].title,'uk'));
+      const filtered=ids.filter(id=>(!d||byId[id].discipline===d)&&(!search||
+        normalize(byId[id].title+' '+translateText(byId[id].title)+' '+(state.notes[id]||'')).includes(search)));
+      if(sort?.value==='title')filtered.sort((a,b)=>translateText(byId[a].title).localeCompare(translateText(byId[b].title),locale));
       return filtered;
     }
     if(tab==='collections'){
@@ -126,8 +140,9 @@ export function library(root,tab=''){
       return;
     }
     if(tab==='formulas'){
-      const records=state.formulas.map(id=>formulas.find(f=>f.key===id)).filter(f=>f&&(!d||f.article.discipline===d)&&normalize(f.name+' '+f.tex+' '+f.article.title).includes(search));
-      if(sort.value==='title')records.sort((a,b)=>a.name.localeCompare(b.name,'uk'));
+      const records=state.formulas.map(id=>formulas.find(f=>f.key===id)).filter(f=>f&&(!d||f.article.discipline===d)&&
+        normalize([f.name,translateText(f.name),f.tex,f.article.title,translateText(f.article.title)].join(' ')).includes(search));
+      if(sort.value==='title')records.sort((a,b)=>translateText(a.name).localeCompare(translateText(b.name),locale));
       out.innerHTML=records.map(f=>'<article class="paper-card formula-card discipline" data-d="'+f.article.discipline+'"><h2>'+e(f.name)+'</h2>'+formulaBody(f,f.article)+navlink(articleLink(f.article.id,f.id),f.article.title,'arrow')+'</article>').join('')||empty('Збережених формул за цими умовами немає.');
       math(out);return;
     }
@@ -141,7 +156,9 @@ export function library(root,tab=''){
     }
     if(tab==='history'){
       const items=filtered(Object.keys(state.history).sort((a,b)=>state.history[b].time-state.history[a].time));
-      out.innerHTML=items.map(id=>'<div class="list-row"><div>'+navlink(articleLink(id),byId[id].title)+'<p class="meta quiet">'+new Date(state.history[id].time).toLocaleString('uk-UA',{dateStyle:'medium',timeStyle:'short'})+' · '+state.history[id].progress+'% прочитано</p></div>'+iconButton('close','Прибрати запис з історії','history-remove','data-id="'+id+'"')+'</div>').join('')||empty('Тут з’являться відкриті статті й прогрес читання.');
+      out.innerHTML=items.map(id=>'<div class="list-row"><div>'+navlink(articleLink(id),byId[id].title)+'<p class="meta quiet">'+
+        new Date(state.history[id].time).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'})+
+        ' · '+translateText(state.history[id].progress+'% прочитано')+'</p></div>'+iconButton('close','Прибрати запис з історії','history-remove','data-id="'+id+'"')+'</div>').join('')||empty('Тут з’являться відкриті статті й прогрес читання.');
       return;
     }
     if(tab==='notes'){
@@ -155,6 +172,7 @@ export function library(root,tab=''){
     out.innerHTML=filtered(state.bookmarks).map(id=>'<div class="list-row"><div>'+navlink(articleLink(id),byId[id].title)+'<p class="meta quiet">'+e(byDiscipline[byId[id].discipline].title)+'</p></div>'+iconButton('bookmark','Вилучити закладку','bookmark','aria-pressed="true" data-id="'+id+'"')+'</div>').join('')||empty('Збережіть статтю через кнопку закладки в режимі читання або на карті.');
   };
   const controller=new AbortController(), {signal}=controller;
+  if(tab!=='collections')document.addEventListener('interfacechange',refresh,{signal});
   if(q)q.oninput=refresh;if(disc)disc.onchange=refresh;if(sort)sort.onchange=refresh;
   if(readingFilter){
     readingFilter.addEventListener('click',event=>{

@@ -1,7 +1,7 @@
 import {all} from './graph-layout.js';
 import {readingStatus} from './state.js';
-import {trackedArticle} from './reading-status.js';
-import {$,$$,escape,icon,iconButton} from './ui.js';
+import {readingMark,trackedArticle} from './reading-status.js';
+import {$,$$,escape,icon,iconButton,playIcon} from './ui.js';
 
 const e=escape;
 const queueRank={reading:0,planned:1,'':2};
@@ -23,37 +23,43 @@ const progressSummary=({read,total})=>read+' з '+total+' прочитано';
 const progressLabel=(topic,progress)=>topic.title+' · '+progressSummary(progress)+' · Що залишилося';
 const percent=({read,total})=>total?(100*read/total)+'%':'0%';
 const complete=({read,total})=>total>0&&read===total;
+const progressFace=data=>complete(data)?icon('reading-read'):data.read+'/'+data.total;
 
 export function progressButton(topic){
   const data=topicProgress(topic),label=e(progressLabel(topic,data));
   return '<button type="button" class="topic-progress" data-progress-topic="'+e(topic.id)+'" data-d="'+topic.d+'"'+
     (complete(data)?' data-complete':'')+
-    ' title="'+label+'" aria-label="'+label+'" style="--topic-progress:'+percent(data)+'"><span>'+data.read+'/'+data.total+'</span></button>';
+    ' title="'+label+'" aria-label="'+label+'" style="--topic-progress:'+percent(data)+'"><span class="topic-progress-face" aria-hidden="true">'+progressFace(data)+'</span></button>';
 }
 
 export function updateProgressButtons(root,topic){
   const value=topicProgress(topic),label=progressLabel(topic,value);
   for(const button of $$('[data-progress-topic]',root)){
     if(button.dataset.progressTopic!==topic.id)continue;
+    const face=$('.topic-progress-face',button),done=complete(value);
     button.style.setProperty('--topic-progress',percent(value));
-    button.toggleAttribute('data-complete',complete(value));
-    $('span',button).textContent=value.read+'/'+value.total;
+    if(done!==button.hasAttribute('data-complete')){
+      button.toggleAttribute('data-complete',done);
+      face.innerHTML=progressFace(value);
+      if(done)playIcon($('svg',face));
+    }else if(!done)face.textContent=progressFace(value);
     button.title=label;
     button.setAttribute('aria-label',label);
   }
 }
 
-export function mountProgressPanel(panel,workspace,container,onClose=()=>{}){
+export function mountProgressPanel(panel,workspace,onClose=()=>{}){
   const controller=new AbortController();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   panel.innerHTML='<header class="topic-remaining-header"><div><p>Залишилося прочитати</p><h2 id="topic-remaining-title" tabindex="-1"></h2></div>'+
     iconButton('close','Закрити статті теми','topic-progress-close')+'</header>'+
-    '<div class="topic-remaining-tools"><div class="topic-remaining-progress"><meter aria-label="Частка прочитаних статей" min="0" max="1" value="0"></meter><p class="topic-remaining-count" role="status"></p></div>'+
+    '<div class="topic-remaining-tools"><div class="topic-remaining-progress"><span class="topic-remaining-completion" hidden>'+readingMark('read')+'</span><meter aria-label="Частка прочитаних статей" min="0" max="1" value="0"></meter><p class="topic-remaining-count" role="status"></p></div>'+
     '<div class="topic-list-filters" role="group" aria-label="Список статей теми">'+
     '<button type="button" class="btn small" data-topic-list="all">Усі статті</button><button type="button" class="btn small" data-topic-list="remaining">Непрочитані</button></div></div>'+
     '<div class="topic-remaining-items"></div><footer class="topic-remaining-footer"><button type="button" class="text-link" data-topic-relations>'+icon('link')+'Зв’язки теми</button></footer>';
   const heading=$('h2',panel), caption=$('.topic-remaining-header p',panel);
   const counter=$('.topic-remaining-count',panel), meter=$('meter',panel), items=$('.topic-remaining-items',panel);
+  const completion=$('.topic-remaining-completion',panel);
   const filters=$$('[data-topic-list]',panel);
   let selected,opener,view,listMotion;
   if(panel.id){
@@ -61,7 +67,7 @@ export function mountProgressPanel(panel,workspace,container,onClose=()=>{}){
     panel.setAttribute('aria-labelledby',heading.id);
   }
 
-  function render(){
+  function render(animateCompletion=false){
     const data=topicProgress(selected);
     const showingAll=view==='all';
     const articles=showingAll?selected.children.map(node=>node.article):data.remaining;
@@ -69,7 +75,10 @@ export function mountProgressPanel(panel,workspace,container,onClose=()=>{}){
     heading.textContent=selected.title;
     counter.textContent=progressSummary(data);
     meter.value=data.total?data.read/data.total:0;
-    meter.toggleAttribute('data-complete',complete(data));
+    const done=complete(data),justCompleted=completion.hidden&&done;
+    meter.toggleAttribute('data-complete',done);
+    completion.hidden=!done;
+    if(justCompleted&&animateCompletion)playIcon($('svg',completion));
     for(const filter of filters)filter.setAttribute('aria-pressed',String(filter.dataset.topicList===view));
     items.innerHTML=articles.length?'<ul class="tracked-list">'+articles.map(a=>trackedArticle(a,a.estimatedReadingTime+' хв')).join('')+'</ul>':
       '<p class="empty">Усі статті цієї теми прочитано.</p>';
@@ -100,10 +109,10 @@ export function mountProgressPanel(panel,workspace,container,onClose=()=>{}){
   document.addEventListener('readingchange',event=>{
     const topic=all.get(event.detail.id)?.parent;
     if(!topic)return;
-    updateProgressButtons(container,topic);
+    updateProgressButtons(workspace,topic);
     if(topic!==selected)return;
     const focused=items.contains(document.activeElement);
-    render();
+    render(true);
     if(focused){
       const trigger=$('[data-reading-for="'+event.detail.id+'"] .reading-trigger',items);
       (trigger||heading).focus({preventScroll:true});

@@ -1,3 +1,4 @@
+import {getInterfaceLanguage,translateText} from './interface-language.js';
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 const crossesPanel=(x,y,w,h,panel)=>Boolean(panel&&
   x<panel.x+panel.w&&x+w>panel.x&&y<panel.y+panel.h&&y+h>panel.y);
@@ -42,9 +43,10 @@ export function mountTopicPeek(layer,signal){
     element.dataset.d=node.d;
     element.dataset.peekTopic=node.id;
     element.setAttribute('data-preparing','');
-    title.textContent=node.title;
+    const language=getInterfaceLanguage();
+    title.textContent=translateText(node.title);
     layer.append(element);
-    previews.set(node,{element,shape,content,title,more,caption,anchorX:0,anchorY:0,opensRight:true});
+    previews.set(node,{element,shape,content,title,more,caption,language,anchorX:0,anchorY:0,opensRight:true});
   }
 
   return {
@@ -54,9 +56,11 @@ export function mountTopicPeek(layer,signal){
       const anchor=positions.get(over);
       if(anchor&&!previews.has(over)&&!crossesPanel(anchor.cx,anchor.cy,1,1,selection))add(over);
       const margin=8;
+      const language=getInterfaceLanguage();
       let bounds;
       for(const [node,preview] of previews){
         const {element,shape,content,title,more,caption}=preview;
+        if(preview.language!==language){preview.language=language;title.textContent=translateText(node.title);}
         const point=positions.get(node),open=node===over,wasOpen=element.hasAttribute('data-open');
         if(!point||(!open&&reduced)){remove(node);continue;}
         const {cx:x,cy:y}=point;

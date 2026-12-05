@@ -1,3 +1,5 @@
+import {translateText} from './interface-language.js';
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 export const escape = (value = '') => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -25,6 +27,13 @@ const icons = {
    '<rect class="icon-library-neighbor" x="16.1" y="8.7" width="4" height="11.3" rx=".7"/><path d="M2.5 20h19"/>',
  route:'<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h8a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h8"/><circle class="icon-route-marker" cx="0" cy="0" r="2" fill="var(--brand)" stroke="none" opacity="0"/>',
  bookmark:'<path d="M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14l-6-3.5z"/>',
+ 'reading-unset':'<circle cx="12" cy="12" r="8.5" stroke-dasharray="2.15 2.3"/><path d="M9 12h6m-3-3v6"/>',
+ 'reading-all':'<path d="M8 6.5h12m-12 5.5h12m-12 5.5h12M4 6.5h.01M4 12h.01M4 17.5h.01"/>',
+ 'reading-planned':'<path d="M7 20V5.8C7 4.8 7.8 4 8.8 4h6.4c1 0 1.8.8 1.8 1.8V20l-5-3.4z"/><path d="M10 8h4" stroke-width="1.4"/>',
+ 'reading-current':'<path d="M12 6.8C9.4 4.8 6.9 4.6 3.6 5.6v12.2c3.3-1 5.8-.8 8.4 1.2 2.6-2 5.1-2.2 8.4-1.2V5.6c-3.3-1-5.8-.8-8.4 1.2Zm0 0v12.2"/>'+
+   '<path class="icon-reading-line" d="M6.5 10.8c1-.14 2-.03 2.9.27m5.2 0c.9-.3 1.9-.41 2.9-.27" stroke-width="1.55"/>'+
+   '<path class="icon-reading-line" d="M6.5 14c1-.14 2-.03 2.9.27m5.2 0c.9-.3 1.9-.41 2.9-.27" stroke-width="1.55" stroke-opacity=".66"/>',
+ 'reading-read':'<path class="icon-reading-check" d="m5.5 12.2 4.4 4.5 8.6-9" pathLength="1" stroke-width="2.2"/>',
  history:'<path d="M3 12a9 9 0 1 1 2.5 6M3 12V6m0 6h6"/><path class="icon-history-hands" d="M12 7v5l3 2"/>',
  notes:'<path d="M5 3h14v18H5z"/><path class="icon-note-lines" d="M8 8h8m-8 4h8m-8 4h4"/>',
  search:'<circle cx="10.75" cy="10.75" r="6.25"/><path d="m15.2 15.2 4.3 4.3"/>',
@@ -50,19 +59,41 @@ export const icon = name => {
   const glyph=Object.hasOwn(icons,name)?name:'';
   return '<svg class="icon" data-icon="'+glyph+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="icon-glyph">'+(icons[glyph]||'')+'</g></svg>';
 };
+export function playIcon(glyph,restart=false){
+  if(!glyph||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(!glyph.hasAttribute('data-icon-playing')){
+    glyph.setAttribute('data-icon-playing','');
+    return;
+  }
+  if(restart){
+    for(const animation of glyph.getAnimations({subtree:true})){
+      if(!animation.animationName?.startsWith('icon-motion-'))continue;
+      animation.currentTime=0;
+      if(animation.playState==='finished')animation.play();
+    }
+  }
+}
 export const iconButton = (glyph, label, action, attrs = '') => '<button type="button" class="icon-btn" title="'+escape(label)+'" aria-label="'+escape(label)+'" data-action="'+action+'" '+attrs+'>'+icon(glyph)+'</button>';
 export const articleLink = (id, anchor = '') => '#/article/'+encodeURIComponent(id)+(anchor ? '?at='+encodeURIComponent(anchor) : '');
+const texLabels=/\\text\{(нове|для спектра сигналу|залишок часу| з |можливо)\}/g;
+function renderMath(node) {
+  if(node.dataset.rendered||!window.katex)return;
+  node.dataset.rendered='true';
+  const tex=node.dataset.tex.replace(texLabels,(_,label)=>'\\text{'+translateText(label)+'}');
+  window.katex.render(tex,node,{displayMode:node.classList.contains('display-math'),throwOnError:false,trust:false,strict:'ignore'});
+}
+export function refreshMathLanguage(){
+  for(const node of $$('[data-tex][data-rendered]')){
+    if(!node.dataset.tex.match(texLabels))continue;
+    delete node.dataset.rendered;
+    renderMath(node);
+  }
+}
 export function math(root = document, immediate = false) {
-  const render = node => {
-    if (node.dataset.rendered) return;
-    node.dataset.rendered = 'true';
-    if (!window.katex) return;
-    window.katex.render(node.dataset.tex, node, {displayMode:node.classList.contains('display-math'), throwOnError:false, trust:false, strict:'ignore'});
-  };
   const items = $$('[data-tex]:not([data-rendered])', root);
-  if (immediate || items.length < 14 || !('IntersectionObserver' in window)) { items.forEach(render); return; }
+  if (immediate || items.length < 14 || !('IntersectionObserver' in window)) { items.forEach(renderMath); return; }
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
-    if (entry.isIntersecting) { render(entry.target); observer.unobserve(entry.target); }
+    if (entry.isIntersecting) { renderMath(entry.target); observer.unobserve(entry.target); }
   }), {rootMargin:'240px'});
   items.forEach(node => observer.observe(node));
 }

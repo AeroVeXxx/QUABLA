@@ -13,6 +13,7 @@ import {mountTopicLabels} from './map-topic-labels.js';
 import {setMapAtmosphere} from './map-atmosphere.js';
 import {readingControls} from './reading-status.js';
 import {mountProgressNodes,mountProgressPanel} from './topic-progress.js';
+import {getInterfaceLanguage,translateText} from './interface-language.js';
 const e=escape;
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const relationOptions=Object.entries(relations).map(([id,r])=>'<option value="'+id+'">'+r.label+'</option>').join('');
@@ -72,7 +73,7 @@ export function renderMap(root,parameters,openFind){
   const topicBack=$('.map-topic-back',scene), empty=$('.map-progress-empty',scene);
   const topicRelations=mountTopicRelations($('.topic-relations-dialog',scene),topicConnections);
   const topicPanel=$('#map-spatial-progress',scene);
-  const spatialProgress=mountProgressPanel(topicPanel,scene,progressLayer,clearTopicState);
+  const spatialProgress=mountProgressPanel(topicPanel,scene,clearTopicState);
   const tooltip=$('.map-tooltip',scene), tooltipTitle=$('strong',tooltip), tooltipDetail=$('small',tooltip);
   const peekLayer=$('.map-peek-layer',scene);
   const relatedLayer=$('.map-related-labels',scene);
@@ -108,6 +109,8 @@ export function renderMap(root,parameters,openFind){
   const miniBase=document.createElement('canvas');
   const labelCache=new Map();
   const labelFace=getComputedStyle(document.documentElement).getPropertyValue('--sans').trim();
+  const makeSegmenter=()=>typeof Intl.Segmenter==='function'?new Intl.Segmenter(getInterfaceLanguage(),{granularity:'word'}):null;
+  let segmenter=makeSegmenter();
   let fontVersion=0;
   const activePointers=new Map();
   const cameraState=()=>({...camera,layout:layoutVersion,mode:topicMode?'topics':'detail'});
@@ -500,11 +503,14 @@ export function renderMap(root,parameters,openFind){
   }
   function wrap(text,max,count){
     const lines=[];let current='';
-    for(const word of text.split(' ')){
-      const next=current?current+' '+word:word;
-      if(current&&ctx.measureText(next).width>max){lines.push(current);current=word;}else current=next;
+    const tokens=segmenter?[...segmenter.segment(text)].map(({segment})=>segment):text.match(/\S+|\s+/g)??[];
+    for(const segment of tokens){
+      const next=current?current+segment:segment.trimStart();
+      if(current.trim()&&ctx.measureText(next.trimEnd()).width>max){
+        lines.push(current.trimEnd());current=segment.trimStart();
+      }else current=next;
     }
-    if(current)lines.push(current);
+    if(current.trim())lines.push(current.trimEnd());
     return lines.length>count?[...lines.slice(0,count-1),truncate(lines.slice(count-1).join(' '),max)]:lines.map(line=>truncate(line,max));
   }
   function nodeMetrics(n,lod){
@@ -514,7 +520,7 @@ export function renderMap(root,parameters,openFind){
     let metrics=labelCache.get(cacheKey);
     if(!metrics){
       ctx.font=font;
-      const lines=wrap(n.title,compact?154:205,2);
+      const lines=wrap(translateText(n.title),compact?154:205,2);
       metrics={lines,font,width:Math.max(...lines.map(line=>ctx.measureText(line).width))+(n.depth===3?74:28),
         height:Math.max(n.depth===3?47:0,lines.length*(compact?14:16)+14)};
       labelCache.set(cacheKey,metrics);
@@ -561,7 +567,7 @@ export function renderMap(root,parameters,openFind){
     }
     if(!Number.isFinite(left))return;
     ctx.font='650 14px '+labelFace;ctx.textAlign='left';
-    const title=truncate(group.title,Math.min(246,w-45));
+    const title=truncate(translateText(group.title),Math.min(246,w-45));
     const width=Math.max(right-left+28,ctx.measureText(title).width+30);
     const height=bottom-top+52;
     ctx.fillStyle=color.fields[group.d];ctx.strokeStyle=color[group.d];ctx.lineWidth=1;
@@ -968,6 +974,9 @@ export function renderMap(root,parameters,openFind){
   showFilters(getState().prefs.mapFilters==='open');
   const observer=new ResizeObserver(resize);observer.observe(stage);observer.observe(mini);resize();
   const refreshFonts=()=>{fontVersion++;labelCache.clear();prepareTopicLayout();request();};
+  on(document,'interfacechange',()=>{
+    segmenter=makeSegmenter();fontVersion++;labelCache.clear();request();
+  });
   if(document.fonts){
     on(document.fonts,'loadingdone',refreshFonts);
     document.fonts.ready.then(()=>{if(!controller.signal.aborted)refreshFonts();});

@@ -1,14 +1,15 @@
 import messages from './interface-messages.js';
+import {contentTranslation} from './localized-content.js';
 
 export const languages={uk:'Українська',en:'English',ru:'Русский','zh-Hans':'简体中文',ja:'日本語',es:'Español'};
 export const interfaceLanguage=value=>typeof value==='string'&&Object.hasOwn(languages,value)?value:'uk';
 
 const attributes=['aria-label','aria-description','title','placeholder'];
-// Scientific titles, article text and user notes retain their original language.
+const siteDescription='QUABLA — інтерактивна карта знань з математики, фізики, інформатики й програмування.';
+// The reader renders translated rich text before KaTeX and annotation offsets are applied.
 const originalContent='[data-original-language],script,style,template,pre,code,.katex,.stored-note,.quote-link,'+
-  '.article-header h1,.article-lead,.reader-text [data-block],.article-tile h3,.article-tile p,'+
-  '.toc [data-jump]:not([data-jump=references]),.map-peek-title,.map-topic-label-text,.topic-remaining-header h2,'+
-  '.tracked-article strong,.palette-item > span,#reader-collection option';
+  '.article-header h1,.article-lead,.reader-text [data-block],'+
+  '.toc [data-jump]:not([data-jump=references]),.map-peek-title,.map-topic-label-text,.palette-item > span';
 const originals=new WeakMap();
 const messageLocales=['en','ru','zh-Hans','ja','es'];
 const pluralRules=Object.fromEntries(messageLocales.map(locale=>[locale,new Intl.PluralRules(locale)]));
@@ -43,6 +44,12 @@ const phrases={
   additional:['Show additional connections ({0})','Показать дополнительные связи ({0})','显示更多关联（{0} 条）','ほかの関連を表示（{0}件）','Mostrar más conexiones ({0})'],
   showAll:['Show all connections · {0} more','Показать все связи · ещё {0}','显示所有关联 · 另有 {0} 条','すべての関連を表示（残り{0}件）','Mostrar todas las conexiones · {0} más'],
   step:['Step {0}','Шаг {0}','第 {0} 步','手順 {0}','Paso {0}'],
+  figure:['Fig. {0}.','Рис. {0}.','图 {0}。','図{0}。','Fig. {0}.'],
+  formulaCount:['Formulas: {0}','Формул: {0}','公式：{0} 个','数式：{0}件','Fórmulas: {0}'],
+  articleCount:['Articles: {0}','Статей: {0}','文章：{0} 篇','記事：{0}件','Artículos: {0}'],
+  topicCount:['Topics: {0}','Тем: {0}','主题：{0} 个','トピック：{0}件','Temas: {0}'],
+  collectionStats:['{0} articles, {1} subject areas, and {2} connections between materials.','{0} статей, {1} научных направлений и {2} связей между материалами.','共 {0} 篇文章、{1} 个研究方向和 {2} 条内容关联。','{0}件の記事、{1}の専門領域、資料間の{2}件の関連があります。','{0} artículos, {1} áreas temáticas y {2} conexiones entre materiales.'],
+  via:['Via “{0}”','Через «{0}»','经由「{0}」','「{0}」経由','A través de «{0}»'],
   simulation:['Open simulation · {0}','Открыть симуляцию · {0}','打开模拟 · {0}','シミュレーションを開く · {0}','Abrir simulación · {0}'],
   currentAngle:['Current angle: {0}','Текущий угол: {0}','当前角度：{0}','現在の角度：{0}','Ángulo actual: {0}'],
   temperatures:['Temperature: left end {0}, center {1}, right end {2}','Температура: левый конец {0}, центр {1}, правый конец {2}','温度：左端 {0}，中心 {1}，右端 {2}','温度：左端 {0}、中央 {1}、右端 {2}','Temperatura: extremo izquierdo {0}, centro {1}, extremo derecho {2}'],
@@ -50,10 +57,10 @@ const phrases={
 };
 let currentLanguage='uk',changes;
 
-function variableMessage(source,localeIndex){
+function variableMessage(source,locale,localeIndex){
   const format=(key,...values)=>phrases[key][localeIndex].replace(/\{(\d)\}/g,(_,index)=>values[index]);
   const count=(key,number)=>{
-    const variants=counts[key],plural=pluralRules[currentLanguage].select(Number(number));
+    const variants=counts[key],plural=pluralRules[locale].select(Number(number));
     const template=variants[plural]?.[localeIndex]??variants.other[localeIndex];
     return template.replace('{0}',number);
   };
@@ -65,7 +72,10 @@ function variableMessage(source,localeIndex){
   if((match=source.match(/^(.*?)(\d+)% прочитано$/)))return match[1]+format('percentage',match[2]);
   if((match=source.match(/^(\d+) матеріал(?:ів|и)?$/)))return count('materials',match[1]);
   if((match=source.match(/^(\d+) хв читання$/)))return format('readTime',match[1]);
-  if((match=source.match(/^(.*?)(\d+) хв$/)))return match[1]+format('minutes',match[2]);
+  if((match=source.match(/^(.*?)(\d+) хв$/))){
+    const prefix=match[1].endsWith(' · ')?translationFor(match[1].slice(0,-3),locale)+' · ':match[1];
+    return prefix+format('minutes',match[2]);
+  }
   if((match=source.match(/^Результатів: (\d+)( · застосовано фільтри)?$/))){
     return format(match[2]?'filteredResults':'results',match[1]);
   }
@@ -78,23 +88,36 @@ function variableMessage(source,localeIndex){
   if((match=source.match(/^Показати додаткові зв’язки \((\d+)\)$/)))return format('additional',match[1]);
   if((match=source.match(/^Показати всі зв’язки · ще (\d+)$/)))return format('showAll',match[1]);
   if((match=source.match(/^Крок (\d+)$/)))return format('step',match[1]);
-  if((match=source.match(/^(\d+ · )(.+)$/))&&Object.hasOwn(messages,match[2]))return match[1]+translateText(match[2]);
-  if((match=source.match(/^(.+)( · \d+)$/))&&Object.hasOwn(messages,match[1]))return translateText(match[1])+match[2];
-  if((match=source.match(/^Відкрити модель · (.+)$/)))return format('simulation',translateText(match[1]));
+  if((match=source.match(/^Рис\. (\d+)\.$/)))return format('figure',match[1]);
+  if((match=source.match(/^Формул: (\d+)$/)))return format('formulaCount',match[1]);
+  if((match=source.match(/^Статей: (\d+)$/)))return format('articleCount',match[1]);
+  if((match=source.match(/^Тем: (\d+)$/)))return format('topicCount',match[1]);
+  if((match=source.match(/^(\d+) статті, (\d+) наукові напрями й (\d+) зв’язків між матеріалами\. (.+)$/))){
+    return format('collectionStats',match[1],match[2],match[3])+' '+translationFor(match[4],locale);
+  }
+  if((match=source.match(/^Через «(.+)»$/)))return format('via',translationFor(match[1],locale));
+  if((match=source.match(/^Відкрити модель · (.+)$/)))return format('simulation',translationFor(match[1],locale));
   if((match=source.match(/^Поточний кут: (.+)$/)))return format('currentAngle',match[1]);
   if((match=source.match(/^Температура: лівий кінець (.+?), центр (.+?), правий кінець (.+)$/)))return format('temperatures',...match.slice(1));
   if((match=source.match(/^Статус читання «(.+)» — (.+)$/))){
-    return format('readingStatus',match[1],translateText(match[2]));
+    return format('readingStatus',translationFor(match[1],locale),translationFor(match[2],locale));
   }
 }
 
-export function translateText(value){
-  if(currentLanguage==='uk'||!value)return value;
+export function translationFor(value,locale,group='catalog'){
+  if(locale==='uk'||typeof value!=='string'||!value)return value;
   const source=value.trim();
-  const localeIndex=messageLocales.indexOf(currentLanguage);
-  const message=Object.hasOwn(messages,source)?messages[source][localeIndex]:variableMessage(source,localeIndex);
+  const localeIndex=messageLocales.indexOf(locale);
+  if(!source||localeIndex<0)return value;
+  let message=Object.hasOwn(messages,source)?messages[source][localeIndex]:
+    variableMessage(source,locale,localeIndex)??contentTranslation(source,locale,group)??contentTranslation(source,locale,'catalog');
+  if(message===undefined&&source.includes(' · ')){
+    message=source.split(' · ').map(part=>translationFor(part,locale,group)).join(' · ');
+  }
   return message?value.replace(source,()=>message):value;
 }
+export const translateText=(value,group)=>translationFor(value,currentLanguage,group);
+export const getInterfaceLanguage=()=>currentLanguage;
 
 function translateValue(node,attribute){
   const read=attribute?node.getAttribute(attribute):node.nodeValue;
@@ -146,7 +169,10 @@ export function setInterfaceLanguage(value){
   document.documentElement.lang=language;
   if(currentLanguage===language)return;
   currentLanguage=language;
+  const description=document.querySelector('meta[name=description]');
+  if(description)description.content=translateText(siteDescription);
   changes?.disconnect();
   translateBranch(document.body);
   observe();
+  document.dispatchEvent(new Event('interfacechange'));
 }

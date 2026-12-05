@@ -1,6 +1,7 @@
 import {levels} from './data.js';
 import {$,escape,equation,math} from './ui.js';
 import {readingLabels,readingStatus} from './state.js';
+import {readingMark,updateReadingMark} from './reading-status.js';
 
 export function mapCards(layer){
   const mounted=new Map();
@@ -21,20 +22,23 @@ export function mapCards(layer){
         node.className='map-detail-card';
         node.dataset.d=n.d;
         node.dataset.nodeId=n.id;
-        node.innerHTML='<strong class="map-card-title">'+escape(n.title)+'</strong><span class="map-card-mark reading-dot" hidden></span>'+
+        node.innerHTML='<strong class="map-card-title">'+escape(n.title)+'</strong><span class="map-card-mark" hidden>'+readingMark('')+'</span>'+
           '<div class="map-card-slot"><div class="map-card-expression">'+equation(n.article.formulas[0].tex,true)+'</div></div>'+
           '<span class="map-card-level">'+escape(levels[n.article.level])+'</span>';
         layer.append(node);
         math(node,true);
-        card={node,expression:$('.map-card-expression',node),mark:$('.map-card-mark',node),width:0};
+        const statusBadge=$('.map-card-mark',node);
+        card={node,expression:$('.map-card-expression',node),badge:statusBadge,mark:$('.reading-mark',statusBadge),width:0};
         sizes.observe(card.expression);
         mounted.set(n.id,card);
       }
       const {node}=card;
       const status=readingStatus(n.id);
       if(card.status!==status){
-        card.status=status;card.mark.hidden=!status;card.mark.dataset.reading=status;
-        card.mark.title=readingLabels[status]||'';
+        card.badge.hidden=!status;
+        card.badge.title=readingLabels[status]||'';
+        updateReadingMark(card.mark,status,Boolean(status)&&card.status!==undefined);
+        card.status=status;
       }
       if(card.width!==metrics.width){
         card.width=metrics.width;

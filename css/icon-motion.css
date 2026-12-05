@@ -14,6 +14,9 @@
     [data-icon=reset],[data-icon=copy],[data-icon=link],[data-icon=info]){
     --glyph-motion:none
   }
+  [data-icon]:is([data-icon=reading-current],[data-icon=reading-read]){
+    --icon-duration:460ms;--glyph-motion:none
+  }
   [data-icon-playing] .icon-glyph{
     transform-box:view-box;transform-origin:center;
     animation:var(--glyph-motion) var(--icon-duration) var(--ease)
@@ -31,6 +34,9 @@
   [data-icon=chevron],[data-icon=play]{--icon-x:1.8px}
   [data-icon=plus]{--icon-scale:1.19}
   [data-icon=minus],[data-icon=close],[data-icon=menu]{--icon-scale:.82}
+  [data-icon=reading-planned]{--glyph-motion:icon-motion-reading-pin;--icon-duration:460ms}
+  [data-icon=reading-all]{--glyph-motion:icon-motion-forward;--icon-x:1.55px}
+  [data-icon=reading-unset]{--icon-scale:1.12}
 
   :is(a[href],button,summary,label,[role=button]):not(:disabled,[aria-disabled=true]):active
     svg[data-icon]:not([data-icon=filter]){
@@ -43,12 +49,21 @@
   .masthead-menu[aria-expanded=false]:is(:hover,:focus-visible) .icon-menu-line:nth-child(2){transform:scaleX(.73)}
   .masthead-menu[aria-expanded=false]:is(:hover,:focus-visible) .icon-menu-line:last-child{transform:translateY(-2px)}
 
-  :is(button,a[href],summary) > :is(.reading-dot,.dot),.topic-progress>span{
+  :is(button,a[href],summary)>.dot,.topic-progress-face,.reading-mark{
     transition:scale var(--micro) var(--ease)
   }
-  :is(button,a[href],summary):not(:disabled):is(:hover,:focus-visible) > :is(.reading-dot,.dot){scale:1.12}
-  :is(button,a[href],summary):not(:disabled):active > :is(.reading-dot,.dot),.topic-progress:active>span{scale:.86}
-  .topic-progress:is(:hover,:focus-visible):not(:active)>span{scale:1.06}
+  :is(button,a[href],summary):not(:disabled):is(:hover,:focus-visible)>.dot{scale:1.12}
+  :is(button,a[href],summary):not(:disabled):active>.dot,.topic-progress:active>.topic-progress-face{scale:.9}
+  :is(button,summary):not(:disabled):is(:hover,:focus-visible)>.reading-mark{scale:1.08}
+  .topic-progress:is(:hover,:focus-visible):not(:active)>.topic-progress-face{scale:1.06}
+
+  [data-icon-playing] .icon-reading-line{
+    animation:icon-motion-reading-line var(--icon-duration) var(--ease)
+  }
+  [data-icon-playing] .icon-reading-line:last-child{animation-name:icon-motion-reading-line-next}
+  [data-icon-playing] .icon-reading-check{
+    stroke-dasharray:1;animation:icon-motion-reading-check var(--icon-duration) var(--ease)
+  }
 
   [data-icon-playing] .icon-atlas-leaf{
     transform-box:view-box;transform-origin:12px 12px;
@@ -131,6 +146,20 @@
   @keyframes icon-motion-bookmark{
     39%{transform:translateY(2px);fill:color-mix(in srgb,currentColor 20%,transparent)}
   }
+  @keyframes icon-motion-reading-pin{
+    29%{transform:translateY(-1.9px)}
+    65%{transform:translateY(1px);fill:color-mix(in srgb,currentColor 20%,transparent)}
+    84%{transform:translateY(-.35px)}
+  }
+  @keyframes icon-motion-reading-line{
+    10%{opacity:.23;transform:translateY(1.4px)}
+    50%{opacity:1;transform:none}
+  }
+  @keyframes icon-motion-reading-line-next{
+    25%{opacity:.21;transform:translateY(1.3px)}
+    73%{opacity:1;transform:none}
+  }
+  @keyframes icon-motion-reading-check{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
   @keyframes icon-motion-moon{44%{transform:rotate(-24deg)}}
   @keyframes icon-motion-dice{
     28%{transform:translateY(-1px) rotate(-13deg)}

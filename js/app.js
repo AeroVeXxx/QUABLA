@@ -1,18 +1,20 @@
 import {articles,byDiscipline,byId,disciplines,formulas,loadArticle,validateCatalog} from './data.js';
 import {getState,update,toggle,exportState,importState,setPreferences,canPersist,readingLabels,readingStatus,syncReading,toggleReadingStatus} from './state.js';
-import {$,$$,icon,iconButton,articleLink,copy,toast,math} from './ui.js';
+import {$,$$,icon,iconButton,articleLink,copy,toast,math,refreshMathLanguage,playIcon} from './ui.js';
 import {home,heading,footer,navlink} from './home.js';
 import {catalog,atlas,lexicon,readingRoutes,library,settings,about,notFound} from './pages.js';
 import {openNodeSearch} from './palette.js';
 import {labs} from './lab-links.js';
 import {refreshReadingControls} from './reading-status.js';
 import {languages,setInterfaceLanguage,translateText} from './interface-language.js';
+import {loadContentLocale} from './localized-content.js';
 
 const main=$('#main'),shell=$('#shell'), topbar=$('#topbar'), side=$('#sidebar'), mobileNav=$('#mobile-nav');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+document.addEventListener('interfacechange',refreshMathLanguage);
 const mobileLayout=matchMedia('(max-width: 620px)');
 const iconControls='button,a[href],summary,label,[role=button]';
-let renderToken=0,cleanup,navReturn,current,routeTransition,routeFade,themeTransition;
+let renderToken=0,languageToken=0,cleanup,navReturn,current,routeTransition,routeFade,themeTransition;
 const titles={home:'Огляд',map:'Дерево знань',lab:'Лабораторія',formulas:'Атлас формул',glossary:'Глосарій',routes:'Маршрути читання',library:'Моя бібліотека',settings:'Налаштування',about:'Про проєкт'};
 const showsGraph=params=>!['articles','tree'].includes(params.get('view'));
 const primaryLinks=[['map','Карта','map'],['atlas','Атлас','glossary'],['lab','Лабораторія','lab'],['library','Бібліотека','library']]
@@ -27,7 +29,7 @@ const navGroups=[
 const languageMenu='<details class="language-menu" id="site-language"><summary class="btn small language-trigger" aria-label="Мова інтерфейсу" title="Мова інтерфейсу">'+
   icon('globe')+'<span data-language-code></span></summary><div class="language-options"><div role="group" aria-label="Мова інтерфейсу">'+
   Object.entries(languages).map(([code,label])=>'<button type="button" data-action="language" data-locale="'+code+'" lang="'+code+'" data-original-language aria-pressed="false">'+label+'<span>'+languageCode(code)+'</span></button>').join('')+
-  '</div><p>Тексти статей українською</p></div></details>';
+  '</div></div></details>';
 function languageCode(code){return code==='uk'?'UA':code.split('-')[0].toUpperCase();}
 function updateLanguageControl(){
   const language=getState().prefs.language;
@@ -130,7 +132,10 @@ async function prepareView({name,id,params,parts}){
   }
   if(name==='article'&&Object.hasOwn(byId,id)){
     const compare=params.get('compare'),otherId=compare!==id&&Object.hasOwn(byId,compare)?compare:null;
-    const [article,other,{renderReader}]=await Promise.all([loadArticle(id),otherId?loadArticle(otherId):null,import('./reader.js')]);
+    const groups=otherId?[byId[id].discipline,byId[otherId].discipline]:[byId[id].discipline];
+    const [article,other,{renderReader}]=await Promise.all([
+      loadArticle(id),otherId?loadArticle(otherId):null,import('./reader.js'),loadContentLocale(getState().prefs.language,groups)
+    ]);
     return ()=>renderReader(main,article,other,params);
   }
   if(name==='lab'&&(!id||Object.hasOwn(labs,id))){
@@ -164,6 +169,13 @@ async function render({focus=false}={}){
   let mount;
   const busy=setTimeout(()=>{if(token===renderToken)main.setAttribute('aria-busy','true');},150);
   try {
+    let language;
+    do{
+      language=getState().prefs.language;
+      await loadContentLocale(language);
+    }while(language!==getState().prefs.language&&token===renderToken);
+    if(token!==renderToken)return;
+    setInterfaceLanguage(language);
     mount=await prepareView(route);
   } catch(error) {
     mount=()=>renderError(error);
@@ -209,7 +221,7 @@ reducedMotion.addEventListener('change',event=>{
 function playControlIcons(control){
   if(reducedMotion.matches||!control?.isConnected||control.matches(':disabled,[aria-disabled=true]'))return;
   for(const glyph of control.querySelectorAll('svg[data-icon]:not([data-icon-playing])')){
-    if(glyph.closest(iconControls)===control)glyph.setAttribute('data-icon-playing','');
+    if(glyph.closest(iconControls)===control)playIcon(glyph);
   }
 }
 document.addEventListener('pointerover',event=>{
@@ -233,8 +245,24 @@ function updateToggle(action,id,active,activeLabel,inactiveLabel){
   });
 }
 function applyPrefs(returnAction){
-  setPreferences();setInterfaceLanguage(getState().prefs.language);updateNavigation();updateLanguageControl();updatePageTitle();
+  setPreferences();updateNavigation();updateLanguageControl();updatePageTitle();
   if(returnAction)$('[data-action="'+returnAction+'"]',topbar)?.focus({preventScroll:true});
+}
+async function changeLanguage(locale,switcher){
+  const token=++languageToken;
+  switcher.open=false;
+  $('summary',switcher).focus({preventScroll:true});
+  if(getState().prefs.language===locale)return;
+  try{
+    await loadContentLocale(locale);
+    if(token!==languageToken)return;
+    update(s=>s.prefs.language=locale);
+    setInterfaceLanguage(locale);
+    updateLanguageControl();updatePageTitle();
+    if(readRoute().name==='article')await render();
+  }catch(error){
+    if(token===languageToken)toast(error.message);
+  }
 }
 function changeTheme(){
   const root=document.documentElement;
@@ -299,10 +327,7 @@ document.addEventListener('click',event=>{
   }
   if(action==='theme')changeTheme();
   if(action==='language'&&switcher?.contains(button)&&Object.hasOwn(languages,button.dataset.locale)){
-    update(s=>s.prefs.language=button.dataset.locale);
-    setInterfaceLanguage(getState().prefs.language);
-    updateLanguageControl();updatePageTitle();switcher.open=false;
-    $('summary',switcher).focus({preventScroll:true});
+    void changeLanguage(button.dataset.locale,switcher);
   }
   if(action==='export'){exportState();toast('Резервну копію експортовано');}
   if(action==='import')importDialog();
@@ -391,7 +416,7 @@ document.addEventListener('input',event=>{
   applyPrefs();
 });
 matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(getState().prefs.theme==='system')applyPrefs();});
-setPreferences();setInterfaceLanguage(getState().prefs.language);
+setPreferences();
 const catalogIssues=validateCatalog();
 if(catalogIssues.length)console.error('Проблеми в каталозі QUABLA',catalogIssues);
 render();

@@ -1,3 +1,4 @@
+import {getInterfaceLanguage,translateText} from './interface-language.js';
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 const intersects=(a,b,gap)=>a.x<b.x+b.w+gap&&a.x+a.w+gap>b.x&&a.y<b.y+b.h+gap&&a.y+a.h+gap>b.y;
 
@@ -44,7 +45,7 @@ export function mountTopicLabels(layer,overflow){
   const placed=new Set();
   let key='',overflowKey='';
   function showOverflow(markers){
-    const ids=markers.map(({n})=>n.id).join('|');
+    const ids=markers.length?getInterfaceLanguage()+'|'+markers.map(({n})=>n.id).join('|'):'';
     if(ids===overflowKey)return;
     overflowKey=ids;
     overflow.hidden=!markers.length;
@@ -104,8 +105,8 @@ export function mountTopicLabels(layer,overflow){
         element.style.left=x+'px';element.style.top=y+'px';
         stem.setAttribute('aria-hidden','true');
         text.type='button';text.dataset.relatedTopic=n.id;
-        text.title='Показати зв’язки цієї теми';
-        text.className='map-topic-label-text';text.textContent=n.title;
+        text.title=translateText('Показати зв’язки цієї теми');
+        text.className='map-topic-label-text';text.textContent=translateText(n.title);
         element.append(stem,text);
         fragment.append(element);
         return {n,element,text,stem,x,y,secondary};

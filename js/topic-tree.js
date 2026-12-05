@@ -4,6 +4,7 @@ import {footer} from './home.js';
 import {normalize} from './search.js';
 import {$,$$,articleLink,escape,icon} from './ui.js';
 import {readingControls} from './reading-status.js';
+import {translateText} from './interface-language.js';
 
 const sectionUrl=area=>'#/discipline/'+area.discipline+'?section='+encodeURIComponent(area.title);
 const published=areas.filter(area=>area.topicGroups.length);
@@ -27,7 +28,7 @@ export function renderExplorer(root,parameters){
     $('#catalog-query',body)?.focus({preventScroll:true});
     return cleanup;
   }
-  renderBranches(body,parameters,$('.knowledge-count',root),$('.knowledge-toggle',root),articleView);
+  return renderBranches(body,parameters,$('.knowledge-count',root),$('.knowledge-toggle',root),articleView);
 }
 
 function renderBranches(root,parameters,status,toggle,showAll){
@@ -97,7 +98,7 @@ function renderBranches(root,parameters,status,toggle,showAll){
       const sections=byScience.get(d.id).map(area=>{
         const matches=area.topicGroups.map(topic=>{
           const items=searching?topic.articles.filter(a=>{
-            const path=normalize([d.title,area.title,topic.title,a.title].join(' '));
+            const path=normalize([d.title,area.title,topic.title,a.title].flatMap(value=>[value,translateText(value)]).join(' '));
             return terms.every(term=>path.includes(term));
           }):topic.articles;
           if(!items.length)return '';
@@ -132,6 +133,9 @@ function renderBranches(root,parameters,status,toggle,showAll){
   if(showAll)setExpanded(true);
   else updateToggle();
   refresh();
+  const refreshSearch=()=>{if(search.value.trim())refresh();};
+  document.addEventListener('interfacechange',refreshSearch);
+  return ()=>document.removeEventListener('interfacechange',refreshSearch);
 }
 
 function summary(title,count,label){
