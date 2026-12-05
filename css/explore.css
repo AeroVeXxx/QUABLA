@@ -17,10 +17,13 @@
 }
 .map-atmosphere{
   position:absolute;inset:0;overflow:hidden;isolation:isolate;pointer-events:none;
+  background:radial-gradient(ellipse 78% 100% at 50% 34%,var(--map-wash),var(--map-field))
+}
+:root[data-theme=light] .map-atmosphere{
   background:radial-gradient(ellipse at 19% 100%,var(--map-ambient),transparent 55%),
     radial-gradient(ellipse at 70% 27%,var(--map-wash),transparent 74%),var(--map-field)
 }
-.map-atmosphere::before,.map-atmosphere::after{
+:root[data-theme=light] .map-atmosphere::before,:root[data-theme=light] .map-atmosphere::after{
   content:"";position:absolute;pointer-events:none;opacity:0;
   mask-image:var(--cloud-mask,linear-gradient(transparent,transparent));mask-mode:alpha;
   mask-size:100% 100%;mask-repeat:no-repeat;transition:opacity 580ms var(--ease),translate 560ms var(--ease)
@@ -40,6 +43,7 @@
 .map-atmosphere[data-ready]::before{opacity:var(--sky-haze)}
 .map-atmosphere[data-ready]::after{opacity:var(--sky-depth)}
 .map-sky-glow{
+  display:none;
   position:absolute;z-index:1;top:0;left:0;width:clamp(340px,82vmin,800px);aspect-ratio:1.24;
   transform:translate(-50%,-50%);translate:0 0;opacity:0;
   background:radial-gradient(ellipse closest-side,var(--sky-glow-core),
@@ -47,13 +51,14 @@
     color-mix(in srgb,var(--sky-glow-rim) 12%,transparent) 76%,transparent);
   transition:translate 460ms var(--ease),opacity 330ms ease-out
 }
+:root[data-theme=light] .map-sky-glow{display:block}
 .map-atmosphere[data-glowing] .map-sky-glow{opacity:var(--sky-glow-opacity)}
 .map-page:is([data-topic-focus],[data-progress-open]) .map-atmosphere[data-glowing] .map-sky-glow{
   opacity:calc(var(--sky-glow-opacity) * .4)
 }
 @media(prefers-reduced-motion:no-preference){
-  .map-atmosphere::before{animation:cloud-bank-high 37s ease-in-out infinite alternate}
-  .map-atmosphere::after{animation:cloud-bank-low 46s ease-in-out infinite alternate}
+  :root[data-theme=light] .map-atmosphere::before{animation:cloud-bank-high 37s ease-in-out infinite alternate}
+  :root[data-theme=light] .map-atmosphere::after{animation:cloud-bank-low 46s ease-in-out infinite alternate}
   @keyframes cloud-bank-high{to{transform:translate3d(3%,-1%,0) rotate(-11deg)}}
   @keyframes cloud-bank-low{to{transform:translate3d(-3%,1%,0) rotate(-15deg) scaleX(-1)}}
 }
@@ -83,10 +88,8 @@
 }
 .map-search-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .map-search-trigger:hover,.map-search-trigger[aria-expanded=true]{background:var(--hover);color:var(--brand)}
-.map-search-trigger .icon{width:18px;height:18px;color:var(--brand)}
-.map-search-trigger .icon,.map-filter-toggle .icon{transition:transform var(--standard) var(--ease)}
+.map-search-trigger .icon{width:18px;height:18px;color:var(--brand);transition:transform var(--standard) var(--ease)}
 .map-search-trigger:is(:hover,[aria-expanded=true]) .icon{transform:translateX(2px)}
-.map-filter-toggle[aria-expanded=true] .icon{transform:rotate(-9deg)}
 .map-header-actions{grid-area:actions;display:flex;align-items:center;gap:6px}
 .map-header-actions .map-tree-link,.map-filter-toggle,.map-header-actions .map-options summary{
   min-height:40px;padding:6px 9px;font-size:.8rem;gap:6px;background:transparent;

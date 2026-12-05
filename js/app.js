@@ -11,6 +11,7 @@ import {languages,setInterfaceLanguage,translateText} from './interface-language
 const main=$('#main'),shell=$('#shell'), topbar=$('#topbar'), side=$('#sidebar'), mobileNav=$('#mobile-nav');
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const mobileLayout=matchMedia('(max-width: 620px)');
+const iconControls='button,a[href],summary,label,[role=button]';
 let renderToken=0,cleanup,navReturn,current,routeTransition,routeFade,themeTransition;
 const titles={home:'Огляд',map:'Дерево знань',lab:'Лабораторія',formulas:'Атлас формул',glossary:'Глосарій',routes:'Маршрути читання',library:'Моя бібліотека',settings:'Налаштування',about:'Про проєкт'};
 const showsGraph=params=>!['articles','tree'].includes(params.get('view'));
@@ -27,7 +28,7 @@ const languageMenu='<details class="language-menu" id="site-language"><summary c
   icon('globe')+'<span data-language-code></span></summary><div class="language-options"><div role="group" aria-label="Мова інтерфейсу">'+
   Object.entries(languages).map(([code,label])=>'<button type="button" data-action="language" data-locale="'+code+'" lang="'+code+'" data-original-language aria-pressed="false">'+label+'<span>'+languageCode(code)+'</span></button>').join('')+
   '</div><p>Тексти статей українською</p></div></details>';
-function languageCode(code){return code==='uk'?'UA':code.toUpperCase();}
+function languageCode(code){return code==='uk'?'UA':code.split('-')[0].toUpperCase();}
 function updateLanguageControl(){
   const language=getState().prefs.language;
   const code=$('[data-language-code]',topbar);
@@ -73,7 +74,7 @@ function updateNavigation(route=current){
     '<svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">'+
     '<use class="brand-mark-frame" href="assets/branding/mark.svg#quabla-frame"></use>'+
     '<use href="assets/branding/mark.svg#quabla-letter"></use></svg><strong>QUABLA</strong></a>';
-  side.innerHTML='<div class="sidebar-head">'+brand+iconButton('close','Закрити меню','nav')+'</div>'+
+  side.innerHTML='<div class="sidebar-head">'+brand+iconButton('menu','Закрити меню','nav','data-menu-close')+'</div>'+
     '<button type="button" class="nav-link menu-side-switch" data-action="menu-side">'+icon('panel')+'<span>Перенести меню '+(menuLeft?'праворуч':'ліворуч')+'</span></button>'+
     '<nav aria-label="Повна навігація">'+navGroups.map(([label,items])=>'<section class="nav-group"><h2>'+label+'</h2>'+items.map(navLink).join('')+'</section>').join('')+'</nav><div class="sidebar-bottom">'+
     navLink(['#/settings','Налаштування','settings'])+navLink(['#/about','Про проєкт','info'])+'</div>';
@@ -200,8 +201,31 @@ async function render({focus=false}={}){
   }
 }
 reducedMotion.addEventListener('change',event=>{
-  if(event.matches){routeTransition?.skipTransition();routeFade?.cancel();themeTransition?.skipTransition();}
+  if(event.matches){
+    routeTransition?.skipTransition();routeFade?.cancel();themeTransition?.skipTransition();
+    for(const glyph of $$('[data-icon-playing]'))glyph.removeAttribute('data-icon-playing');
+  }
 });
+function playControlIcons(control){
+  if(reducedMotion.matches||!control?.isConnected||control.matches(':disabled,[aria-disabled=true]'))return;
+  for(const glyph of control.querySelectorAll('svg[data-icon]:not([data-icon-playing])')){
+    if(glyph.closest(iconControls)===control)glyph.setAttribute('data-icon-playing','');
+  }
+}
+document.addEventListener('pointerover',event=>{
+  if(event.pointerType==='touch')return;
+  const control=event.target.closest(iconControls);
+  if(control&&!control.contains(event.relatedTarget))playControlIcons(control);
+});
+document.addEventListener('focusin',event=>{
+  if(event.target.matches(':focus-visible'))playControlIcons(event.target.closest(iconControls));
+});
+document.addEventListener('click',event=>playControlIcons(event.target.closest(iconControls)));
+function finishControlIcon(event){
+  if(event.animationName.startsWith('icon-motion-'))event.target.closest('svg[data-icon]')?.removeAttribute('data-icon-playing');
+}
+document.addEventListener('animationend',finishControlIcon);
+document.addEventListener('animationcancel',finishControlIcon);
 function updateToggle(action,id,active,activeLabel,inactiveLabel){
   $$('button[data-action="'+action+'"]').filter(button=>button.dataset.id===id).forEach(button=>{
     const label=active?activeLabel:inactiveLabel;
@@ -217,6 +241,7 @@ function changeTheme(){
   function applyTheme(){
     update(s=>s.prefs.theme=root.dataset.theme==='dark'?'light':'dark');
     applyPrefs('theme');
+    playControlIcons($('[data-action=theme]',topbar));
     const select=$('#theme-choice');
     if(select)select.value=getState().prefs.theme;
   }

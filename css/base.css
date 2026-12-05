@@ -5,9 +5,7 @@
   --brand:#aebfff;--crest:#879beb;--link:#c0cdff;
   --math:#92aeff;--physics:#61ddc7;--cs:#ffc482;--program:#dea8fa;
   --math-field:#27365e;--physics-field:#193a40;--cs-field:#433326;--program-field:#3a2b4c;
-  --map-ground:#151e3a;--map-wash:#273e75;--map-ambient:#282044;--sidebar-ground:#171e34;
-  --sky-cloud:#6c80bc;--sky-light:#b5c7ef;--sky-depth:.21;--sky-haze:.18;
-  --sky-glow-core:#8ca8ff;--sky-glow-rim:#a287ea;--sky-glow-opacity:.17;
+  --map-ground:#11192c;--map-wash:#1d2b46;--sidebar-ground:#171e34;
   --dark-text:#101730;--hover:#263351;--button:#aebfff;--button-hover:#c7d3ff;--paper:#fff;--shadow:#070c225f;--overlay:#090d2399;
   --reading-planned:#efba70;--reading-current:#98baff;--reading-complete:#83e4aa;
   --header:61px;--gutter:clamp(18px,3.25vw,52px);
@@ -134,6 +132,7 @@ body.nav-visible{overflow:hidden}
 .language-menu[open]>summary{margin-bottom:0;background:var(--active);border-color:var(--hair);color:var(--brand)}
 .language-options{
   position:absolute;z-index:1;inset:calc(100% + 7px) 0 auto auto;width:188px;padding:4px;
+  max-block-size:calc(100dvh - var(--header) - 12px);overflow:auto;
   background:var(--surface);color:var(--ink);
   border:1px solid var(--floating-line);border-radius:var(--radius-surface);box-shadow:var(--lift)
 }
@@ -154,13 +153,16 @@ body.nav-visible{overflow:hidden}
 .primary-nav [aria-current]{color:var(--brand);font-weight:600}
 .primary-nav [aria-current]::after{position:absolute;content:"";inset:auto 11px -1px;height:2px;background:currentColor}
 .primary-nav .icon,.masthead-menu .icon{width:17px;height:17px}
-.primary-nav .icon{display:none}
-@media(min-width:1240px){.primary-nav .icon{display:block}}
 .mobile-nav{display:none}
-.compact .primary-nav .icon{display:block}
 .compact .primary-nav span{display:none}
 .masthead-menu{display:flex;align-items:center;gap:7px;min-height:35px;padding:0 9px;border-radius:var(--radius-control);color:var(--muted);font-size:.79rem;font-weight:620;transition:background var(--micro),color var(--micro)}
 .masthead-menu:hover{background:var(--hover)}
+:is(.masthead-menu,[data-menu-close]) .icon-menu-line{
+  transform-box:fill-box;transform-origin:center;transition:transform var(--panel) var(--ease),opacity var(--micro)
+}
+:is(.masthead-menu[aria-expanded=true],.nav-open [data-menu-close]) .icon-menu-line:first-child{transform:translateY(6px) rotate(45deg)}
+:is(.masthead-menu[aria-expanded=true],.nav-open [data-menu-close]) .icon-menu-line:nth-child(2){transform:scaleX(.15);opacity:0}
+:is(.masthead-menu[aria-expanded=true],.nav-open [data-menu-close]) .icon-menu-line:last-child{transform:translateY(-6px) rotate(-45deg)}
 #shell[data-menu-side=left] .topbar-start>.masthead-menu{margin-inline-start:-6px}
 kbd{font: .68rem var(--mono);border:1px solid var(--hair);border-radius:var(--radius-tight);background:var(--surface);padding:2px 5px;white-space:nowrap}
 .scrim{
@@ -177,7 +179,12 @@ dialog::backdrop{background:var(--overlay)}dialog[open]{animation:appear var(--s
 .palette-filter{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 17px;color:var(--quiet);font-size:.79rem}.palette-filter select{padding:.3rem}
 .palette-results{max-height:56dvh;overflow:auto;padding:0 10px 10px}.palette-item{display:grid;width:100%;padding:9px 12px;text-align:left;gap:3px;border:1px solid transparent;border-radius:var(--radius-control);color:var(--ink)}.palette-item.active,.palette-item:hover{background:var(--active)}.palette-item small{color:var(--muted);font-size:.76rem}.palette-item mark{background:transparent;color:var(--brand);font-weight:800}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(max-width:930px){.primary-nav span{display:none}.primary-nav .icon{display:block}}
+@media(max-width:1050px){.primary-nav span{display:none}}
+@media(min-width:1051px) and (max-width:1239px){
+  .topbar-start{gap:14px}
+  .primary-nav a{padding-inline:8px}
+  .topbar .site-search{width:220px}
+}
 @media(max-width:620px){
   :root{--header:53px;--gutter:16px;--dock-inset:max(8px,env(safe-area-inset-bottom,0px));--dock-space:calc(57px + var(--dock-inset))}
   #main{padding-bottom:var(--dock-space)}

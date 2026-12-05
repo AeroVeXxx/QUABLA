@@ -3,36 +3,53 @@ export const $$ = (selector, root = document) => [...root.querySelectorAll(selec
 export const escape = (value = '') => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const icons = {
  home:'<path d="m3.5 10 8.5-6.5 8.5 6.5v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9.5 20v-6h5v6"/>',
- map:'<path d="m7.7 7.1 3 3.3m3.8.4 2.2-1.7m-3.1 5 2 3.1"/><circle cx="5.5" cy="5.5" r="2.5"/><circle cx="12.5" cy="12.5" r="2.5"/><circle cx="19" cy="7.5" r="2.5"/><circle cx="17" cy="19.5" r="2.5"/>',
- tree:'<rect x="3" y="3" width="5" height="5" rx="1"/><path d="M5.5 8v9a2 2 0 0 0 2 2h5m-7-6h7"/><rect x="12.5" y="10.5" width="8.5" height="5" rx="1"/><path d="M12.5 19H21"/>',
- catalog:'<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path d="M8.5 8h7m-7 4h7m-7 4h4.5"/>',
+ map:'<g class="icon-map-arm"><path d="m7.3 7.3 3.4 3.4"/><circle cx="5.5" cy="5.5" r="2.5"/></g>'+
+   '<g class="icon-map-arm"><path d="m14.5 11 2.5-2"/><circle cx="19" cy="7.5" r="2.5"/></g>'+
+   '<g class="icon-map-arm"><path d="m13.85 14.6 1.8 2.8"/><circle cx="17" cy="19.5" r="2.5"/></g>'+
+   '<circle class="icon-map-hub" cx="12.5" cy="12.5" r="2.5" fill="currentColor" fill-opacity="0"/>',
+ tree:'<rect x="3" y="3" width="5" height="5" rx="1"/><path d="M5.5 8v9a2 2 0 0 0 2 2h5m-7-6h7"/><g class="icon-tree-tips"><rect x="12.5" y="10.5" width="8.5" height="5" rx="1"/><path d="M12.5 19H21"/></g>',
+ catalog:'<rect x="5" y="3.5" width="14" height="17" rx="1.5"/><path class="icon-note-lines" d="M8.5 8h7m-7 4h7m-7 4h4.5"/>',
  formula:'<path d="M18.5 4.5H5.5l6.5 7.5-6.5 7.5h13m0-15V7m0 10v2.5"/>',
- glossary:'<path d="M12 6.5c-2.5-2-5-2.5-8.5-1.5v13c3.5-1 6-.5 8.5 1.5 2.5-2 5-2.5 8.5-1.5V5c-3.5-1-6-.5-8.5 1.5ZM12 6.5v13"/>',
- lab:'<path d="M9 3h6m-5.5 0v6l-5.1 8.7a2 2 0 0 0 1.7 3h11.8a2 2 0 0 0 1.7-3L14.5 9V3M7.4 13h9.2"/><circle cx="11" cy="16.8" r=".9" fill="currentColor" stroke="none"/>',
- pendulum:'<path d="M4 4h16m-8 0 4.4 10.7M5 15.5a8 8 0 0 0 9.2 4.1"/><circle cx="17.5" cy="17.1" r="2.6"/>',
- heat:'<path d="M3.5 18.5h17M6.5 14.5c-3-3.2 3-4.4 0-8m5.5 8c-3-3.2 3-4.4 0-8m5.5 8c-3-3.2 3-4.4 0-8"/>',
- library:'<rect x="3.5" y="4.5" width="4.5" height="15" rx="1"/><rect x="8" y="4.5" width="4.5" height="15" rx="1"/><path d="m14.1 6.1 4.5-1.3 4 13.7-4.5 1.3z"/>',
- route:'<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h8a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h8"/>',
+ glossary:'<g class="icon-atlas-leaf"><path class="icon-atlas-paper" d="M12 7Q8.3 4 3.5 5.2v13Q8.3 17 12 19.8"/>'+
+   '<path class="icon-atlas-ink" d="M6 9q1.8-.15 3.5.85M6 13q1.8-.15 3.5.85" stroke-width="1.3" stroke-opacity=".7"/></g>'+
+   '<g class="icon-atlas-leaf"><path class="icon-atlas-paper" d="M12 7q3.7-3 8.5-1.8v13Q15.7 17 12 19.8"/>'+
+   '<path class="icon-atlas-ink" d="M14.5 9.85q1.7-1 3.5-.85m-3.5 4.85q1.7-1 3.5-.85" stroke-width="1.3" stroke-opacity=".7"/></g>'+
+   '<path d="M12 7v12.8"/>',
+ lab:'<g class="icon-flask"><path d="M9 3h6m-5.5 0v6l-5.1 8.7a2 2 0 0 0 1.7 3h11.8a2 2 0 0 0 1.7-3L14.5 9V3M7.4 13h9.2"/>'+
+   '<circle cx="11" cy="16.8" r=".9" fill="currentColor" stroke="none"/></g>'+
+   '<path class="icon-flask-drop" d="M18 5.4c-.8 1.1-1.3 1.8-1.3 2.45a1.3 1.3 0 0 0 2.6 0c0-.65-.5-1.35-1.3-2.45Z" fill="var(--physics)" stroke="none" opacity="0"/>',
+ pendulum:'<path d="M4 4h16M5 15.5a8 8 0 0 0 9.2 4.1"/><g class="icon-pendulum-arm"><path d="m12 4 4.4 10.7"/><circle cx="17.5" cy="17.1" r="2.6"/></g>',
+ heat:'<path d="M3.5 18.5h17"/><path class="icon-heat-wave" d="M6.5 14.5c-3-3.2 3-4.4 0-8"/><path class="icon-heat-wave" d="M12 14.5c-3-3.2 3-4.4 0-8"/><path class="icon-heat-wave" d="M17.5 14.5c-3-3.2 3-4.4 0-8"/>',
+ library:'<rect class="icon-library-neighbor" x="3.9" y="7.3" width="4" height="12.7" rx=".7"/>'+
+   '<g class="icon-library-book"><rect x="9.9" y="5.5" width="4.2" height="14.5" rx=".7"/><path d="M11 9.5h2m-2 2.6h2" stroke-width="1.15"/></g>'+
+   '<rect class="icon-library-neighbor" x="16.1" y="8.7" width="4" height="11.3" rx=".7"/><path d="M2.5 20h19"/>',
+ route:'<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h8a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h8"/><circle class="icon-route-marker" cx="0" cy="0" r="2" fill="var(--brand)" stroke="none" opacity="0"/>',
  bookmark:'<path d="M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14l-6-3.5z"/>',
- history:'<path d="M3 12a9 9 0 1 1 2.5 6M3 12V6m0 6h6m3-5v5l3 2"/>',
- notes:'<path d="M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h4"/>',
+ history:'<path d="M3 12a9 9 0 1 1 2.5 6M3 12V6m0 6h6"/><path class="icon-history-hands" d="M12 7v5l3 2"/>',
+ notes:'<path d="M5 3h14v18H5z"/><path class="icon-note-lines" d="M8 8h8m-8 4h8m-8 4h4"/>',
  search:'<circle cx="10.75" cy="10.75" r="6.25"/><path d="m15.2 15.2 4.3 4.3"/>',
- globe:'<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.7" ry="8.5"/><path d="M3.5 12h17"/>',
- sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+ globe:'<circle cx="12" cy="12" r="8.5"/><ellipse class="icon-globe-meridian" cx="12" cy="12" rx="3.7" ry="8.5"/><path d="M3.5 12h17"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path class="icon-sun-rays" d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
  moon:'<path d="M20.4 14.1A8.6 8.6 0 0 1 9.9 3.6 8.5 8.5 0 1 0 20.4 14.1Z"/>',
- settings:'<path d="M10 3.5h4l.6 2.5 1.8 1 2.5-.7 2 3.4-1.9 1.8v2l1.9 1.8-2 3.4-2.5-.7-1.8 1-.6 2.5h-4l-.6-2.5-1.8-1-2.5.7-2-3.4 1.9-1.8v-2L3.1 9.7l2-3.4 2.5.7 1.8-1z"/><circle cx="12" cy="12.5" r="2.6"/>',
+ settings:'<path class="icon-gear-teeth" d="M10 3.5h4l.6 2.5 1.8 1 2.5-.7 2 3.4-1.9 1.8v2l1.9 1.8-2 3.4-2.5-.7-1.8 1-.6 2.5h-4l-.6-2.5-1.8-1-2.5.7-2-3.4 1.9-1.8v-2L3.1 9.7l2-3.4 2.5.7 1.8-1z"/><circle cx="12" cy="12.5" r="2.6"/>',
  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>', up:'<path d="M6 18 18 6M8 6h10v10"/>',
- chevron:'<path d="m9 5 7 7-7 7"/>', menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
- panel:'<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16"/>',
- filter:'<path d="M4 6h3m4 0h9M4 12h9m4 0h3M4 18h5m4 0h7"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/>',
+ chevron:'<path d="m9 5 7 7-7 7"/>',
+ menu:'<path class="icon-menu-line" d="M4 6h16"/><path class="icon-menu-line" d="M4 12h16"/><path class="icon-menu-line" d="M4 18h16"/>',
+ panel:'<rect x="3" y="4" width="18" height="16" rx="1"/><path class="icon-panel-divider" d="M9 4v16"/>',
+ filter:'<g class="icon-slider"><path class="icon-slider-track" d="M4 6h16" stroke-dasharray="3 4 9"/><circle class="icon-slider-knob" cx="9" cy="6" r="2"/></g>'+
+   '<g class="icon-slider"><path class="icon-slider-track" d="M4 12h16" stroke-dasharray="9 4 3"/><circle class="icon-slider-knob" cx="15" cy="12" r="2"/></g>'+
+   '<g class="icon-slider"><path class="icon-slider-track" d="M4 18h16" stroke-dasharray="5 4 7"/><circle class="icon-slider-knob" cx="11" cy="18" r="2"/></g>',
  close:'<path d="m6.5 6.5 11 11m-11 0 11-11"/>', plus:'<path d="M12 5.5v13m-6.5-6.5h13"/>',
- minus:'<path d="M5.5 12h13"/>', reset:'<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9m6 0h3.5A1.5 1.5 0 0 1 20 5.5V9m0 6v3.5a1.5 1.5 0 0 1-1.5 1.5H15m-6 0H5.5A1.5 1.5 0 0 1 4 18.5V15"/><circle cx="12" cy="12" r="2.35"/>',
- copy:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/>',
- link:'<path d="m10 14 4-4m-6 6-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0m5-1 1-1a3 3 0 0 0-4-4L9 7"/>',
+ minus:'<path d="M5.5 12h13"/>', reset:'<path class="icon-reset-frame" d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9m6 0h3.5A1.5 1.5 0 0 1 20 5.5V9m0 6v3.5a1.5 1.5 0 0 1-1.5 1.5H15m-6 0H5.5A1.5 1.5 0 0 1 4 18.5V15"/><circle cx="12" cy="12" r="2.35"/>',
+ copy:'<rect class="icon-copy-front" x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/>',
+ link:'<path class="icon-link-end" d="m8 16-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0"/><path class="icon-link-end" d="m16 8 1-1a3 3 0 0 0-4-4L9 7"/><path d="m10 14 4-4"/>',
  dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M16 16h.01M12 12h.01" stroke-width="3"/>',
- info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>'
+ info:'<circle cx="12" cy="12" r="9"/><path class="icon-info-mark" d="M12 11v6m0-10h.01"/>'
 };
-export const icon = name => '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[name] || '')+'</svg>';
+export const icon = name => {
+  const glyph=Object.hasOwn(icons,name)?name:'';
+  return '<svg class="icon" data-icon="'+glyph+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="icon-glyph">'+(icons[glyph]||'')+'</g></svg>';
+};
 export const iconButton = (glyph, label, action, attrs = '') => '<button type="button" class="icon-btn" title="'+escape(label)+'" aria-label="'+escape(label)+'" data-action="'+action+'" '+attrs+'>'+icon(glyph)+'</button>';
 export const articleLink = (id, anchor = '') => '#/article/'+encodeURIComponent(id)+(anchor ? '?at='+encodeURIComponent(anchor) : '');
 export function math(root = document, immediate = false) {

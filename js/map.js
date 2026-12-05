@@ -57,9 +57,16 @@ export function renderMap(root,parameters,openFind){
   '<dialog class="topic-relations-dialog" aria-labelledby="topic-relations-title"></dialog></section>';
   const scene=$('.map-page',root), canvas=$('#map-graph',scene), ctx=canvas.getContext('2d'), mini=$('.minimap',scene), mctx=mini.getContext('2d'), panel=$('.map-panel',scene);
   const atmosphere=$('.map-atmosphere',scene),skyGlow=$('.map-sky-glow',atmosphere);
-  const paintAtmosphere=()=>{if(atmosphere.isConnected)setMapAtmosphere(atmosphere);};
-  if(window.requestIdleCallback)window.requestIdleCallback(paintAtmosphere,{timeout:220});
-  else requestAnimationFrame(paintAtmosphere);
+  const isLightTheme=()=>document.documentElement.dataset.theme==='light';
+  function syncAtmosphere(){
+    if(!isLightTheme()){driftAtmosphere();return;}
+    if(atmosphere.hasAttribute('data-ready'))return;
+    const paint=()=>{
+      if(atmosphere.isConnected&&isLightTheme()&&!atmosphere.hasAttribute('data-ready'))setMapAtmosphere(atmosphere);
+    };
+    if(window.requestIdleCallback)window.requestIdleCallback(paint,{timeout:220});
+    else requestAnimationFrame(paint);
+  }
   const stage=$('.map-stage',scene), tools=$('.map-canvas-tools',scene), bottomBar=$('.map-bottom',scene), cards=mapCards($('.map-detail-layer',scene));
   const progressLayer=$('.map-progress-layer',scene), progressNodes=mountProgressNodes(progressLayer);
   const topicBack=$('.map-topic-back',scene), empty=$('.map-progress-empty',scene);
@@ -108,7 +115,8 @@ export function renderMap(root,parameters,openFind){
   function setTrail(ids){trail=ids;trailIds=new Set(ids);}
   function request(){if(!frame)frame=requestAnimationFrame(draw);}
   function driftAtmosphere(point){
-    if(!point||reduced.matches||point.x<0||point.x>=w||point.y<0||point.y>=h){
+    if(!point||!isLightTheme()||reduced.matches||point.x<0||point.x>=w||point.y<0||point.y>=h){
+      if(!atmosphere.hasAttribute('data-glowing'))return;
       atmosphere.style.removeProperty('--sky-drift-x');
       atmosphere.style.removeProperty('--sky-drift-y');
       atmosphere.removeAttribute('data-glowing');
@@ -964,8 +972,9 @@ export function renderMap(root,parameters,openFind){
     on(document.fonts,'loadingdone',refreshFonts);
     document.fonts.ready.then(()=>{if(!controller.signal.aborted)refreshFonts();});
   }
-  const themeObserver=new MutationObserver(()=>{readColors();request();});
+  const themeObserver=new MutationObserver(()=>{syncAtmosphere();readColors();request();});
   themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  syncAtmosphere();
   const from=parameters.get('from'),to=parameters.get('to');
   if(routeFocus){
     if(routeFocus.depth===3)locateTopic(routeFocus);
