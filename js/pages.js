@@ -120,7 +120,7 @@ export function library(root,tab=''){
       return filtered;
     }
     if(tab==='collections'){
-      out.innerHTML=state.collections.map(c=>'<article class="paper-card"><h3>'+e(c.name)+'</h3><p>'+c.articles.length+' матеріалів</p>'+
+      out.innerHTML=state.collections.map(c=>'<article class="paper-card"><h3 data-original-language>'+e(c.name)+'</h3><p>'+c.articles.length+' матеріалів</p>'+
         '<form class="collection-form" data-collection-name="'+e(c.id)+'"><input name="name" required maxlength="100" aria-label="Назва колекції '+e(c.name)+'" value="'+e(c.name)+'"><button class="btn small" type="submit">Перейменувати</button><button class="btn small" type="button" data-collection-delete="'+e(c.id)+'">Видалити колекцію</button></form>'+
         (c.articles.map(id=>'<div class="list-row">'+navlink(articleLink(id),byId[id].title)+iconButton('close','Вилучити статтю з колекції','collection-remove','data-collection="'+e(c.id)+'" data-id="'+id+'"')+'</div>').join('')||'<p>Додавайте матеріали з панелі нотаток у статті.</p>')+'</article>').join('')||empty('Створіть першу колекцію, щоб упорядкувати матеріали за темами.');
       return;
@@ -148,7 +148,7 @@ export function library(root,tab=''){
       const items=filtered([...new Set([...Object.keys(state.notes),...Object.keys(state.highlights).filter(key=>state.highlights[key].length)])].sort((a,b)=>(state.history[b]?.time||0)-(state.history[a]?.time||0)));
       out.innerHTML=items.map(id=>'<article class="paper-card"><h3>'+e(byId[id].title)+'</h3>'+
         (state.notes[id]?'<p class="stored-note">'+e(state.notes[id])+'</p>':'')+
-        (state.highlights[id]?.length?'<ul>'+state.highlights[id].map(h=>'<li>'+e(h.quote)+'</li>').join('')+'</ul>':'')+
+        (state.highlights[id]?.length?'<ul>'+state.highlights[id].map(h=>'<li data-original-language>'+e(h.quote)+'</li>').join('')+'</ul>':'')+
         '<div class="actions">'+navlink(articleLink(id),'Відкрити статтю','arrow')+(state.notes[id]?iconButton('close','Вилучити нотатку','note-remove','data-id="'+id+'"'):'')+'</div></article>').join('')||empty('Збережіть нотатку чи виділіть фрагмент під час читання статті.');
       return;
     }
@@ -213,8 +213,8 @@ export function settings(root){
    '<div class="setting-row"><div><strong>Керування картою</strong><p>Переміщення <kbd>↑ ↓ ← →</kbd> · масштаб <kbd>+</kbd> <kbd>−</kbd> · закрити панель <kbd>Esc</kbd></p></div></div></div>'+footer()+'</div>';
 }
 export function about(root){
- root.innerHTML='<div class="page">'+heading('Про FRACTAL','Архітектура знань · The Architecture of Knowledge',[['','Про проєкт']])+
-  '<div class="stack"><article class="paper-card"><h3>Досліджуйте зв’язки</h3><p>FRACTAL — українська енциклопедія з математики, фізики, інформатики й програмування. Видимі зв’язки між поняттями ведуть від означень і доведень до наукових застосувань.</p></article>'+
+ root.innerHTML='<div class="page">'+heading('Про QUABLA','Архітектура знань',[['','Про проєкт']])+
+  '<div class="stack"><article class="paper-card"><h3>Досліджуйте зв’язки</h3><p>QUABLA — українська енциклопедія з математики, фізики, інформатики й програмування. Видимі зв’язки між поняттями ведуть від означень і доведень до наукових застосувань.</p></article>'+
   '<article class="paper-card"><h3>Колекція</h3><p>'+stats.articles+' статті, '+stats.sections+' наукові напрями й '+stats.connections+' зв’язків між матеріалами. Бібліографію й умови застосовності подано в самих статтях. Розділи в підготовці позначено в каталозі.</p></article>'+
   '<article class="paper-card"><h3>Особистий простір</h3><p>Закладки, нотатки, виділення, позиції читання й налаштування зберігаються у вашому браузері. Особисті дані можна перенести через резервну копію JSON.</p></article>'+
   '<article class="paper-card"><h3>Технології та шрифти</h3><p>Карту побудовано через Canvas, ілюстрації — через SVG, а формули відтворює локальна бібліотека KaTeX. Шрифти Inter і JetBrains Mono поширюються за SIL Open Font License.</p></article></div>'+footer()+'</div>';

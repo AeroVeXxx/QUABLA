@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" stroke="#a6bcff" stroke-width="1.45"><path d="M20 3.5 34.3 11.75v16.5L20 36.5 5.7 28.25v-16.5ZM20 12l7 4v8l-7 4-7-4v-8ZM20 3.5V12m14.3-.25L27 16m7.3 12.25L27 24m-7 12.5V28M5.7 28.25 13 24m-7.3-12.25L13 16"/><circle cx="20" cy="20" r="1.6" fill="#a6bcff" stroke="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" color="#aebfff">
+  <g id="quabla-frame" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M27.4 31.5 19.2 36.2 5.2 28.1V11.9l14-8.1 14 8.1v14.4" stroke-width="1.55"/>
+    <path d="M19.2 3.8v7.6m14 .5-6.4 3.8M5.2 11.9l6.4 3.8m-6.4 12.4 6.4-3.8m7.6 11.9v-7.6" stroke-width="1.1"/>
+  </g>
+  <g id="quabla-letter" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19.2 11.4 26.8 15.7v8.6l-7.6 4.3-7.6-4.3v-8.6z" stroke-width="2.15"/>
+    <path d="m21 21.4 13.4 13.4" stroke-width="2.65"/>
+  </g>
+</svg>

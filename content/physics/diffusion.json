@@ -66,6 +66,11 @@
     [
       "MIT · 18.303 Linear Partial Differential Equations",
       "https://math.mit.edu/classes/18.303/intro.pdf"
+    ],
+    [
+      "MIT OpenCourseWare · Дискретне рівняння теплопровідності",
+      "https://ocw.mit.edu/courses/es-1803-differential-equations-spring-2024/mites_1803_s24_heat_equation.pdf",
+      "Баланс тепла в комірці стрижня та матриця для системи температур."
     ]
   ]
 }

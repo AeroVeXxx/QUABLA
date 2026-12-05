@@ -1,7 +1,7 @@
 import {all} from './graph-layout.js';
 import {readingStatus} from './state.js';
 import {trackedArticle} from './reading-status.js';
-import {$,$$,escape,iconButton} from './ui.js';
+import {$,$$,escape,icon,iconButton} from './ui.js';
 
 const e=escape;
 const queueRank={reading:0,planned:1,'':2};
@@ -45,15 +45,17 @@ export function updateProgressButtons(root,topic){
 
 export function mountProgressPanel(panel,workspace,container,onClose=()=>{}){
   const controller=new AbortController();
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   panel.innerHTML='<header class="topic-remaining-header"><div><p>Залишилося прочитати</p><h2 id="topic-remaining-title" tabindex="-1"></h2></div>'+
-    iconButton('close','Закрити список статей','topic-progress-close')+'</header>'+
-    '<p class="topic-remaining-count" role="status"></p><div class="topic-list-filters" role="group" aria-label="Список статей теми">'+
-    '<button type="button" class="btn small" data-topic-list="all">Усі статті</button><button type="button" class="btn small" data-topic-list="remaining">Непрочитані</button></div>'+
-    '<div class="topic-remaining-items"></div><div class="topic-remaining-connections"></div>';
+    iconButton('close','Закрити статті теми','topic-progress-close')+'</header>'+
+    '<div class="topic-remaining-tools"><div class="topic-remaining-progress"><meter aria-label="Частка прочитаних статей" min="0" max="1" value="0"></meter><p class="topic-remaining-count" role="status"></p></div>'+
+    '<div class="topic-list-filters" role="group" aria-label="Список статей теми">'+
+    '<button type="button" class="btn small" data-topic-list="all">Усі статті</button><button type="button" class="btn small" data-topic-list="remaining">Непрочитані</button></div></div>'+
+    '<div class="topic-remaining-items"></div><footer class="topic-remaining-footer"><button type="button" class="text-link" data-topic-relations>'+icon('link')+'Зв’язки теми</button></footer>';
   const heading=$('h2',panel), caption=$('.topic-remaining-header p',panel);
-  const counter=$('.topic-remaining-count',panel), items=$('.topic-remaining-items',panel);
+  const counter=$('.topic-remaining-count',panel), meter=$('meter',panel), items=$('.topic-remaining-items',panel);
   const filters=$$('[data-topic-list]',panel);
-  let selected, opener, view, keepSelection;
+  let selected,opener,view,listMotion;
   if(panel.id){
     heading.id=panel.id+'-title';
     panel.setAttribute('aria-labelledby',heading.id);
@@ -66,14 +68,25 @@ export function mountProgressPanel(panel,workspace,container,onClose=()=>{}){
     caption.textContent=showingAll?'Статті теми':'Залишилося прочитати';
     heading.textContent=selected.title;
     counter.textContent=progressSummary(data);
+    meter.value=data.total?data.read/data.total:0;
+    meter.toggleAttribute('data-complete',complete(data));
     for(const filter of filters)filter.setAttribute('aria-pressed',String(filter.dataset.topicList===view));
     items.innerHTML=articles.length?'<ul class="tracked-list">'+articles.map(a=>trackedArticle(a,a.estimatedReadingTime+' хв')).join('')+'</ul>':
       '<p class="empty">Усі статті цієї теми прочитано.</p>';
   }
+  function animateItems(){
+    listMotion?.cancel();
+    if(reduced.matches)return;
+    listMotion=items.firstElementChild?.animate?.(
+      [{opacity:.58,translate:'0 6px'},{opacity:1,translate:'0 0'}],
+      {duration:245,easing:'cubic-bezier(.22,.74,.28,1)'}
+    );
+  }
   function close(restore=false){
     if(panel.hidden)return false;
+    listMotion?.cancel();
     panel.hidden=true;workspace.removeAttribute('data-progress-open');
-    onClose(keepSelection);
+    onClose();
     if(restore&&opener?.isConnected)opener.focus({preventScroll:true});
     opener=null;selected=null;
     return true;
@@ -81,8 +94,9 @@ export function mountProgressPanel(panel,workspace,container,onClose=()=>{}){
   panel.onclick=event=>{
     if(event.target.closest('[data-action="topic-progress-close"]')){close(true);return;}
     const filter=event.target.closest('[data-topic-list]');
-    if(filter&&filter.dataset.topicList!==view){view=filter.dataset.topicList;render();}
+    if(filter&&filter.dataset.topicList!==view){view=filter.dataset.topicList;render();animateItems();}
   };
+  reduced.addEventListener('change',event=>{if(event.matches)listMotion?.cancel();},{signal:controller.signal});
   document.addEventListener('readingchange',event=>{
     const topic=all.get(event.detail.id)?.parent;
     if(!topic)return;
@@ -96,19 +110,23 @@ export function mountProgressPanel(panel,workspace,container,onClose=()=>{}){
     }
   },{signal:controller.signal});
   return {
-    open(topic,trigger,{connections='',allArticles=false}={}){
+    open(topic,trigger,{allArticles=false,anchor,focus=true}={}){
       if(!topic)return;
+      const replacing=!panel.hidden&&selected!==topic;
       opener=trigger;selected=topic;
-      view=allArticles?'all':'remaining';keepSelection=allArticles;
-      const bounds=workspace.getBoundingClientRect(), anchor=trigger?.getBoundingClientRect();
-      panel.toggleAttribute('data-on-left',Boolean(anchor&&anchor.left+anchor.width/2>bounds.left+bounds.width/2));
+      view=allArticles?'all':'remaining';
+      panel.dataset.d=topic.d;
+      const stage=panel.parentElement;
+      panel.toggleAttribute('data-on-left',Boolean(anchor&&anchor.x>stage.clientWidth*.57));
+      panel.toggleAttribute('data-on-top',Boolean(anchor&&anchor.y>stage.clientHeight*.58));
       panel.hidden=false;workspace.setAttribute('data-progress-open','');
       render();
-      $('.topic-remaining-connections',panel).innerHTML=connections;
-      heading.focus({preventScroll:true});
+      items.scrollTop=0;
+      if(replacing)animateItems();
+      if(focus)heading.focus({preventScroll:true});
     },
     close,
-    dispose(){controller.abort();}
+    dispose(){controller.abort();listMotion?.cancel();}
   };
 }
 

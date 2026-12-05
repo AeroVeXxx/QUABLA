@@ -12,6 +12,19 @@ import computingLabSeries from '../content/cs/lab-series.js';
 import programmingLabSeries from '../content/program/lab-series.js';
 import topics from '../content/topics.js';
 import fieldNotes from '../content/field-notes.js';
+import readingTimes from '../content/reading-times.js';
+import {assembleArticle} from './article-content.js';
+
+const supplementaryContent={
+  math:()=>import('../content/math/expanded.js'),
+  physics:()=>import('../content/physics/expanded.js'),
+  cs:()=>import('../content/cs/expanded.js'),
+  program:()=>import('../content/program/expanded.js')
+};
+const workedCases={
+  math:()=>import('../content/math/worked-cases.js'),
+  physics:()=>import('../content/physics/worked-cases.js')
+};
 
 export const disciplines = [
   {id:'math', title:'Математика', description:'Форми, структури та строгі доведення', areas:'Алгебра|Теорія чисел|Комбінаторика|Геометрія|Математичний аналіз|Вища математика'},
@@ -24,7 +37,7 @@ export const articles = [
   ...physics,...physicsSeries,...physicsLabSeries,...fieldNotes.physics,
   ...computing,...computingSeries,...computingLabSeries,...fieldNotes.cs,
   ...programming,...programmingSeries,...programmingLabSeries,...fieldNotes.program
-];
+].map(a=>({...a,estimatedReadingTime:readingTimes[a.id]??a.estimatedReadingTime+(workedCases[a.discipline]?0:2)}));
 export const byId = Object.fromEntries(articles.map(a => [a.id,a]));
 export const byDiscipline = Object.fromEntries(disciplines.map(d => [d.id,d]));
 export const levels = ['','I · Основи','II · Олімпіадний','III · Поглиблений олімпіадний','IV · Університетський'];
@@ -182,13 +195,15 @@ const cache = new Map();
 export function loadArticle(id) {
   const meta = byId[id];
   if (!meta) return Promise.reject(new Error('Статтю не знайдено'));
-  if (meta.body) return Promise.resolve({...meta,...meta.body});
+  const loadSupplement=supplementaryContent[meta.discipline];
   if (!cache.has(id)) {
-    const url = new URL('../content/'+meta.discipline+'/'+id+'.json',import.meta.url);
-    cache.set(id, fetch(url).then(response => {
+    const body=meta.body||fetch(new URL('../content/'+meta.discipline+'/'+id+'.json',import.meta.url)).then(response => {
       if (!response.ok) throw new Error('Не вдалося завантажити статтю');
       return response.json();
-    }).then(body => ({...meta,...body})).catch(error => {cache.delete(id);throw error;}));
+    });
+    cache.set(id,Promise.all([body,loadSupplement?.(),workedCases[meta.discipline]?.()])
+      .then(([content,additions,cases])=>assembleArticle(meta,content,additions?.default[id],cases?.default[id],cases?.crossChecks[id]))
+      .catch(error=>{cache.delete(id);throw error;}));
   }
   return cache.get(id);
 }

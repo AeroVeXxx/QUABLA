@@ -1,4 +1,6 @@
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+const crossesPanel=(x,y,w,h,panel)=>Boolean(panel&&
+  x<panel.x+panel.w&&x+w>panel.x&&y<panel.y+panel.h&&y+h>panel.y);
 
 function crowding(markers,node,left,top,width,height){
   let covered=0,nearby=0;
@@ -46,10 +48,11 @@ export function mountTopicPeek(layer,signal){
   }
 
   return {
-    draw(markers,over,{width,height,insets,reduced},{remaining,expanded,origin}){
+    draw(markers,over,{width,height,insets,reduced,selection},{remaining,expanded,origin}){
       if(!over&&!previews.size)return;
       const positions=new Map(markers.map(marker=>[marker.n,marker]));
-      if(positions.has(over)&&!previews.has(over))add(over);
+      const anchor=positions.get(over);
+      if(anchor&&!previews.has(over)&&!crossesPanel(anchor.cx,anchor.cy,1,1,selection))add(over);
       const margin=8;
       let bounds;
       for(const [node,preview] of previews){
@@ -57,14 +60,15 @@ export function mountTopicPeek(layer,signal){
         const point=positions.get(node),open=node===over,wasOpen=element.hasAttribute('data-open');
         if(!point||(!open&&reduced)){remove(node);continue;}
         const {cx:x,cy:y}=point;
-        if(x<0||x>width||y<0||y>height){remove(node);continue;}
+        if(x<0||x>width||y<0||y>height||crossesPanel(x,y,1,1,selection)){remove(node);continue;}
         element.style.left=x+'px';
         element.style.top=y+'px';
         if(open){
           more.hidden=!remaining;
           if(remaining){
             const label=expanded?'Згорнути':'Ще '+remaining;
-            if(caption.textContent!==label){
+            if(preview.captionSource!==label){
+              preview.captionSource=label;
               caption.textContent=label;
               more.setAttribute('aria-label',expanded?'Згорнути додаткові зв’язки':'Показати додаткові зв’язки ('+remaining+')');
               more.setAttribute('aria-expanded',String(expanded));
@@ -83,8 +87,17 @@ export function mountTopicPeek(layer,signal){
           const openToRight=clamp(Math.min(x,anchorX)-6,minLeft,maxLeft);
           const [top,bottom]=insets;
           const upper=Math.min(top,y),lower=Math.max(height-bottom,y);
-          const topEdge=clamp(anchorY-title.offsetHeight/2,Math.min(upper,height-openHeight),Math.max(upper,lower-openHeight));
-          if(!wasOpen){
+          let topEdge=clamp(anchorY-title.offsetHeight/2,Math.min(upper,height-openHeight),Math.max(upper,lower-openHeight));
+          if(crossesPanel(openToRight,topEdge,openWidth,openHeight,selection)&&
+              crossesPanel(openToLeft,topEdge,openWidth,openHeight,selection)){
+            const above=selection.y-openHeight-4,below=selection.y+selection.h+4;
+            if(anchorY<selection.y&&above>=0)topEdge=above;
+            else if(anchorY>selection.y+selection.h&&below+openHeight<=height)topEdge=below;
+          }
+          const rightBlocked=crossesPanel(openToRight,topEdge,openWidth,openHeight,selection);
+          const leftBlocked=crossesPanel(openToLeft,topEdge,openWidth,openHeight,selection);
+          if(rightBlocked!==leftBlocked)preview.opensRight=!rightBlocked;
+          else if(!wasOpen){
             const leftCrowding=crowding(markers,node,openToLeft,topEdge,openWidth,openHeight);
             const rightCrowding=crowding(markers,node,openToRight,topEdge,openWidth,openHeight);
             const difference=rightCrowding.covered-leftCrowding.covered||rightCrowding.nearby-leftCrowding.nearby;

@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="FRACTAL — інтерактивна наукова енциклопедія українською. Досліджуйте математику, фізику, інформатику й програмування.">
-<title>Карта знань · FRACTAL</title>
+<meta name="description" content="QUABLA — інтерактивна карта знань з математики, фізики, інформатики й програмування.">
+<title>Карта знань · QUABLA</title>
 <script>
 try {
-  const theme=JSON.parse(localStorage.getItem('fractal.library.v1'))?.prefs?.theme;
+    const theme=JSON.parse(localStorage.getItem('fractal.library.v1'))?.prefs?.theme ?? 'light';
   if(theme==='light'||(theme==='system'&&matchMedia('(prefers-color-scheme: light)').matches)){
     document.documentElement.dataset.theme='light';
   }
 } catch {}
 </script>
-<link id="favicon" rel="icon" type="image/svg+xml" href="assets/branding/mark.svg">
-<link rel="preload" href="assets/fonts/inter-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link id="favicon" rel="icon" type="image/svg+xml" href="assets/branding/mark-paper.svg">
+<link rel="preload" href="assets/fonts/golostext-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/base.css">
@@ -31,16 +31,17 @@ try {
 <body>
 <a class="skip" href="#main" id="skip">Перейти до вмісту</a>
 <div id="shell">
-  <aside id="sidebar" class="sidebar" role="dialog" aria-modal="true" aria-label="Меню FRACTAL" aria-hidden="true" inert></aside>
+  <aside id="sidebar" class="sidebar" role="dialog" aria-modal="true" aria-label="Меню QUABLA" aria-hidden="true" inert></aside>
   <button type="button" class="scrim" aria-label="Закрити меню" data-action="nav" tabindex="-1"></button>
   <div class="workspace">
     <header id="topbar" class="topbar"></header>
-    <main id="main" tabindex="-1"><div class="initial"><img src="assets/branding/mark.svg" alt=""><p>Відкриваємо FRACTAL…</p></div></main>
+    <main id="main" tabindex="-1"><div class="initial"><img src="assets/branding/mark-paper.svg" alt=""><p>Відкриваємо QUABLA…</p></div></main>
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Головні розділи"></nav>
   </div>
 </div>
 <dialog id="palette" aria-labelledby="palette-title"></dialog>
 <div id="toast" role="status"></div>
-<noscript>Для роботи FRACTAL увімкніть JavaScript.</noscript>
-<script>if(location.protocol==='file:'){document.querySelector('.initial p').textContent='Відкрийте FRACTAL через статичний HTTP-сервер. Інструкція міститься у README.md.';}</script>
+<noscript>Для роботи QUABLA увімкніть JavaScript.</noscript>
+<script>if(location.protocol==='file:'){document.querySelector('.initial p').textContent='Відкрийте QUABLA через статичний HTTP-сервер. Інструкція міститься у README.md.';}</script>
 </body>
 </html>

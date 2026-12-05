@@ -16,7 +16,7 @@ $types = @{
 $http = [Net.HttpListener]::new()
 $http.Prefixes.Add("http://localhost:$Port/")
 $http.Start()
-Write-Output "FRACTAL http://localhost:$Port/"
+Write-Output "QUABLA http://localhost:$Port/"
 try {
   while ($http.IsListening) {
     $context = $http.GetContext()

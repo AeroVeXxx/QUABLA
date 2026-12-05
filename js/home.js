@@ -5,7 +5,7 @@ import {escape,icon,articleLink,equation} from './ui.js';
 
 const e=escape;
 export const navlink=(href,label,glyph)=>'<a class="text-link" href="'+href+'">'+e(label)+(glyph?icon(glyph):'')+'</a>';
-export const footer=()=>'<footer><span>FRACTAL · Архітектура знань</span><a href="#/about">Про проєкт</a></footer>';
+export const footer=()=>'<footer><span>QUABLA · Архітектура знань</span><a href="#/about">Про проєкт</a></footer>';
 export function heading(title,lead='',crumbs=[]){
  return '<div class="page-heading">'+(crumbs.length?'<nav class="breadcrumb" aria-label="Шлях до сторінки"><a href="#/atlas">Атлас</a>'+crumbs.map(([href,label])=>icon('chevron')+(href?'<a href="'+href+'">'+e(label)+'</a>':'<span>'+e(label)+'</span>')).join('')+'</nav>':'')+'<h1>'+e(title)+'</h1>'+(lead?'<p>'+e(lead)+'</p>':'')+'</div>';
 }
@@ -34,7 +34,7 @@ export function home(){
     (last&&byId[last]?'<div class="atlas-resume"><span>Продовжити читання</span>'+navlink(articleLink(last),byId[last].title,'arrow')+'</div>':'')+
     '<section class="atlas-feature" aria-labelledby="atlas-path"><div class="atlas-feature-copy"><div>'+navlink('#/routes','Маршрути читання')+
     '<h2 id="atlas-path">'+e(path.title)+'</h2></div><div class="atlas-feature-intro"><p>'+e(path.description)+'</p>'+
-    '<a class="btn primary" href="#/routes?path='+path.id+'">Пройти маршрут '+icon('arrow')+'</a></div></div><ol class="atlas-waypoints" aria-label="Матеріали з маршруту">'+waypoints+'</ol></section>'+
+    navlink('#/routes?path='+path.id,'Пройти маршрут','arrow')+'</div></div><ol class="atlas-waypoints" aria-label="Матеріали з маршруту">'+waypoints+'</ol></section>'+
     '<section class="atlas-section">'+sectionHead('Експерименти',navlink('#/lab','До лабораторії','arrow'))+'<div class="atlas-labs">'+experiments+'</div></section>'+
     '<section class="atlas-section">'+sectionHead('Дисципліни')+'<div class="section-index">'+index+'</div></section>'+
     '<section class="atlas-section atlas-formula">'+sectionHead('Формула дня','<button class="btn small" type="button" data-action="random">Випадкова стаття</button>')+

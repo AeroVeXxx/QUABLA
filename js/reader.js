@@ -55,18 +55,24 @@ function contextual(p,a){
 function sectionsMarkup(a,compare=false){
   return a.sections.map((section,i)=>{
     const id=(compare?'compare-':'')+section.id;
-    const paragraphs=section.paragraphs.map((p,index)=>'<p data-block="'+section.id+'-'+index+'">'+contextual(p,a)+'</p>');
+    const paragraphs=section.paragraphs.map((p,index)=>'<p lang="uk" data-block="'+section.id+'-'+index+'">'+contextual(p,a)+'</p>');
+    const answer=section.solution;
+    const solution=answer?'<details class="proof"><summary>Перевірити розв’язання</summary>'+(Array.isArray(answer)?
+      '<ol class="steps">'+answer.map((step,index)=>'<li><p lang="uk" data-block="'+section.id+'-solution-'+index+'">'+contextual(step,a)+'</p></li>').join('')+'</ol>':
+      '<p lang="uk" data-block="'+section.id+'-solution">'+contextual(answer,a)+'</p>')+'</details>':'';
+    const content=section.code?[paragraphs[0],codeMarkup(section.code),...paragraphs.slice(1)].join(''):paragraphs.join('');
     const dependencies=a.prerequisites.map(id=>navlink(articleLink(id,'theory'),byId[id].title)).join('');
-    const body=section.kind==='proof'||section.kind==='derivation'?'<details class="proof"'+(compare?' open':'')+'><summary>Розкрити '+(section.kind==='proof'?'доведення':'виведення')+'</summary><ol class="steps">'+paragraphs.map((paragraph,index)=>'<li><details'+(index===0?' open':'')+'><summary>Крок '+(index+1)+'</summary>'+paragraph+'</details></li>').join('')+'</ol><div class="actions"><a class="text-link" href="'+articleLink(a.id,'theory')+'">До формулювання</a>'+dependencies+'</div></details>':paragraphs.join('');
-    return '<section id="'+id+'" data-section><div class="section-label meta">'+String(i+1).padStart(2,'0')+' · '+e(kinds[section.kind]||section.kind)+'</div><div class="section-title"><h2>'+e(section.title)+'</h2>'+(compare?'':iconButton('link','Скопіювати посилання на розділ','anchor','data-id="'+a.id+'" data-anchor="'+id+'"'))+'</div>'+
-      body+(section.id==='theory'?a.formulas.map((f,k)=>'<div class="article-formula" id="'+(compare?'compare-':'')+f.id+'"><span class="meta number">('+String(k+1)+')</span>'+formulaBody(f,a,true)+'</div>').join(''):'')+
+    const body=section.kind==='proof'||section.kind==='derivation'?'<details class="proof"'+(compare?' open':'')+'><summary>Розкрити '+(section.kind==='proof'?'доведення':'виведення')+'</summary><ol class="steps">'+paragraphs.map((paragraph,index)=>'<li><details'+(index===0?' open':'')+'><summary>Крок '+(index+1)+'</summary>'+paragraph+'</details></li>').join('')+'</ol><div class="actions"><a class="text-link" href="'+articleLink(a.id,'theory')+'">До формулювання</a>'+dependencies+'</div></details>':content;
+    return '<section id="'+id+'" data-section><div class="section-label meta">'+String(i+1).padStart(2,'0')+' · '+e(kinds[section.kind]||section.kind)+'</div><div class="section-title"><h2 lang="uk" data-original-language>'+e(section.title)+'</h2>'+(compare?'':iconButton('link','Скопіювати посилання на розділ','anchor','data-id="'+a.id+'" data-anchor="'+id+'"'))+'</div>'+
+      body+solution+(section.id==='theory'?a.formulas.map((f,k)=>'<div class="article-formula" id="'+(compare?'compare-':'')+f.id+'"><span class="meta number">('+String(k+1)+')</span>'+formulaBody(f,a,true)+'</div>').join(''):'')+
       (section.id==='example'?figure(a.diagram)+codeMarkup(a.code):'')+'</section>';
   }).join('');
 }
 function titleMarkup(a){
  const found=labForArticle(a.id);
  const lab=found?'<div class="lab-opener"><a href="'+labLink(found[0])+'">Відкрити модель · '+e(found[1].title)+'</a><span class="muted">'+e(found[1].description)+'</span></div>':'';
- return '<p class="tag"><i class="dot"></i>'+e(byDiscipline[a.discipline].title)+'</p><h1>'+e(a.title)+'</h1><p class="article-lead">'+e(a.summary)+'</p><p class="inline-meta">'+e(levels[a.level])+' <span>·</span> '+a.estimatedReadingTime+' хв читання</p>'+lab;
+ return '<p class="tag"><i class="dot"></i>'+e(byDiscipline[a.discipline].title)+'</p><h1 lang="uk">'+e(a.title)+'</h1><p class="article-lead" lang="uk">'+e(a.summary)+'</p><p class="inline-meta">'+e(levels[a.level])+' <span>·</span> '+a.estimatedReadingTime+' хв читання'+
+   (a.sections.some(section=>section.id==='deep-dive')?navlink(articleLink(a.id,'deep-dive'),'Розбір і задачі','arrow'):'')+'</p>'+lab;
 }
 const relationLinks=(a)=>linksFrom(a.id).map(item=>'<li><a href="'+articleLink(item.id)+'">'+e(byId[item.id].title)+'</a><span>'+relations[item.type].label+'</span></li>').join('');
 function studyContinuations(article){
@@ -91,12 +97,14 @@ export function renderReader(root,a,other,parameters){
   const seq=related.map(item=>item.id);
   root.innerHTML='<div class="reading-progress" role="progressbar" aria-label="Прогрес читання" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div class="reader-shell discipline'+(focus?' focus-mode':'')+(other?' comparing':'')+'" data-d="'+a.discipline+'">'+
     '<nav class="breadcrumb reader-crumb" aria-label="Шлях до статті"><a href="#/atlas">Атлас</a>'+icon('chevron')+'<a href="#/discipline/'+a.discipline+'">'+byDiscipline[a.discipline].title+'</a>'+icon('chevron')+'<a href="'+categoryLink(a)+'">'+e(a.category)+'</a>'+icon('chevron')+'<span>'+e(a.subcategory)+'</span></nav>'+
-    '<div class="reader-toolbar"><div class="actions">'+iconButton('bookmark',saved?'Вилучити закладку':'Зберегти статтю','bookmark','data-id="'+a.id+'" aria-pressed="'+saved+'"')+iconButton('link','Скопіювати посилання на статтю','anchor','data-id="'+a.id+'"')+
+    '<div class="reader-toolbar"><button class="reader-disclosure" type="button" data-action="reader-disclosure" aria-expanded="false" aria-controls="reader-toolbar-body">Дії зі статтею'+icon('chevron')+'</button>'+
+    '<div class="reader-toolbar-body" id="reader-toolbar-body"><div class="actions">'+iconButton('bookmark',saved?'Вилучити закладку':'Зберегти статтю','bookmark','data-id="'+a.id+'" aria-pressed="'+saved+'"')+iconButton('link','Скопіювати посилання на статтю','anchor','data-id="'+a.id+'"')+
     '<button class="btn small" type="button" data-action="reader-focus" aria-pressed="'+focus+'">Концентрація</button><button class="btn small" type="button" data-action="article-print">Друк</button><button class="btn small" type="button" data-action="reader-notes">'+icon('notes')+'Нотатки</button><button class="btn small" type="button" data-action="highlight" disabled>Виділити</button></div>'+
     '<div class="actions"><a class="btn small" href="#/map?focus='+a.id+'">'+icon('map')+'На карті</a>'+(other?'<a class="btn small" href="'+articleLink(a.id)+'">Закрити порівняння</a>':
-    '<label class="compare-label"><span class="sr-only">Порівняти з іншою статтею</span><select id="compare-select"><option value="">Порівняти зі статтею</option>'+articleOptions(seq.map(id=>byId[id]))+'</select></label>')+'</div></div>'+
+    '<label class="compare-label"><span class="sr-only">Порівняти з іншою статтею</span><select id="compare-select"><option value="">Порівняти зі статтею</option>'+articleOptions(seq.map(id=>byId[id]))+'</select></label>')+'</div></div></div>'+
     (other?'<div class="tabs compare-tabs" role="tablist" aria-label="Вибір статті"><button id="tab-primary" type="button" role="tab" aria-selected="true" aria-controls="primary-article" data-tab="primary">'+e(a.title)+'</button><button id="tab-secondary" type="button" role="tab" aria-selected="false" aria-controls="secondary-article" tabindex="-1" data-tab="secondary">'+e(other.title)+'</button></div>':'')+
-    '<div class="reader-grid"><aside class="toc"><h2>Зміст</h2><nav aria-label="Зміст статті">'+a.sections.map((s,i)=>'<a href="'+articleLink(a.id,s.id)+(other?'&compare='+other.id:'')+'" data-jump="'+s.id+'"><span>'+String(i+1).padStart(2,'0')+'</span>'+e(s.title)+'</a>').join('')+'<a href="'+articleLink(a.id,'references')+(other?'&compare='+other.id:'')+'" data-jump="references"><span>'+String(a.sections.length+1).padStart(2,'0')+'</span>'+resourcesTitle+'</a></nav></aside>'+
+    '<div class="reader-grid"><aside class="toc"><h2>Зміст</h2><button class="reader-disclosure" type="button" data-action="reader-disclosure" aria-expanded="false" aria-controls="reader-toc-links">Зміст'+icon('chevron')+'</button>'+
+    '<nav id="reader-toc-links" aria-label="Зміст статті">'+a.sections.map((s,i)=>'<a href="'+articleLink(a.id,s.id)+(other?'&compare='+other.id:'')+'" data-jump="'+s.id+'"><span>'+String(i+1).padStart(2,'0')+'</span>'+e(s.title)+'</a>').join('')+'<a href="'+articleLink(a.id,'references')+(other?'&compare='+other.id:'')+'" data-jump="references"><span>'+String(a.sections.length+1).padStart(2,'0')+'</span>'+resourcesTitle+'</a></nav></aside>'+
     '<article class="reader-text" id="primary-article"'+(other?' role="tabpanel" aria-labelledby="tab-primary"':'')+'><header class="article-header">'+titleMarkup(a)+'</header>'+readingControls(a)+
     sectionsMarkup(a)+sourceMarkup(a)+'<nav class="article-next" aria-label="Пов’язані статті">'+(seq[0]?navlink(articleLink(seq[0]),'Попереднє поняття · '+byId[seq[0]].title):'')+(seq[1]?navlink(articleLink(seq[1]),'Наступне поняття · '+byId[seq[1]].title,'arrow'):'')+'</nav></article>'+
     (other?'<article class="reader-text compare-text" id="secondary-article" role="tabpanel" aria-labelledby="tab-secondary" data-d="'+other.discipline+'"><header class="article-header">'+titleMarkup(other)+'</header>'+readingControls(other)+sectionsMarkup(other,true)+sourceMarkup(other,true)+'</article>':'')+
@@ -215,6 +223,10 @@ export function renderReader(root,a,other,parameters){
     }
     const target=event.target.closest('button');if(!target)return;
     const {action,quote}=target.dataset;
+    if(action==='reader-disclosure'){
+      target.setAttribute('aria-expanded',String(target.getAttribute('aria-expanded')!=='true'));
+      return;
+    }
     if(target.dataset.tab)setTab(target.dataset.tab);
     if(action==='reader-focus'){
       update(state=>state.prefs.focus=!state.prefs.focus);container.classList.toggle('focus-mode',getState().prefs.focus);target.setAttribute('aria-pressed',String(getState().prefs.focus));

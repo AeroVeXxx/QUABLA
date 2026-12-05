@@ -20,5 +20,5 @@ export const labForPath=id=>Object.entries(labs).find(([,lab])=>lab.path===id);
 import {escape,icon} from './ui.js';
 
 export function labCards(){
-  return Object.entries(labs).map(([id,lab])=>'<a class="lab-entry" href="'+labLink(id)+'">'+icon(id==='pendulum'?'route':'formula')+'<h3>'+escape(lab.title)+'</h3><p>'+escape(lab.description)+'</p></a>').join('');
+  return Object.entries(labs).map(([id,lab])=>'<a class="lab-entry" href="'+labLink(id)+'">'+icon(id)+'<h3>'+escape(lab.title)+'</h3><p>'+escape(lab.description)+'</p></a>').join('');
 }

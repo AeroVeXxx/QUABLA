@@ -7,11 +7,12 @@ import {defaultTopic,preferredTopic,topicConnections} from './topic-network.js';
 import {mountMapDiscovery} from './map-discovery.js';
 import {changeDiscipline,changeSection,emptyMapScope,includeMapNode,matchesMapNode} from './map-scope.js';
 import {mountTopicRelations} from './topic-relations-view.js';
-import {createTopicMotion,drawTopicPlane,layoutTopicPlane,mapTopics,matchesTopic,projectTopicPlane} from './map-topic-plane.js';
+import {createTopicMotion,drawTopicPlane,layoutTopicPlane,mapTopics,matchesTopic,projectTopicPlane,topicPulseDuration} from './map-topic-plane.js';
 import {mountTopicPeek} from './map-topic-peek.js';
 import {mountTopicLabels} from './map-topic-labels.js';
+import {setMapAtmosphere} from './map-atmosphere.js';
 import {readingControls} from './reading-status.js';
-import {mountProgressNodes,mountProgressPanel,progressButton,updateProgressButtons} from './topic-progress.js';
+import {mountProgressNodes,mountProgressPanel} from './topic-progress.js';
 const e=escape;
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const relationOptions=Object.entries(relations).map(([id,r])=>'<option value="'+id+'">'+r.label+'</option>').join('');
@@ -28,14 +29,15 @@ const disciplineLegend='<div class="map-legend" role="group" aria-label="Нау�
   icon('link')+'<span class="map-bridge-label"><span>Усі зв’язки</span><span>Згорнути</span></span><span class="map-bridge-count"></span>'+icon('chevron')+'</button></div>';
 export function renderMap(root,parameters,openFind){
   root.innerHTML='<section class="map-page" aria-label="Інтерактивна карта знань">'+
-  '<header class="map-header"><div class="map-heading"><h1>Карта знань</h1><p id="lod-label" class="sr-only"></p><output class="map-metrics" aria-label="Теми та зв’язки у вибраних розділах або дисциплінах"></output></div><div class="map-header-actions">'+
-  '<button type="button" class="btn small map-filter-toggle" aria-expanded="false" aria-controls="map-filter-panel">'+icon('filter')+'<span>Фільтри</span></button>'+
+  '<header class="map-header"><div class="map-heading"><h1>Карта знань</h1><p id="lod-label" class="sr-only"></p><output class="map-metrics" aria-label="Теми та зв’язки у вибраних розділах або дисциплінах"></output></div>'+
+  '<div class="map-search-tools"><button type="button" class="map-search-trigger" aria-expanded="false" aria-controls="map-filter-panel">'+icon('search')+'<span>Знайти тему або статтю</span></button>'+
+  '<button type="button" class="btn small map-filter-toggle" aria-expanded="false" aria-controls="map-filter-panel">'+icon('filter')+'<span>Фільтри</span></button></div><div class="map-header-actions">'+
   '<a class="btn small map-tree-link" href="#/map?view=tree" aria-label="Дерево тем" title="Дерево тем">'+icon('tree')+'<span>Дерево тем</span></a>'+
   '<details class="map-options"><summary aria-label="Інструменти карти" title="Інструменти карти">'+icon('settings')+'<span>Інструменти</span></summary><div class="map-filters">'+
   '<select id="relation-filter" aria-label="Тип зв’язку"><option value="">Зв’язки вузла</option><option value="all">Усі зв’язки</option>'+relationOptions+'</select>'+
   '<button type="button" class="btn small" data-map="tree" aria-controls="map-tree" aria-expanded="false">'+icon('panel')+'Гілки</button>'+
   '<button type="button" class="btn small" data-map="path">'+icon('route')+'Маршрут</button>'+iconButton('search','Знайти вузол','map-find')+iconButton('info','Типи зв’язків і керування','map-legend')+'</div></details></div>'+disciplineLegend+'</header>'+
-  '<div class="map-workspace"><aside id="map-filter-panel" class="map-canvas-tools" aria-labelledby="map-filter-title" hidden>'+
+  '<div class="map-workspace"><div class="map-atmosphere" aria-hidden="true"><div class="map-sky-glow"></div></div><aside id="map-filter-panel" class="map-canvas-tools" aria-labelledby="map-filter-title" hidden>'+
   '<header class="map-tools-header"><h2 id="map-filter-title">Пошук і фільтри</h2>'+iconButton('close','Згорнути фільтри','close-map-filters')+'</header>'+
   '<div class="map-discovery-body"></div></aside><div class="map-stage">'+
   '<canvas id="map-graph" class="main-graph" tabindex="0" aria-label="Полотно карти. Стрілки пересувають камеру, плюс і мінус масштабують. Enter відкриває найближчий вузол."></canvas>'+
@@ -50,19 +52,20 @@ export function renderMap(root,parameters,openFind){
   '<div class="map-bottom-meta"><details class="map-label-overflow" hidden><summary><span></span>'+icon('chevron')+'</summary>'+
   '<div class="map-overflow-panel"><h2>Інші пов’язані теми</h2><div class="map-overflow-list"></div></div></details>'+
   '<canvas class="minimap" tabindex="0" role="button" aria-label="Мінікарта. Enter повертає до огляду"></canvas></div></div>'+
-  '<div class="map-selection map-spatial-selection" hidden><span class="map-selected-name"></span><span class="map-selected-progress"></span><button type="button" class="btn small map-selected-articles" data-action="spatial-articles" aria-label="Відкрити статті вибраної теми" aria-controls="map-spatial-progress">'+icon('catalog')+'<span>Статті<span class="map-selected-articles-tail"> теми</span></span></button>'+iconButton('close','Зняти виділення','spatial-clear')+'</div>'+
   '<p class="map-progress-empty" role="status" hidden>Немає початих незавершених тем.</p>'+
   '<aside class="map-panel" aria-label="Вміст вибраного вузла" hidden></aside><aside id="map-spatial-progress" class="topic-remaining" hidden></aside><div class="map-tooltip" aria-hidden="true" hidden><strong></strong><small></small></div></div></div>'+
   '<dialog class="topic-relations-dialog" aria-labelledby="topic-relations-title"></dialog></section>';
-  const scene=$('.map-page',root), canvas=$('canvas',scene), ctx=canvas.getContext('2d'), mini=$('.minimap',scene), mctx=mini.getContext('2d'), panel=$('.map-panel',scene);
+  const scene=$('.map-page',root), canvas=$('#map-graph',scene), ctx=canvas.getContext('2d'), mini=$('.minimap',scene), mctx=mini.getContext('2d'), panel=$('.map-panel',scene);
+  const atmosphere=$('.map-atmosphere',scene),skyGlow=$('.map-sky-glow',atmosphere);
+  const paintAtmosphere=()=>{if(atmosphere.isConnected)setMapAtmosphere(atmosphere);};
+  if(window.requestIdleCallback)window.requestIdleCallback(paintAtmosphere,{timeout:220});
+  else requestAnimationFrame(paintAtmosphere);
   const stage=$('.map-stage',scene), tools=$('.map-canvas-tools',scene), bottomBar=$('.map-bottom',scene), cards=mapCards($('.map-detail-layer',scene));
   const progressLayer=$('.map-progress-layer',scene), progressNodes=mountProgressNodes(progressLayer);
-  const topicBack=$('.map-topic-back',scene), selection=$('.map-spatial-selection',scene), empty=$('.map-progress-empty',scene);
+  const topicBack=$('.map-topic-back',scene), empty=$('.map-progress-empty',scene);
   const topicRelations=mountTopicRelations($('.topic-relations-dialog',scene),topicConnections);
-  const spatialProgress=mountProgressPanel($('#map-spatial-progress',scene),scene,progressLayer,keepSelection=>{
-    if(keepSelection&&topicMode&&chosen)selection.hidden=false;
-    else clearTopic();
-  });
+  const topicPanel=$('#map-spatial-progress',scene);
+  const spatialProgress=mountProgressPanel(topicPanel,scene,progressLayer,clearTopicState);
   const tooltip=$('.map-tooltip',scene), tooltipTitle=$('strong',tooltip), tooltipDetail=$('small',tooltip);
   const peekLayer=$('.map-peek-layer',scene);
   const relatedLayer=$('.map-related-labels',scene);
@@ -70,12 +73,10 @@ export function renderMap(root,parameters,openFind){
   const scopeButtons=scene.querySelectorAll('.map-legend [data-map-scope]');
   const bridgeToggle=$('.map-bridge-toggle',scene),bridgeCount=$('.map-bridge-count',bridgeToggle);
   const overflow=$('.map-label-overflow',scene);
-  const articlesButton=$('.map-selected-articles',selection);
-  const selectedProgress=$('.map-selected-progress',selection);
   const tree=$('#map-tree',scene), treeBody=$('.map-tree-body',tree), treeToggle=$('[data-map=tree]',scene);
   const typeFilter=$('#relation-filter',scene), lodLabel=$('#lod-label',scene), scaleLabel=$('#scale-label',scene);
   const mapOptions=$('.map-options',scene);
-  const filterToggle=$('.map-filter-toggle',scene), narrow=matchMedia('(max-width: 760px)');
+  const filterToggle=$('.map-filter-toggle',scene), searchTrigger=$('.map-search-trigger',scene), narrow=matchMedia('(max-width: 760px)');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const animateTopics=createTopicMotion();
   const controller=new AbortController();
@@ -90,12 +91,13 @@ export function renderMap(root,parameters,openFind){
   const savedCamera=!topicMode&&history.state?.fractalMapVisited===layoutVersion&&previousCamera?.layout===layoutVersion&&
     previousCamera.mode==='detail'?previousCamera:null;
   let camera={...(savedCamera||{x:0,y:0,z:.63})}, color,lastLabel='',lastScale=-1,saveTimer;
+  let lastMetrics='',lastBridgeLabel='';
   let previousSize=false,didPan=false,branch=null,minimapDirty=true,trailIds=new Set(),activeStudy=null;
   let topicFocus=defaultTopic, scope=emptyMapScope, displayedScope,inProgress=false, topicCamera;
   let connectionFocus=null,expandedConnections=false,hoverTimer=0,pendingHover=null;
-  let hoverOrigin=null,connectionOrigin=null;
+  let hoverOrigin=null,connectionOrigin=null,selectionPulse=null;
   let showAllBridges=false;
-  let topicOverview=true,topicLayout,layoutWidth,layoutHeight;
+  let topicOverview=true,topicLayout,layoutWidth,layoutHeight,overviewScale=1,filterReturn=filterToggle;
   const miniBase=document.createElement('canvas');
   const labelCache=new Map();
   const labelFace=getComputedStyle(document.documentElement).getPropertyValue('--sans').trim();
@@ -105,23 +107,44 @@ export function renderMap(root,parameters,openFind){
   function storeCamera(){clearTimeout(saveTimer);const state=cameraState();saveTimer=setTimeout(()=>update(s=>s.camera=state),220);}
   function setTrail(ids){trail=ids;trailIds=new Set(ids);}
   function request(){if(!frame)frame=requestAnimationFrame(draw);}
-  const topicInsets=()=>[18,bottomBar.offsetHeight+13];
-  function framingInsets(){
+  function driftAtmosphere(point){
+    if(!point||reduced.matches||point.x<0||point.x>=w||point.y<0||point.y>=h){
+      atmosphere.style.removeProperty('--sky-drift-x');
+      atmosphere.style.removeProperty('--sky-drift-y');
+      atmosphere.removeAttribute('data-glowing');
+      return;
+    }
+    const x=Math.round(clamp(2*point.x/w-1,-1,1)*24);
+    const y=Math.round(clamp(2*point.y/h-1,-1,1)*17);
+    atmosphere.style.setProperty('--sky-drift-x',x+'px');
+    atmosphere.style.setProperty('--sky-drift-y',y+'px');
+    const entering=!atmosphere.hasAttribute('data-glowing');
+    if(entering)skyGlow.style.transitionProperty='opacity';
+    skyGlow.style.translate=Math.round(point.x)+'px '+Math.round(point.y)+'px';
+    if(entering){
+      // Set the starting position before enabling motion and fading in.
+      skyGlow.getBoundingClientRect();
+      skyGlow.style.removeProperty('transition-property');
+      atmosphere.setAttribute('data-glowing','');
+    }
+  }
+  const topicInsets=()=>[22,bottomBar.offsetHeight+27];
+  function framingInsets(avoidFilters=true){
     const [top,bottom]=topicInsets();
-    if(tools.hidden)return {top,bottom,right:0};
+    if(!avoidFilters||tools.hidden)return {top,bottom,right:0};
     if(narrow.matches)return {top:Math.max(top,Math.min(tools.offsetTop+tools.offsetHeight+10,h-bottom-100)),bottom,right:0};
     return {top,bottom,right:w-tools.offsetLeft+10};
   }
-  function fit(){
+  function fit(useScope=true){
     if(topicMode){
-      const {top,bottom,right}=framingInsets();
-      const scoped=scope.disciplines.size||scope.sections.size||inProgress;
+      const {top,bottom,right}=framingInsets(useScope);
+      const scoped=useScope&&(scope.disciplines.size||scope.sections.size||inProgress);
       const points=mapTopics.filter(n=>!scoped||matchesTopic(n,scope,inProgress)).map(n=>topicLayout.points.get(n));
       if(!points.length)return {x:right/2,y:(bottom-top)/2,z:1};
       const xs=points.map(point=>point.x),ys=points.map(point=>point.y);
       const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
-      const margin=narrow.matches?28:58;
-      const z=clamp(Math.min((w-right-margin)/Math.max(80,maxX-minX),(h-top-bottom-margin)/Math.max(80,maxY-minY)),.22,scoped?2.25:1);
+      const margin=narrow.matches?24:58;
+      const z=clamp(Math.min((w-right-margin)/Math.max(80,maxX-minX),(h-top-bottom-margin)/Math.max(80,maxY-minY)),.22,scoped?2.25:1.25);
       return {x:(minX+maxX)/2+right/(2*z),y:(minY+maxY)/2+(bottom-top)/(2*z),z};
     }
     const [x0,y0,x1,y1]=overviewBounds;
@@ -136,6 +159,7 @@ export function renderMap(root,parameters,openFind){
       topicLayout=layoutTopicPlane(width,height);
       minimapDirty=true;
     }
+    if(topicMode)overviewScale=fit(false).z;
     if(topicMode&&topicOverview){
       if(transition)transition.to=fit();else camera=fit();
     }
@@ -166,9 +190,10 @@ export function renderMap(root,parameters,openFind){
   },id=>applyMapScope(changeSection(scope,id)));
   function showFilters(open,remember=false){
     if(tools.hidden===!open)return;
-    if(!open&&tools.contains(document.activeElement))filterToggle.focus({preventScroll:true});
+    if(!open&&tools.contains(document.activeElement))filterReturn.focus({preventScroll:true});
     tools.hidden=!open;
     filterToggle.setAttribute('aria-expanded',String(open));
+    searchTrigger.setAttribute('aria-expanded',String(open));
     if(remember){
       // The panel sits above a fixed canvas, so toggling it never reframes the camera.
       transition=null;inertia=false;topicOverview=false;
@@ -178,13 +203,22 @@ export function renderMap(root,parameters,openFind){
     }
     request();
   }
-  on(filterToggle,'click',()=>showFilters(tools.hidden,true));
+  on(filterToggle,'click',()=>{
+    filterReturn=filterToggle;
+    showFilters(tools.hidden,true);
+  });
+  on(searchTrigger,'click',()=>{
+    filterReturn=searchTrigger;
+    showFilters(true,true);
+    $('#map-find-query',tools).focus({preventScroll:true});
+  });
   on($('[data-action=close-map-filters]',tools),'click',()=>showFilters(false,true));
   function switchToTopics(){
     if(topicMode)return;
     topicMode=true;
     transition=null;inertia=false;
     if(!topicCamera)topicOverview=true;
+    overviewScale=fit(false).z;
     camera=topicCamera||fit();
     setTrail([]);branch=null;activeStudy=null;minimapDirty=true;
     spatialProgress.close();closePanel();
@@ -193,34 +227,38 @@ export function renderMap(root,parameters,openFind){
     if(!topicMode)return;
     topicCamera={...camera};
     topicMode=false;minimapDirty=true;
-    spatialProgress.close();clearTopic();
+    clearTopic();
+  }
+  function clearTopicState(){
+    chosen=null;connectionFocus=null;connectionOrigin=null;expandedConnections=false;selectionPulse=null;request();
   }
   function clearTopic(){
-    chosen=null;connectionFocus=null;connectionOrigin=null;expandedConnections=false;selection.hidden=true;request();
+    if(!spatialProgress.close())clearTopicState();
   }
-  function selectTopic(topic){
+  function selectTopic(topic,{trigger=canvas,allArticles=true,focus=false,anchor}={}){
     if(!topic)return;
-    spatialProgress.close();panel.hidden=true;
+    showFilters(false);
+    panel.hidden=true;closeReturn=null;
+    if(chosen!==topic){
+      connectionFocus=null;connectionOrigin=null;expandedConnections=false;selectionPulse=null;
+    }
     chosen=topic;topicFocus=topic;
-    selection.dataset.d=topic.d;
-    $('.map-selected-name',selection).textContent=topic.title;
-    selectedProgress.innerHTML=progressButton(topic);
-    selection.hidden=!topicMode;
+    if(!anchor){
+      const point=topicMode?topicLayout.points.get(topic):topic;
+      const [x,y]=screen(point.x,point.y);
+      anchor={x,y};
+    }
+    spatialProgress.open(topic,trigger,{allArticles,focus,anchor});
     revealInTree(topic);request();
   }
-  function showTopicConnections(topic,origin=null){
+  function showTopicConnections(topic,origin=null,focus=false){
     transition=null;inertia=false;
-    connectionOrigin=origin??(topic===over?hoverOrigin:null);
+    const nextOrigin=origin??(topic===over?hoverOrigin:null);
     clearHover();
-    selectTopic(topic);
-    if(connectionFocus!==topic)expandedConnections=false;
+    selectTopic(topic,{focus});
+    connectionOrigin=nextOrigin;
     connectionFocus=topic;
-  }
-  function focusTopicAction(){
-    requestAnimationFrame(()=>{
-      const more=$('.map-topic-peek[data-open] .map-peek-more:not([hidden])',peekLayer);
-      (more||articlesButton).focus({preventScroll:true});
-    });
+    if(!reduced.matches)selectionPulse={node:topic,start:performance.now()};
   }
   function locateTopic(topic){
     if(!topic)return;
@@ -228,15 +266,15 @@ export function renderMap(root,parameters,openFind){
     if(!filterNode(topic)){scope=includeMapNode(scope,topic);minimapDirty=true;}
     if(inProgress&&!matchesTopic(topic,scope,true))finder.clearProgress();
     connectionFocus=null;expandedConnections=false;
-    selectTopic(topic);
-    const {x,y}=topicLayout.points.get(topic),z=Math.max(camera.z,1);
+    selectTopic(topic,{anchor:{x:w/2,y:h/2}});
+    const {x,y}=topicLayout.points.get(topic),z=Math.max(camera.z,overviewScale*1.15);
     const {top,bottom,right}=framingInsets();
     moveTo({x:x+right/(2*z),y:y-(top-bottom)/(2*z),z});
     canvas.focus({preventScroll:true});
   }
   function reset(){
     scope=emptyMapScope;typeFilter.value='';
-    switchToTopics();spatialProgress.close();closePanel();clearTopic();
+    switchToTopics();closePanel();clearTopic();
     transition=null;inertia=false;clearHover();minimapDirty=true;
     topicFocus=defaultTopic;finder.update(topicFocus,scope,true);
     topicOverview=true;camera=fit();storeCamera();request();
@@ -253,7 +291,7 @@ export function renderMap(root,parameters,openFind){
     scope=next;minimapDirty=true;
     transition=null;inertia=false;topicOverview=false;
     clearHover();
-    if(chosen&&!filterNode(chosen)){spatialProgress.close();clearTopic();panel.hidden=true;}
+    if(chosen&&!filterNode(chosen)){clearTopic();panel.hidden=true;}
     if(trail.some(id=>!filterNode(all.get(id)))){setTrail([]);activeStudy=null;}
     if(!filterNode(topicFocus))topicFocus=mapTopics.find(filterNode)||defaultTopic;
     finder.update(topicFocus,scope,false);
@@ -290,27 +328,25 @@ export function renderMap(root,parameters,openFind){
     revealInTree(n);
     moveTo({x:target.x+(right-left)/z,y:target.y+vertical/z,z});
   }
+  const zoomLimit=z=>topicMode?clamp(z,overviewScale*.42,overviewScale*5):clamp(z,.10,7);
   function zoomStep(factor){
     const target=transition?.to??camera;
     clearHover();
-    moveTo({...target,z:clamp(target.z*factor,.10,7)},240);
+    moveTo({...target,z:zoomLimit(target.z*factor)},260);
   }
-  function zoomIn(){zoomStep(topicMode?1.3:1.45);}
-  function zoomOut(){zoomStep(topicMode?1/1.3:.72);}
+  function zoomIn(){zoomStep(topicMode?1.25:1.45);}
+  function zoomOut(){zoomStep(topicMode?1/1.25:.72);}
   function openTopicProgress(topic,trigger,allArticles=false){
     if(!topic)return;
-    selectTopic(topic);
     clearHover();
-    spatialProgress.open(topic,trigger,{allArticles,
-      connections:'<button type="button" class="btn small" data-topic-relations>'+icon('link')+'Зв’язки теми</button>'});
-    selection.hidden=true;
+    selectTopic(topic,{allArticles,trigger,focus:true});
   }
   function zoom(factor,x=w/2,y=h/2){
     if(topicMode)topicOverview=false;
     clearHover();
     const [a,b]=world(x,y);
     transition=null;inertia=false;
-    camera.z=clamp(camera.z*factor,.10,7);
+    camera.z=zoomLimit(camera.z*factor);
     camera.x=a-(x-w/2)/camera.z;camera.y=b-(y-h/2)/camera.z;
     storeCamera();request();
   }
@@ -330,7 +366,7 @@ export function renderMap(root,parameters,openFind){
     const routeOverview=trail.length>0&&lod<3;
     const label=routeOverview?'Маршрут · '+trail.length+' матеріалів':topicMode?'Між дисциплінами':lod===0?detailNames[1]:detailNames[lod];
     if(label!==lastLabel){lodLabel.textContent=label;lastLabel=label;}
-    const scale=Math.round(camera.z*100)+'%';
+    const scale=Math.round(camera.z/(topicMode?overviewScale:1)*100)+'%';
     if(scale!==lastScale){scaleLabel.value=scale;lastScale=scale;}
     ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
     topicBack.hidden=topicMode;
@@ -349,7 +385,7 @@ export function renderMap(root,parameters,openFind){
     if(topicMode){
       const candidate=connectionFocus||over;
       const focus=candidate&&matchesTopic(candidate,scope,inProgress)&&
-        !((activePointers.size&&moved)||transition||inertia||scene.hasAttribute('data-progress-open'))?candidate:null;
+        !((activePointers.size&&moved)||transition||inertia)?candidate:null;
       const expanded=focus===connectionFocus&&expandedConnections;
       const view=projectTopicPlane({screen,width:w,height:h,zoom:camera.z,scope,
         started:inProgress,type:typeFilter.value,over:focus,expanded,showAllBridges,layout:topicLayout});
@@ -363,20 +399,21 @@ export function renderMap(root,parameters,openFind){
         const actionLabel=showAllBridges?'Згорнути додаткові зв’язки':
           'Показати всі зв’язки · ще '+extraBridges;
         if(bridgeToggle.getAttribute('aria-expanded')!==expandedState)bridgeToggle.setAttribute('aria-expanded',expandedState);
-        if(bridgeToggle.getAttribute('aria-label')!==actionLabel)bridgeToggle.setAttribute('aria-label',actionLabel);
+        if(lastBridgeLabel!==actionLabel){bridgeToggle.setAttribute('aria-label',actionLabel);lastBridgeLabel=actionLabel;}
       }
       const totals=describeCount(view.visible.size,topicNouns)+
         (view.comparing?' · '+describeCount(view.bridgeTotal,bridgeNouns):'');
-      if(mapMetrics.value!==totals)mapMetrics.value=totals;
+      if(lastMetrics!==totals){mapMetrics.value=totals;lastMetrics=totals;}
       hits=view.hits;
       const viewport={width:w,height:h,insets:topicInsets(),radius:view.radius,reduced:reduced.matches,fontVersion};
       const origin=focus===connectionFocus?connectionOrigin:hoverOrigin;
-      const peek=topicPeek.draw(hits,focus,viewport,{remaining:view.remaining,expanded,origin});
-      if(view.related.length&&!selection.hidden){
-        viewport.selection={x:selection.offsetLeft,y:selection.offsetTop,w:selection.offsetWidth,h:selection.offsetHeight};
+      if(!topicPanel.hidden){
+        viewport.selection={x:topicPanel.offsetLeft,y:topicPanel.offsetTop,w:topicPanel.offsetWidth,h:topicPanel.offsetHeight};
       }
+      const peek=topicPeek.draw(hits,focus,viewport,{remaining:view.remaining,expanded,origin});
       const labelled=topicLabels.draw(view.related,peek,viewport);
-      const motion=animateTopics(focus,view,labelled,time,reduced.matches);
+      if(selectionPulse&&time-selectionPulse.start>=topicPulseDuration)selectionPulse=null;
+      const motion=animateTopics(focus,view,labelled,time,reduced.matches,selectionPulse);
       drawTopicPlane(ctx,{width:w,height:h,color,chosen,motion,view});
       scene.toggleAttribute('data-topic-focus',!!focus);
       empty.hidden=!view.empty;
@@ -386,7 +423,7 @@ export function renderMap(root,parameters,openFind){
       if(motion.running)request();
       return;
     }
-    bridgeToggle.hidden=true;scene.removeAttribute('data-extra-bridges');
+    bridgeToggle.hidden=true;scene.removeAttribute('data-extra-bridges');scene.removeAttribute('data-topic-focus');
     topicPeek.clear();topicLabels.clear();empty.hidden=true;
     const [a,b]=world(-175,-100),[c,d]=world(w+175,h+100);
     const view=[a,b,c,d],nodes=routeOverview?[]:visibleNodes(lod,view).filter(n=>filterNode(n)&&(lod>0||n.count));
@@ -544,7 +581,12 @@ export function renderMap(root,parameters,openFind){
     mctx.setTransform(1,0,0,1,0,0);mctx.clearRect(0,0,mini.width,mini.height);mctx.drawImage(miniBase,0,0);
     mctx.setTransform(ratio,0,0,ratio,0,0);
     const [x,y]=world(0,0);
-    mctx.strokeStyle=color.brand;mctx.strokeRect(x*k+dx,y*k+dy,w/camera.z*k,h/camera.z*k);
+    const [right,bottom]=world(w,h);
+    if(x<=minX&&y<=minY&&right>=maxX&&bottom>=maxY)return;
+    const leftPx=clamp(x*k+dx,3,mw-3),topPx=clamp(y*k+dy,3,mh-3);
+    const rightPx=clamp(right*k+dx,3,mw-3),bottomPx=clamp(bottom*k+dy,3,mh-3);
+    if(rightPx<=leftPx||bottomPx<=topPx)return;
+    mctx.strokeStyle=color.brand;mctx.strokeRect(leftPx,topPx,rightPx-leftPx,bottomPx-topPx);
   }
   function hitMarker(x,y){
     if(!topicMode)return hits.findLast(o=>x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h);
@@ -574,7 +616,7 @@ export function renderMap(root,parameters,openFind){
     },next?70:170);
   }
   function hoverAt({x,y}){
-    if(topicMode&&(overflow.open||scene.hasAttribute('data-progress-open')))return;
+    if(topicMode&&overflow.open)return;
     const marker=hitMarker(x,y), next=marker?.n||null;
     if(topicMode){
       canvas.style.cursor=next?'pointer':'';
@@ -627,13 +669,27 @@ export function renderMap(root,parameters,openFind){
     if(trail.length&&detailAt(camera.z)<3)fitTrail();
   }
   function closePanel(){panel.hidden=true;chosen=null;contextNode=null;request();if(closeReturn?.isConnected)closeReturn.focus();closeReturn=null;}
-  function activate(n){
+  function activate(n,focus=false){
     tooltip.hidden=true;
-    if(topicMode&&n.depth===3){selectTopic(n);return;}
-    jump(n.id,n.article&&detailAt(camera.z)===4?camera.z:undefined);
+    if(topicMode&&n.depth===3){showTopicConnections(n,null,focus);return;}
+    if(n.article){
+      transition=null;inertia=false;clearHover();spatialProgress.close();
+      chosen=n;topicFocus=n.parent;branch=n.parent;closeReturn=canvas;
+      showPanel(n);
+      const [x,y]=screen(n.x,n.y);
+      panel.toggleAttribute('data-on-left',x>w*.57);
+      panel.toggleAttribute('data-on-top',y>h*.58);
+      revealInTree(n);request();
+      if(focus)$('h2',panel)?.focus({preventScroll:true});
+      return;
+    }
+    jump(n.id);
   }
   function showPanel(n){
     panel.hidden=false;
+    panel.toggleAttribute('data-article',Boolean(n.article));
+    panel.removeAttribute('data-on-left');
+    panel.removeAttribute('data-on-top');
     const close='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div>';
     if(!n.article){
       const section=n.depth===2?n:n.depth===3?n.parent:null;
@@ -644,14 +700,16 @@ export function renderMap(root,parameters,openFind){
     }
     const a=n.article, saved=getState().bookmarks.includes(a.id);
     const prereq=a.background.map(term=>'<li>'+e(term)+'</li>').join('')+a.prerequisites.map(id=>'<li><a href="'+articleLink(id)+'">'+e(byId[id].title)+'</a></li>').join('');
-    panel.innerHTML=close+'<span class="tag" data-d="'+n.d+'">'+byDiscipline[n.d].title+' · '+e(a.category)+'</span><h2>'+e(a.title)+'</h2><p>'+e(a.summary)+'</p><p class="meta">'+e(levels[a.level])+' · '+a.estimatedReadingTime+' хв</p>'+
+    panel.innerHTML='<header class="map-article-heading">'+close+'<span class="tag" data-d="'+n.d+'">'+byDiscipline[n.d].title+' · '+e(a.category)+'</span><h2 tabindex="-1">'+e(a.title)+'</h2><p class="meta">'+e(levels[a.level])+' · '+a.estimatedReadingTime+' хв</p></header>'+
+      '<div class="actions map-article-actions"><a class="btn primary" href="'+articleLink(a.id)+'">Читати статтю'+icon('arrow')+'</a>'+iconButton('bookmark',saved?'Вилучити закладку':'Зберегти статтю','bookmark','data-id="'+a.id+'" aria-pressed="'+saved+'"')+(activeStudy?'<button class="btn small" type="button" data-map="guide-back">До маршруту</button>':'')+'</div><p>'+e(a.summary)+'</p>'+
       '<div class="map-panel-reading"><span>Статус читання</span>'+readingControls(a,true)+'</div>'+
-      equation(a.formulas[0].tex,true)+(prereq?'<details><summary>Попередні знання</summary><ul>'+prereq+'</ul></details>':'')+
-      '<details><summary>Пов’язані поняття</summary><ul>'+linksFrom(a.id).map(item=>'<li><button type="button" class="text-link" data-map-id="'+item.id+'">'+e(byId[item.id].title)+'</button><br>'+relations[item.type].label+'</li>').join('')+'</ul></details><div class="actions"><a class="btn small primary" href="'+articleLink(a.id)+'">Читати статтю</a>'+iconButton('bookmark',saved?'Вилучити закладку':'Зберегти статтю','bookmark','data-id="'+a.id+'" aria-pressed="'+saved+'"')+(activeStudy?'<button class="btn small" type="button" data-map="guide-back">До маршруту</button>':'')+'</div>';
+      '<details><summary>Формула</summary>'+equation(a.formulas[0].tex,true)+'</details>'+(prereq?'<details><summary>Попередні знання</summary><ul>'+prereq+'</ul></details>':'')+
+      '<details><summary>Пов’язані поняття</summary><ul>'+linksFrom(a.id).map(item=>'<li><button type="button" class="text-link" data-map-id="'+item.id+'">'+e(byId[item.id].title)+'</button><br>'+relations[item.type].label+'</li>').join('')+'</ul></details>';
     math(panel);
   }
   function openRoute(from='',to=''){
     activeStudy=null;
+    spatialProgress.close();panel.removeAttribute('data-article');
     panel.hidden=false;
     panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div><h2>Маршрут між поняттями</h2><form id="path-form"><label>Початок<select name="from" required><option value="">Виберіть статтю</option>'+articleOptions+'</select></label><label>Кінець<select name="to" required><option value="">Виберіть статтю</option>'+articleOptions+'</select></label><button class="btn small primary" type="submit">Знайти маршрут</button></form><div id="path-result" role="status"></div>';
     const form=$('#path-form',panel);form.elements.from.value=from;form.elements.to.value=to;
@@ -677,14 +735,14 @@ export function renderMap(root,parameters,openFind){
   function openStudyPath(path){
     switchToDetails();scope=emptyMapScope;typeFilter.value='';minimapDirty=true;branch=null;
     activeStudy=path;setTrail(path.ids);fitTrail();
-    panel.hidden=false;
+    panel.hidden=false;panel.removeAttribute('data-article');
     panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div><h2>'+e(path.title)+'</h2><p>'+e(path.description)+'</p><ol class="path-map-list">'+path.ids.map((id,i)=>'<li data-d="'+byId[id].discipline+'"><button type="button" class="text-link" data-map-id="'+id+'">'+e(byId[id].title)+'</button><p>'+e(path.notes[i])+'</p></li>').join('')+'</ol><a class="btn small" href="#/routes?path='+path.id+'">Усі кроки маршруту</a>';
   }
   const legend=()=>{
-    panel.hidden=false;
+    spatialProgress.close();panel.hidden=false;panel.removeAttribute('data-article');
     panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити панель','map-close')+'</div><h2>Зв’язки та керування</h2><ul>'+Object.entries(relations).map(([id,r])=>'<li><svg class="map-key" viewBox="0 0 26 6" style="border:0" aria-hidden="true"><path d="M0 3h26" stroke="var(--brand)" stroke-width="2" stroke-dasharray="'+edgeStyle(id).join(' ')+'"/></svg>'+r.label+'</li>').join('')+'</ul><p>Наведіть вказівник на тему, щоб побачити її зв’язки. Коліщатко, щипок або кнопки змінюють масштаб. Перетягуйте полотно чи рухайтеся стрілками. Натисніть Enter, щоб вибрати вузол у центрі.</p><div class="actions"><a class="btn small" href="#/map">До дерева знань</a></div>';
   };
-  function context(n,via){contextNode=n;panel.hidden=false;closeReturn=via;
+  function context(n,via){spatialProgress.close();contextNode=n;panel.hidden=false;panel.removeAttribute('data-article');closeReturn=via;
     panel.innerHTML='<div class="close-panel">'+iconButton('close','Закрити меню вузла','map-close')+'</div><h2>'+e(n.title)+'</h2><div class="actions"><button class="btn small" data-map="center-node">Центрувати</button><button class="btn small" data-map="copy-node">Копіювати посилання</button>'+(n.article?'<a class="btn small primary" href="'+articleLink(n.id)+'">Читати</a>':'')+'</div>';
     $('[data-map="center-node"]',panel).focus();
   }
@@ -708,8 +766,7 @@ export function renderMap(root,parameters,openFind){
       const topic=all.get(target.dataset.relatedTopic);
       if(topic&&topicMode){
         overflow.open=false;
-        showTopicConnections(topic);
-        if(event.detail===0)focusTopicAction();
+        showTopicConnections(topic,null,event.detail===0);
       }
       return;
     }
@@ -746,8 +803,6 @@ export function renderMap(root,parameters,openFind){
       else locateTopic(topicFocus);
       history.replaceState(history.state,'','#/map');
     }
-    if(action==='spatial-articles')openTopicProgress(chosen,target,true);
-    if(action==='spatial-clear'){clearHover();clearTopic();canvas.focus({preventScroll:true});}
     if(action==='map-reset')centerTopicView();
     if(action==='map-close')closePanel();
     if(action==='map-find')openFind(id=>jump(id));
@@ -757,12 +812,7 @@ export function renderMap(root,parameters,openFind){
     if(action==='copy-node'&&contextNode){const link=new URL(location.href);link.hash='/map?focus='+encodeURIComponent(contextNode.id);copy(link.href);}
   });
   on(typeFilter,'change',request);
-  on(document,'readingchange',event=>{
-    const topic=all.get(event.detail.id)?.parent;
-    if(topic){
-      updateProgressButtons(progressLayer,topic);
-      updateProgressButtons(selection,topic);
-    }
+  on(document,'readingchange',()=>{
     if(inProgress)minimapDirty=true;
     request();
   });
@@ -778,13 +828,18 @@ export function renderMap(root,parameters,openFind){
     const preview=event.target.closest('[data-peek-topic]');
     if(!activePointers.size)pressedNode=preview?all.get(preview.dataset.peekTopic):hit(p.x,p.y);
     if(!topicMode||activePointers.size)clearHover();
+    canvas.setAttribute('data-pointer','');
     canvas.focus({preventScroll:true});canvas.setPointerCapture(event.pointerId);
     activePointers.set(event.pointerId,p);
-    if(activePointers.size===1){moved=false;didPan=false;velocity={x:0,y:0};lastMove=0;}
-    else moved=true;
+    if(activePointers.size===1){
+      moved=false;didPan=false;velocity={x:0,y:0};lastMove=0;
+      if(event.pointerType==='touch')driftAtmosphere(p);
+    }
+    else {moved=true;driftAtmosphere();}
     transition=null;inertia=false;canvas.classList.add('dragging');request();
   }
   on(canvas,'pointerdown',startPointer);on(peekLayer,'pointerdown',startPointer);
+  on(canvas,'blur',()=>canvas.removeAttribute('data-pointer'));
   on(canvas,'pointermove',event=>{
     const p=local(event);
     if(!activePointers.has(event.pointerId)){
@@ -813,13 +868,14 @@ export function renderMap(root,parameters,openFind){
   });
   function release(event){
     if(!activePointers.delete(event.pointerId)||activePointers.size)return;
+    if(event.pointerType==='touch'||event.type==='pointercancel')driftAtmosphere();
     canvas.classList.remove('dragging');
     const n=pressedNode;
     pressedNode=null;
     if(event.type==='pointerup'&&!moved){
-      if(n&&topicMode&&(event.pointerType==='touch'||connectionFocus))showTopicConnections(n,local(event));
+      if(n&&topicMode)showTopicConnections(n,local(event));
       else if(n)activate(n);
-      else if(topicMode&&(connectionFocus||overflow.open)){
+      else if(topicMode&&(chosen||overflow.open)){
         overflow.open=false;clearHover();clearTopic();
       }
     }
@@ -827,6 +883,18 @@ export function renderMap(root,parameters,openFind){
     storeCamera();request();
   }
   on(canvas,'pointerup',release);on(canvas,'pointercancel',release);on(canvas,'lostpointercapture',release);
+  on(stage,'pointermove',event=>{
+    if(activePointers.size<2&&(event.pointerType!=='touch'||activePointers.has(event.pointerId)))driftAtmosphere(local(event,stage));
+  });
+  on(stage,'pointerleave',()=>driftAtmosphere());
+  on(window,'blur',()=>driftAtmosphere());
+  on(reduced,'change',()=>{
+    if(reduced.matches){
+      driftAtmosphere();selectionPulse=null;inertia=false;
+      if(transition){camera=transition.to;transition=null;storeCamera();}
+    }
+    request();
+  });
   const inTopicOverlay=el=>peekLayer.contains(el)||relatedLayer.contains(el)||overflow.contains(el);
   on(canvas,'pointerleave',event=>{
     if(overflow.open||inTopicOverlay(event.relatedTarget))cancelHoverTimer();
@@ -855,6 +923,7 @@ export function renderMap(root,parameters,openFind){
   });
   on(canvas,'contextmenu',event=>{const p=local(event),n=hit(p.x,p.y);if(n){event.preventDefault();context(n,canvas);}});
   on(canvas,'keydown',event=>{
+    canvas.removeAttribute('data-pointer');
     const deltas={ArrowLeft:[-60,0],ArrowRight:[60,0],ArrowUp:[0,-60],ArrowDown:[0,60]};
     if(deltas[event.key]){
       event.preventDefault();transition=null;inertia=false;
@@ -868,17 +937,13 @@ export function renderMap(root,parameters,openFind){
     if(event.key==='Enter'||event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){
       event.preventDefault();
       const nearest=hits.slice().sort((a,b)=>Math.hypot(a.x+a.w/2-w/2,a.y+a.h/2-h/2)-Math.hypot(b.x+b.w/2-w/2,b.y+b.h/2-h/2))[0]?.n;
-      if(nearest&&event.key==='Enter'){
-        if(topicMode&&nearest.depth===3){
-          showTopicConnections(nearest);
-          focusTopicAction();
-        }else activate(nearest);
-      }else if(nearest)context(nearest,canvas);
+      if(nearest&&event.key==='Enter')activate(nearest,true);
+      else if(nearest)context(nearest,canvas);
     }
   });
   on(document,'keydown',event=>{
     if(event.defaultPrevented||event.key!=='Escape'||document.querySelector('dialog[open]'))return;
-    if(!tools.hidden&&(tools.contains(document.activeElement)||document.activeElement===filterToggle)){
+    if(!tools.hidden&&(tools.contains(document.activeElement)||document.activeElement===filterToggle||document.activeElement===searchTrigger)){
       event.preventDefault();showFilters(false,true);return;
     }
     if(overflow.open){overflow.open=false;$('summary',overflow).focus({preventScroll:true});return;}

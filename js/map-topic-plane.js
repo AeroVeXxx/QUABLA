@@ -5,6 +5,7 @@ import {topicInProgress} from './topic-progress.js';
 import {matchesMapNode} from './map-scope.js';
 
 export const mapTopics=inLevel(2);
+export const topicPulseDuration=640;
 const degree=new Map(mapTopics.map(n=>[n,0]));
 for(const {source,topic} of topicEdges){
   degree.set(source,degree.get(source)+1);
@@ -53,7 +54,7 @@ function networkPositions(){
 let network;
 export function layoutTopicPlane(width,height){
   network??=networkPositions();
-  const spanX=Math.min(990,width*.92),spanY=Math.min(570,Math.max(107,height*.90));
+  const spanX=Math.min(1480,width*.96),spanY=Math.min(830,Math.max(107,height*.94));
   const xs=network.map(p=>p.x),ys=network.map(p=>p.y);
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   const coordinates=network.map(({n,x,y})=>({n,x:spanX*((x-x0)/(x1-x0)-.5),y:spanY*((y-y0)/(y1-y0)-.5)}));
@@ -100,13 +101,25 @@ function keyBridges(ranked,limit,coverDisciplines){
 }
 
 export function createTopicMotion(){
-  let previous,dim=0;
-  const opacity=new Map(),edges=new Map(),bridges=new Map(),centres=new Map();
-  return (over,view,labelled,time,reduced)=>{
+  let previous,enteredAt,dim=0;
+  const opacity=new Map(),edges=new Map(),bridges=new Map(),centres=new Map(),reveals=new Map();
+  return (over,view,labelled,time,reduced,selectionPulse)=>{
     const {visible,connections,secondary,primaryBridges}=view;
     const elapsed=clamp(time-(previous??time),8,40);
     const step=reduced?1:1-Math.exp(-elapsed/64);
-    let running=false;
+    enteredAt??=time;
+    if(reduced||over)enteredAt=-Infinity;
+    const arrival=clamp((time-enteredAt)/465,0,1);
+    const pulseTime=selectionPulse?Math.max(0,time-selectionPulse.start):Infinity;
+    const pulse=!reduced&&pulseTime<topicPulseDuration?{node:selectionPulse.node,time:pulseTime}:null;
+    const signals=pulse?new Map():null;
+    if(pulse){
+      connections.slice(0,3).forEach((edge,index)=>{
+        const position=(pulseTime-74-34*index)/430;
+        if(position>0&&position<1)signals.set(edge,position);
+      });
+    }
+    let running=arrival<1||Boolean(pulse);
     function approach(current,target){
       const next=current+(target-current)*step;
       if(Math.abs(next-target)<.012)return target;
@@ -130,9 +143,16 @@ export function createTopicMotion(){
     const targets=new Map(connections.map(edge=>{
       const named=labelled.has(edge.source===over?edge.topic:edge.source);
       const intensity=secondary.has(edge)?(named?.53:.27):(named?1:.66);
+      if(!reveals.has(edge))reveals.set(edge,{from:over,start:time,progress:0});
       return [edge,intensity];
     }));
     followEdges(edges,targets);
+    for(const [edge,reveal] of reveals){
+      if(!edges.has(edge)){reveals.delete(edge);continue;}
+      const fraction=reduced?1:clamp((time-reveal.start)/245,0,1);
+      reveal.progress=1-(1-fraction)**2;
+      if(fraction<1)running=true;
+    }
     const extraOpacity=.25/Math.max(1,Math.sqrt(view.bridges.length/48));
     followEdges(bridges,new Map(view.bridges.map(edge=>[edge,primaryBridges.has(edge)?.57:extraOpacity])));
     const highlights=new Map();
@@ -144,7 +164,7 @@ export function createTopicMotion(){
       const next=approach(current,Number(node===over));
       if(next)centres.set(node,next);else centres.delete(node);
     }
-    return {dim,opacity,edges,bridges,highlights,centres,running};
+    return {dim,opacity,edges,bridges,highlights,centres,reveals,arrival,pulse,signals,running};
   };
 }
 
@@ -177,7 +197,7 @@ export function projectTopicPlane({screen,width,height,zoom,scope,started,type,o
   const displayed=expanded?neighbors:neighbors.slice(0,limit);
   const connections=displayed.map(({edge})=>edge),secondary=new Set(connections.slice(limit));
   const positions=new Map(),onscreen=[],hits=[];
-  const radius=clamp(Math.min(layout.gap*.23,5.1)*zoom**.26,2.6,6);
+  const radius=clamp(Math.min(layout.gap*.21,4.7)*zoom**.38,2.65,7.35);
   for(const n of mapTopics){
     const {x,y}=layout.points.get(n);
     const [cx,cy]=screen(x,y),half=14;
@@ -196,17 +216,34 @@ export function projectTopicPlane({screen,width,height,zoom,scope,started,type,o
 export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
   const {positions,onscreen,hits,primaryBridges}=view;
   const dot=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);};
-  function edgePath({source,topic},opacity,lineWidth){
+  function edgePath({source,topic},opacity,lineWidth,reveal,signal){
     const {cx:x,cy:y}=positions.get(source),{cx:u,cy:v}=positions.get(topic);
     if(Math.max(x,u)<0||Math.min(x,u)>width||Math.max(y,v)<0||Math.min(y,v)>height)return;
     const bend=source.d===topic.d?.06:.11;
     const cx=(x+u)/2+(v-y)*bend,cy=(y+v)/2+(x-u)*bend;
+    const progress=reveal?.progress??1;
+    if(progress<=0)return;
+    const reversed=reveal?.from===topic;
+    const [startX,startY,endX,endY]=reversed?[u,v,x,y]:[x,y,u,v];
+    const controlX=startX+(cx-startX)*progress,controlY=startY+(cy-startY)*progress;
+    const tailX=cx+(endX-cx)*progress,tailY=cy+(endY-cy)*progress;
     const gradient=ctx.createLinearGradient(x,y,u,v);
     gradient.addColorStop(0,color[source.d]);gradient.addColorStop(1,color[topic.d]);
     ctx.strokeStyle=gradient;
     ctx.lineWidth=lineWidth;
     ctx.globalAlpha=opacity;
-    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,u,v);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(startX,startY);
+    ctx.quadraticCurveTo(controlX,controlY,controlX+(tailX-controlX)*progress,controlY+(tailY-controlY)*progress);
+    ctx.stroke();
+    if(signal!==undefined){
+      const position=reveal?.from===motion.pulse.node?Math.min(signal,progress):1-signal;
+      if(position>progress)return;
+      const rest=1-position;
+      const sx=rest*rest*startX+2*rest*position*cx+position*position*endX;
+      const sy=rest*rest*startY+2*rest*position*cy+position*position*endY;
+      ctx.globalAlpha=opacity*Math.min(1,signal*6,(1-signal)*7);
+      ctx.fillStyle=color[motion.pulse.node.d];dot(sx,sy,2.5);ctx.fill();
+    }
   }
   const alphaFor=edge=>Math.min(motion.opacity.get(edge.source),motion.opacity.get(edge.topic));
   for(const primary of [false,true])for(const [edge,intensity] of motion.bridges){
@@ -215,8 +252,8 @@ export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
     if(opacity>.01)edgePath(edge,opacity,primary?1.15:.85);
   }
   for(const [edge,intensity] of motion.edges){
-    const opacity=.94*intensity*alphaFor(edge);
-    if(opacity>.01)edgePath(edge,opacity,.9+.7*intensity);
+    const opacity=.96*intensity*alphaFor(edge);
+    if(opacity>.01)edgePath(edge,opacity,.9+.9*intensity,motion.reveals.get(edge),motion.signals?.get(edge));
   }
 
   for(const {n,cx,cy,r:baseRadius} of onscreen){
@@ -224,13 +261,16 @@ export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
     if(!alpha||n===chosen)continue;
     const centre=motion.centres.get(n)??0;
     const emphasis=Math.max(centre,motion.highlights.get(n)??0);
-    const r=baseRadius*(.82+.18*alpha+.16*emphasis);
+    const distance=motion.arrival<1?Math.min(1,Math.hypot((cx-width/2)/(width/2),(cy-height/2)/(height/2))):0;
+    const entry=clamp((motion.arrival-distance*.48)/.52,0,1);
+    const weight=1-(1-entry)**2;
+    const r=baseRadius*(.82+.18*alpha+.16*emphasis)*(.52+.48*weight);
     if(centre>.01){
       ctx.globalAlpha=.24*alpha*centre;
       ctx.strokeStyle=color[n.d];ctx.lineWidth=1;
       dot(cx,cy,r+3+3*centre);ctx.stroke();
     }
-    ctx.globalAlpha=alpha*(1-.69*motion.dim*(1-emphasis));
+    ctx.globalAlpha=alpha*(.22+.78*weight)*(.93+.07*emphasis)*(1-.62*motion.dim*(1-emphasis));
     ctx.fillStyle=color[n.d];dot(cx,cy,r);ctx.fill();
   }
   const selected=hits.find(({n})=>n===chosen);
@@ -239,6 +279,12 @@ export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
     ctx.fillStyle=color[chosen.d];ctx.strokeStyle=color[chosen.d];ctx.lineWidth=1;
     ctx.globalAlpha=1;dot(x,y,r);ctx.fill();
     ctx.globalAlpha=.84;dot(x,y,r+4);ctx.stroke();
+    if(motion.pulse?.node===chosen){
+      const elapsed=motion.pulse.time/topicPulseDuration;
+      ctx.globalAlpha=.64*(1-elapsed)**1.7;
+      ctx.lineWidth=1.25;
+      dot(x,y,r+5+26*(1-(1-elapsed)**2));ctx.stroke();
+    }
   }
   ctx.globalAlpha=1;
 }
