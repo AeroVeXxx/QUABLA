@@ -198,6 +198,7 @@ async function render({focus=false}={}){
   const animate=Boolean(current)&&!reducedMotion.matches&&!document.hidden;
   const commit=()=>{
     if(token!==renderToken)return;
+    const firstView=!current;
     routeFade?.cancel();
     cleanup?.();cleanup=null;
     current=route;
@@ -211,6 +212,7 @@ async function render({focus=false}={}){
       if(typeof dispose==='function')cleanup=dispose;
       math(main);
     }catch(error){renderError(error);}
+    if(firstView)document.dispatchEvent(new Event('quabla:ready'));
   };
   // Use a live fade on phones so the dock stays tappable through each transition.
   if(animate&&!mobileLayout.matches&&document.startViewTransition){

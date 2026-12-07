@@ -3,7 +3,7 @@
 QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming. English is the default on your first visit. Use the language selector in the header to switch languages. Your browser remembers your choice. The interface, 269 topics, 290 articles, glossary, reading paths, and formula labels are available in English, Ukrainian, Russian, Simplified Chinese, Japanese, and Spanish.
 
 - **Knowledge map and topic tree.** Pan and zoom the map, then hover over or tap a node to see related topics. Select a related label to reveal its connections in the current view.
-- **Olympiad training.** Pink trophies mark Olympiad topics. The **Olympiads** filter works alongside discipline and section filters. Geometry, algebra, and physics lessons include practice problems with solutions.
+- **Olympiad training.** Gold trophies mark Olympiad topics. Under **Olympiads**, select **Mathematics**, **Physics**, or both. You can combine these selections with other disciplines and section filters. Geometry, algebra, and physics lessons include practice problems with solutions.
 - **Articles and reference material.** Explore KaTeX formulas, illustrations, a glossary, cross-disciplinary reading paths, further reading, and practice problems.
 - **Interactive labs.** Adjust the pendulum or heat conduction parameters and see the results on the graphs.
 - **Library.** Track your reading, save bookmarks, write notes, and organize collections. Export a JSON backup or switch between light and dark themes.

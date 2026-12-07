@@ -1,7 +1,9 @@
 // Translation order: English, Russian, Simplified Chinese, Japanese, Spanish.
 export default {
   'Олімпіади':['Olympiads','Олимпиады','竞赛','オリンピック対策','Olimpiadas'],
-  'Лише олімпіадні теми':['Olympiad topics only','Только олимпиадные темы','只显示竞赛主题','オリンピック対策のテーマのみ','Solo temas de olimpiadas'],
+  'Олімпіадна математика':['Olympiad mathematics','Олимпиадная математика','数学竞赛','数学オリンピック','Olimpiadas de matemáticas'],
+  'Олімпіадна фізика':['Olympiad physics','Олимпиадная физика','物理竞赛','物理オリンピック','Olimpiadas de física'],
+  'Скинути фільтри карти':['Clear map filters','Сбросить фильтры карты','清除地图筛选条件','マップの絞り込みを解除','Quitar filtros del mapa'],
   'Олімпіадних тем за цими фільтрами немає.':['No Olympiad topics match these filters.','По этим фильтрам нет олимпиадных тем.','没有竞赛主题符合当前筛选条件。','選択中の条件に一致するオリンピック対策のテーマがありません。','Ningún tema de olimpiadas coincide con estos filtros.'],
   'За цими фільтрами тем немає.':['No topics match these filters.','По этим фильтрам нет тем.','没有主题符合当前筛选条件。','選択中の条件に一致するテーマがありません。','Ningún tema coincide con estos filtros.'],
   'Олімпіадна підготовка':['Olympiad training','Олимпиадная подготовка','竞赛训练','オリンピック対策','Preparación olímpica'],
@@ -116,7 +118,6 @@ export default {
   'За назвою':['By title','По названию','按标题排序','タイトル順','Por título'],
   'За часом читання':['By reading time','По времени чтения','按阅读时长排序','読了時間順','Por tiempo de lectura'],
   'Усі науки й розділи':['All disciplines and sections','Все дисциплины и разделы','所有学科和分支','すべての学問分野と領域','Todas las disciplinas y secciones'],
-  'Скинути вибір наук і розділів':['Clear discipline and section filters','Сбросить фильтры дисциплин и разделов','清除学科和分支筛选','学問分野と領域の絞り込みを解除','Quitar filtros de disciplinas y secciones'],
   'Інтерактивна карта знань':['Interactive knowledge map','Интерактивная карта знаний','交互式知识地图','インタラクティブな知識マップ','Mapa interactivo del conocimiento'],
   'Науки та зв’язки на карті':['Disciplines and connections on the map','Дисциплины и связи на карте','地图上的学科与关联','マップ上の学問分野と関連','Disciplinas y conexiones en el mapa'],
   'Теми та зв’язки у вибраних розділах або дисциплінах':['Topics and connections in selected sections or disciplines','Темы и связи в выбранных разделах или дисциплинах','所选学科或分支中的主题与关联','選択した学問分野や領域のトピックと関連','Temas y conexiones en las secciones o disciplinas seleccionadas'],

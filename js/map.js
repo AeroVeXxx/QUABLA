@@ -5,7 +5,7 @@ import {all,colors,visibleNodes,inLevel,visibleEdges,edgeStyle,descendants,detai
 import {mapCards} from './map-visuals.js';
 import {defaultTopic,preferredTopic,topicConnections} from './topic-network.js';
 import {mountMapDiscovery} from './map-discovery.js';
-import {changeDiscipline,changeSection,emptyMapScope,includeMapNode,matchesMapNode} from './map-scope.js';
+import {changeDiscipline,changeOlympiad,changeSection,emptyMapScope,includeMapNode,matchesMapNode} from './map-scope.js';
 import {mountTopicRelations} from './topic-relations-view.js';
 import {createTopicMotion,drawTopicPlane,layoutTopicPlane,mapTopics,matchesTopic,projectTopicPlane,topicPulseDuration} from './map-topic-plane.js';
 import {mountTopicPeek} from './map-topic-peek.js';
@@ -20,12 +20,16 @@ const articleOptions=articles.map(a=>'<option value="'+a.id+'">'+e(a.title)+'</o
 const plurals=new Intl.PluralRules('uk'),topicNouns={one:'тема',few:'теми',many:'тем'};
 const bridgeNouns={one:'зв’язок',few:'зв’язки',many:'зв’язків'};
 const describeCount=(count,words)=>count+' '+(words[plurals.select(count)]||words.many);
+const olympiadLabels={math:'Олімпіадна математика',physics:'Олімпіадна фізика'};
 const disciplineLegend='<div class="map-legend" role="group" aria-label="Науки та зв’язки на карті">'+
   '<div class="map-legend-disciplines">'+disciplines.map(({id,title})=>
     '<button type="button" class="btn small map-discipline-filter" data-map-scope="'+id+'" data-d="'+id+'" aria-pressed="false">'+
     '<i class="map-discipline-key" aria-hidden="true"></i><span>'+e(title)+'</span></button>').join('')+'</div>'+
-  '<div class="map-legend-controls"><button type="button" class="btn small map-olympiad-toggle" aria-pressed="false" aria-label="Лише олімпіадні теми" title="Лише олімпіадні теми">'+icon('trophy')+'<span>Олімпіади</span></button>'+
-  '<button type="button" class="btn small map-legend-all" data-map-scope="" aria-pressed="true" aria-label="Усі науки й розділи" title="Скинути вибір наук і розділів">Усі</button></div>'+
+  '<button type="button" class="btn small map-legend-all" data-map-scope="" aria-pressed="true" aria-label="Усі науки й розділи" title="Скинути фільтри карти">Усі</button>'+
+  '<div class="map-legend-olympiads" role="group" aria-label="Олімпіади"><span class="map-olympiad-caption" aria-hidden="true">Олімпіади</span>'+
+  Object.entries(olympiadLabels).map(([id,label])=>
+    '<button type="button" class="btn small map-olympiad-toggle" data-map-olympiad="'+id+'" aria-pressed="false" aria-label="'+label+'" title="'+label+'">'+
+    icon('trophy')+'<span>'+e(byDiscipline[id].title)+'</span></button>').join('')+'</div>'+
   '<button type="button" class="btn small map-bridge-toggle" data-action="map-bridge-toggle" aria-controls="map-graph" aria-expanded="false" hidden>'+
   icon('link')+'<span class="map-bridge-label"><span>Усі зв’язки</span><span>Згорнути</span></span><span class="map-bridge-count"></span>'+icon('chevron')+'</button></div>';
 export function renderMap(root,parameters,openFind){
@@ -71,7 +75,7 @@ export function renderMap(root,parameters,openFind){
   const relatedLayer=$('.map-related-labels',scene);
   const mapMetrics=$('.map-metrics',scene);
   const scopeButtons=scene.querySelectorAll('.map-legend [data-map-scope]');
-  const olympiadToggle=$('.map-olympiad-toggle',scene);
+  const olympiadButtons=scene.querySelectorAll('[data-map-olympiad]');
   const bridgeToggle=$('.map-bridge-toggle',scene),bridgeCount=$('.map-bridge-count',bridgeToggle);
   const overflow=$('.map-label-overflow',scene);
   const tree=$('#map-tree',scene), treeBody=$('.map-tree-body',tree), treeToggle=$('[data-map=tree]',scene);
@@ -82,6 +86,9 @@ export function renderMap(root,parameters,openFind){
   const animateTopics=createTopicMotion();
   const controller=new AbortController();
   const on=(el,event,fn,options={})=>el.addEventListener(event,fn,{...options,signal:controller.signal});
+  const intro=$('.site-intro:not([hidden],[data-leaving])');
+  let waitingForIntro=Boolean(intro);
+  if(intro)on(intro,'quabla:reveal',()=>{waitingForIntro=false;request();},{once:true});
   const topicPeek=mountTopicPeek(peekLayer,controller.signal);
   const topicLabels=mountTopicLabels(relatedLayer,overflow);
   let w=1,h=1, ratio=1, frame=0, chosen=null, over=null, hits=[], trail=[], transform=null, transition=null;
@@ -383,10 +390,10 @@ export function renderMap(root,parameters,openFind){
       showAllBridges=false;
       for(const button of scopeButtons){
         const id=button.dataset.mapScope;
-        const pressed=id?scope.disciplines.has(id):!scope.disciplines.size&&!scope.sections.size&&!scope.olympiad;
+        const pressed=id?scope.disciplines.has(id)&&!scope.olympiads.has(id):!scope.disciplines.size&&!scope.sections.size;
         button.setAttribute('aria-pressed',String(pressed));
       }
-      olympiadToggle.setAttribute('aria-pressed',String(scope.olympiad));
+      for(const button of olympiadButtons)button.setAttribute('aria-pressed',String(scope.olympiads.has(button.dataset.mapOlympiad)));
     }
     mapMetrics.hidden=!topicMode;
     if(topicMode){
@@ -420,13 +427,14 @@ export function renderMap(root,parameters,openFind){
       const peek=topicPeek.draw(hits,focus,viewport,{remaining:view.remaining,expanded,origin});
       const labelled=topicLabels.draw(view.related,peek,viewport);
       if(selectionPulse&&time-selectionPulse.start>=topicPulseDuration)selectionPulse=null;
-      const motion=animateTopics(focus,view,labelled,time,reduced.matches,selectionPulse);
+      const motion=animateTopics(focus,view,labelled,time,reduced.matches,selectionPulse,waitingForIntro);
       drawTopicPlane(ctx,{width:w,height:h,color,chosen,motion,view,previewed:peek?focus:null});
       scene.toggleAttribute('data-topic-focus',!!focus);
       empty.hidden=!view.empty;
       if(view.empty){
         const message=inProgress?'Немає початих незавершених тем.':
-          scope.olympiad?'Олімпіадних тем за цими фільтрами немає.':'За цими фільтрами тем немає.';
+          scope.olympiads.size&&scope.olympiads.size===scope.disciplines.size?
+            'Олімпіадних тем за цими фільтрами немає.':'За цими фільтрами тем немає.';
         if(message!==emptyMessage){empty.textContent=message;emptyMessage=message;}
       }
       cards.draw([],selected);
@@ -764,7 +772,7 @@ export function renderMap(root,parameters,openFind){
   on(scene,'click',event=>{
     const target=event.target.closest('button');if(!target)return;
     if(target.hasAttribute('data-map-scope')){applyMapScope(changeDiscipline(scope,target.dataset.mapScope));return;}
-    if(target===olympiadToggle){applyMapScope({...scope,olympiad:!scope.olympiad});return;}
+    if(target.hasAttribute('data-map-olympiad')){applyMapScope(changeOlympiad(scope,target.dataset.mapOlympiad));return;}
     if(target===bridgeToggle){
       showAllBridges=!showAllBridges;
       overflow.open=false;connectionFocus=null;expandedConnections=false;clearHover();

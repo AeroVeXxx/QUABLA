@@ -1,16 +1,28 @@
 import {areas} from './data.js';
 
 const sectionDisciplines=new Map(areas.map(({id,discipline})=>[id,discipline]));
-export const emptyMapScope={disciplines:new Set(),sections:new Set(),olympiad:false};
+export const emptyMapScope={disciplines:new Set(),sections:new Set(),olympiads:new Set()};
+
+function selectDisciplines(scope,disciplines,olympiads){
+  const sections=disciplines.size?
+    new Set([...scope.sections].filter(section=>disciplines.has(sectionDisciplines.get(section)))):scope.sections;
+  return {disciplines,sections,olympiads};
+}
 
 export function changeDiscipline(scope,id){
   if(!id)return emptyMapScope;
-  const disciplines=new Set(scope.disciplines);
-  if(disciplines.has(id))disciplines.delete(id);
+  const disciplines=new Set(scope.disciplines),olympiads=new Set(scope.olympiads);
+  const wasOlympiad=olympiads.delete(id);
+  if(disciplines.has(id)&&!wasOlympiad)disciplines.delete(id);
   else disciplines.add(id);
-  const sections=disciplines.size?
-    new Set([...scope.sections].filter(section=>disciplines.has(sectionDisciplines.get(section)))):scope.sections;
-  return {...scope,disciplines,sections};
+  return selectDisciplines(scope,disciplines,olympiads);
+}
+
+export function changeOlympiad(scope,id){
+  const disciplines=new Set(scope.disciplines),olympiads=new Set(scope.olympiads);
+  if(olympiads.delete(id))disciplines.delete(id);
+  else {olympiads.add(id);disciplines.add(id);}
+  return selectDisciplines(scope,disciplines,olympiads);
 }
 
 export function changeSection(scope,id){
@@ -40,7 +52,7 @@ function restrictSections(discipline,scope){
 }
 
 export function matchesMapNode(node,scope){
-  if(scope.olympiad&&!node.olympiad)return false;
+  if(scope.olympiads.has(node.d)&&!node.olympiad)return false;
   if(!matchesDiscipline(node.d,scope))return false;
   if(!restrictSections(node.d,scope))return true;
   const section=sectionOf(node);
@@ -48,7 +60,7 @@ export function matchesMapNode(node,scope){
 }
 
 export function matchesMapArticle(article,scope){
-  return (!scope.olympiad||article.olympiad)&&matchesDiscipline(article.discipline,scope)&&
+  return (!scope.olympiads.has(article.discipline)||article.olympiad)&&matchesDiscipline(article.discipline,scope)&&
     (!restrictSections(article.discipline,scope)||scope.sections.has(article.discipline+':'+article.category));
 }
 
@@ -57,5 +69,7 @@ export function includeMapNode(scope,node){
   const disciplines=scope.disciplines.size?new Set([...scope.disciplines,node.d]):scope.disciplines;
   const section=sectionOf(node)||node.children.find(child=>child.count);
   const sections=scope.sections.size&&section?new Set([...scope.sections,section.id]):scope.sections;
-  return {disciplines,sections,olympiad:scope.olympiad&&node.olympiad};
+  const olympiads=new Set(scope.olympiads);
+  if(!node.olympiad)olympiads.delete(node.d);
+  return {disciplines,sections,olympiads};
 }

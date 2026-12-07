@@ -30,13 +30,31 @@ try {
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
-<div class="site-intro" aria-hidden="true">
+<div class="site-intro" aria-hidden="true" hidden>
   <div class="site-intro-lockup">
-    <svg class="site-intro-mark brand-mark" viewBox="0 0 40 40" focusable="false">
-      <use class="brand-mark-frame" href="assets/branding/mark.svg#quabla-frame"></use>
-      <use href="assets/branding/mark.svg#quabla-letter"></use>
+    <svg class="site-intro-mark" viewBox="0 0 128 128" focusable="false">
+      <g class="site-intro-network" fill="none" stroke="currentColor" stroke-width=".85">
+        <path d="M18 77C11 55 23 33 44 25S91 21 106 43" pathLength="1"/>
+        <path d="M23 94c14 16 40 20 58 11s27-25 29-41" pathLength="1"/>
+      </g>
+      <g class="site-intro-nodes" fill="currentColor">
+        <circle cx="18" cy="77" r="2.4"/>
+        <circle cx="44" cy="25" r="1.7"/>
+        <circle cx="106" cy="43" r="2.8"/>
+        <circle cx="23" cy="94" r="1.7"/>
+        <circle cx="81" cy="105" r="2.1"/>
+        <circle cx="110" cy="64" r="1.4"/>
+      </g>
+      <svg x="20" y="20" width="88" height="88" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <g class="site-intro-frame">
+          <use class="site-intro-trace" href="assets/branding/mark.svg#quabla-outline"></use>
+          <use class="site-intro-folds" href="assets/branding/mark.svg#quabla-folds"></use>
+        </g>
+        <use class="site-intro-trace site-intro-q-ring" href="assets/branding/mark.svg#quabla-q-ring"></use>
+        <use class="site-intro-trace site-intro-q-tail" href="assets/branding/mark.svg#quabla-q-tail"></use>
+      </svg>
     </svg>
-    <div class="site-intro-name"><span><strong>QUABLA</strong></span></div>
+    <strong class="site-intro-name">QUABLA</strong>
   </div>
 </div>
 <a class="skip" href="#main" id="skip" hidden>Перейти до вмісту</a>
@@ -60,26 +78,39 @@ try {
     'zh-Hans':'正在打开 QUABLA…',ja:'QUABLA を開いています…',es:'Abriendo QUABLA…'
   };
   const status=document.querySelector('.initial p');
-  if(location.protocol==='file:'){
-    intro.hidden=true;
-    status.textContent='Serve QUABLA over HTTP. See README.md for instructions.';
-  }else{
-    status.textContent=loading[document.documentElement.lang]??loading.en;
-  }
-  if(!intro.hidden&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
+  const viaFile=location.protocol==='file:';
+  status.textContent=viaFile?'Serve QUABLA over HTTP. See README.md for instructions.':loading[document.documentElement.lang]??loading.en;
+  const motion=matchMedia('(prefers-reduced-motion: no-preference)');
+  if(!viaFile&&motion.matches&&!document.hidden){
     const controller=new AbortController();
     const options={signal:controller.signal};
+    const earliest=performance.now()+640;
+    let timer=setTimeout(reveal,1080);
+    intro.hidden=false;
     const dismiss=()=>{
+      clearTimeout(timer);
       intro.hidden=true;
+      if(!intro.hasAttribute('data-leaving'))intro.dispatchEvent(new Event('quabla:reveal'));
       controller.abort();
     };
-    const finish=event=>{if(event.target===intro)dismiss();};
-    intro.addEventListener('animationend',finish,options);
-    intro.addEventListener('animationcancel',finish,options);
+    function reveal(){
+      intro.setAttribute('data-leaving','');
+      intro.dispatchEvent(new Event('quabla:reveal'));
+      timer=setTimeout(dismiss,360);
+    }
+    document.addEventListener('quabla:ready',()=>{
+      if(intro.hasAttribute('data-leaving'))return;
+      clearTimeout(timer);
+      timer=setTimeout(reveal,Math.max(0,earliest-performance.now()));
+    },{...options,once:true});
+    intro.addEventListener('animationend',event=>{
+      if(event.target===intro&&event.animationName==='site-intro-out')dismiss();
+    },options);
+    motion.addEventListener('change',dismiss,options);
     window.addEventListener('pointerdown',dismiss,{...options,capture:true,passive:true});
     window.addEventListener('keydown',dismiss,{...options,capture:true});
     window.addEventListener('pagehide',dismiss,options);
-  }else intro.hidden=true;
+  }
 }
 </script>
 </body>

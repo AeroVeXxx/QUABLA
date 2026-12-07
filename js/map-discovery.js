@@ -88,7 +88,7 @@ export function mountMapDiscovery(root,results,onSelect,onFilter,onSection){
   on($('[data-action="close-map-sections"]',sectionsPanel),'click',()=>showSections(false,true));
   on(document,'pointerdown',event=>{
     if(!sectionsPanel.hidden&&!sectionsPanel.contains(event.target)&&!sectionsToggle.contains(event.target)&&
-      !event.target.closest('[data-map-scope]'))showSections(false);
+      !event.target.closest('[data-map-scope],[data-map-olympiad]'))showSections(false);
   });
   on(document,'keydown',event=>{
     if(event.key!=='Escape'||sectionsPanel.hidden||event.defaultPrevented)return;

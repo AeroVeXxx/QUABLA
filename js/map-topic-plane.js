@@ -107,13 +107,13 @@ function keyBridges(ranked,limit,coverDisciplines){
 export function createTopicMotion(){
   let previous,enteredAt,dim=0;
   const opacity=new Map(),edges=new Map(),bridges=new Map(),centres=new Map(),reveals=new Map();
-  return (over,view,labelled,time,reduced,selectionPulse)=>{
+  return (over,view,labelled,time,reduced,selectionPulse,waitingForIntro)=>{
     const {visible,connections,secondary,primaryBridges}=view;
     const elapsed=clamp(time-(previous??time),8,40);
     const step=reduced?1:1-Math.exp(-elapsed/64);
-    enteredAt??=time;
+    if(!waitingForIntro)enteredAt??=time;
     if(reduced||over)enteredAt=-Infinity;
-    const arrival=clamp((time-enteredAt)/465,0,1);
+    const arrival=enteredAt===undefined?0:clamp((time-enteredAt)/540,0,1);
     const pulseTime=selectionPulse?Math.max(0,time-selectionPulse.start):Infinity;
     const pulse=!reduced&&pulseTime<topicPulseDuration?{node:selectionPulse.node,time:pulseTime}:null;
     const signals=pulse?new Map():null;
@@ -123,7 +123,7 @@ export function createTopicMotion(){
         if(position>0&&position<1)signals.set(edge,position);
       });
     }
-    let running=arrival<1||Boolean(pulse);
+    let running=(!waitingForIntro&&arrival<1)||Boolean(pulse);
     function approach(current,target){
       const next=current+(target-current)*step;
       if(Math.abs(next-target)<.012)return target;
