@@ -2,6 +2,7 @@ import messages from './interface-messages.js';
 import {contentTranslation} from './localized-content.js';
 
 export const languages={uk:'Українська',en:'English',ru:'Русский','zh-Hans':'简体中文',ja:'日本語',es:'Español'};
+export const languagesByNativeSpeakers=['zh-Hans','es','en','ru','ja','uk'];
 export const defaultLanguage='en';
 export const interfaceLanguage=(value,fallback='uk')=>typeof value==='string'&&Object.hasOwn(languages,value)?value:fallback;
 
@@ -69,6 +70,7 @@ function variableMessage(source,locale,localeIndex){
   if((match=source.match(/^(\d+) (?:тема|теми|тем)(?: · (\d+) зв’яз(?:ок|ки|ків)| · (\d+) стат(?:тя|ті|ей))?$/))){
     return count('topics',match[1])+(match[2]?' · '+count('connections',match[2]):match[3]?' · '+count('articles',match[3]):'');
   }
+  if((match=source.match(/^(\d+) зв’яз(?:ок|ки|ків)$/)))return count('connections',match[1]);
   if((match=source.match(/^(\d+) з (\d+) прочитано$/)))return format('progress',match[1],match[2]);
   if((match=source.match(/^(.*?)(\d+)% прочитано$/)))return match[1]+format('percentage',match[2]);
   if((match=source.match(/^(\d+) матеріал(?:ів|и)?$/)))return count('materials',match[1]);

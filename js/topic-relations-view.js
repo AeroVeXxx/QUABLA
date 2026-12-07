@@ -13,11 +13,17 @@ function nodeMarkup({topic,evidence,via,note}){
     '<button type="button" class="text-link" data-relations-next="'+e(topic.id)+'">Зв’язки цієї теми '+icon('arrow')+'</button></div></details>';
 }
 
+function bridgeMarkup({source,topic,evidence,note},index){
+  return '<details class="topic-relation-node"'+(index===0?' open':'')+'><summary><span><strong>'+e(source.title)+'</strong><small>'+e(topic.title)+'</small></span>'+icon('chevron')+'</summary>'+
+    '<div class="topic-relation-evidence">'+(note?'<p>'+e(note)+'</p>':'')+'<ol>'+evidence.map(pairMarkup).join('')+'</ol></div></details>';
+}
+
 export function mountTopicRelations(dialog,getConnections){
   dialog.innerHTML='<header class="topic-relations-header"><h2 id="topic-relations-title">Зв’язки теми</h2><div class="topic-relations-actions">'+
     iconButton('arrow','Повернутися до попередньої теми','topic-relations-back')+
     iconButton('close','Закрити зв’язки теми','topic-relations-close')+'</div></header><div class="topic-relations-body"></div>';
   const body=$('.topic-relations-body',dialog), back=$('[data-action="topic-relations-back"]',dialog), close=$('[data-action="topic-relations-close"]',dialog);
+  const title=$('#topic-relations-title',dialog);
   const trail=[];
   let type, links;
 
@@ -34,6 +40,7 @@ export function mountTopicRelations(dialog,getConnections){
   }
 
   dialog.onclick=event=>{
+    if(event.target.closest('a[href]')){dialog.close();return;}
     const action=event.target.closest('button');
     if(!action)return;
     if(action===close){dialog.close();return;}
@@ -53,7 +60,18 @@ export function mountTopicRelations(dialog,getConnections){
       trail.length=0;
       trail.push(topic);
       type=relationType;
+      title.textContent='Зв’язки теми';
       render();
+      if(!dialog.open)dialog.showModal();
+    },
+    openBridges(bridges){
+      trail.length=0;
+      links=[];
+      back.hidden=true;
+      title.textContent='Звідки взялися зв’язки';
+      body.innerHTML='<p class="map-bridge-explanation">Кожна лінія спирається на зв’язок між статтями. Розгорніть пару тем, щоб відкрити ці матеріали.</p>'+
+        '<div class="map-bridge-list">'+bridges.map(bridgeMarkup).join('')+'</div>';
+      dialog.scrollTop=0;
       if(!dialog.open)dialog.showModal();
     }
   };

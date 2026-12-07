@@ -12,6 +12,24 @@ export const labs={
     article:'heat-boundaries',
     path:'heat-lab',
     related:['diffusion','diffusion-timescale','heat-boundaries','heat-stability','crank-nicolson','tridiagonal-js','diffusion-grid']
+  },
+  resonance:{
+    title:'Резонанс осцилятора',
+    description:'Знайдіть частоту найбільшого відгуку й подивіться, як затухання змінює висоту та ширину піка.',
+    article:'forced-damping',
+    related:['forced-damping','electrical-resonance','olymp-two-oscillators']
+  },
+  interference:{
+    title:'Інтерференція двох хвиль',
+    description:'Рухайте джерела, змінюйте довжину хвилі та фазу. Порівняйте рух хвиль зі сталою картиною інтенсивності.',
+    article:'thin-film',
+    related:['thin-film','wave-equation','olymp-beat-note','olymp-michelson-fringes']
+  },
+  rc:{
+    title:'Заряд і розряд конденсатора',
+    description:'Перемикайте RC-коло між заряджанням і розряджанням. Стежте за напругою, струмом і запасеною енергією.',
+    article:'rc-transients',
+    related:['rc-transients','capacitor-energy','olymp-rc-threshold','olymp-capacitor-redistribution']
   }
 };
 export const labLink=id=>'#/lab/'+id;

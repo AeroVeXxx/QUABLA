@@ -83,7 +83,10 @@
 .map-page .map-bottom{z-index:2;bottom:16px;inset-inline:var(--gutter)}
 .map-header .map-heading{grid-area:heading;display:grid;justify-items:start;min-width:0;gap:3px}
 .map-heading h1{font-size:clamp(1.9rem,3vw,2.7rem);font-weight:590;letter-spacing:-.044em;line-height:1.1}
-.map-metrics{min-block-size:1lh;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.map-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:.8rem;font-variant-numeric:tabular-nums}
+.map-metrics{min-block-size:1lh;color:var(--muted);white-space:nowrap}
+.map-bridge-sources{color:var(--brand);font-size:inherit;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.map-bridge-sources:hover{color:var(--ink)}
 .map-heading .text-link{font-size:.82rem;text-decoration:underline;text-underline-offset:3px}
 .map-search-tools{grid-area:search;display:flex;align-items:stretch;min-width:0;border:1px solid var(--floating-line);border-radius:var(--radius-control);background:var(--floating-surface)}
 .map-search-trigger{
@@ -332,6 +335,9 @@
 .topic-relations-actions{display:flex;gap:3px}
 .topic-relations-actions [data-action=topic-relations-back] .icon{transform:rotate(180deg)}
 .topic-relations-body{padding:8px 9px 11px}
+.map-bridge-explanation{margin:4px 5px 9px;color:var(--muted);font-size:.81rem}
+.map-bridge-list{display:grid;gap:5px}
+.map-bridge-list summary{min-height:38px;padding-inline:8px}
 .topic-relations-hub{
   position:relative;width:min(100%,335px);margin:0 auto 11px;padding:5px 7px;
   border-radius:var(--radius-surface);background:var(--accent-field);text-align:center;
@@ -602,7 +608,7 @@
   .map-legend .map-bridge-toggle{inset-inline-start:15px}
   .map-header .map-heading{display:grid;gap:2px}
   .map-heading h1{font-size:clamp(1.65rem,6.9vw,2rem);letter-spacing:-.044em}
-  .map-metrics{font-size:.74rem}
+  .map-summary{font-size:.74rem}
   .map-header-actions{gap:5px}
   .map-header-actions :is(.map-tree-link,.map-options summary){min-height:40px}
   .map-header-actions .icon{width:17px;height:17px}

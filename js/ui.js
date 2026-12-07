@@ -25,6 +25,9 @@ const icons = {
    '<path class="icon-flask-drop" d="M18 5.4c-.8 1.1-1.3 1.8-1.3 2.45a1.3 1.3 0 0 0 2.6 0c0-.65-.5-1.35-1.3-2.45Z" fill="var(--physics)" stroke="none" opacity="0"/>',
  pendulum:'<path d="M4 4h16M5 15.5a8 8 0 0 0 9.2 4.1"/><g class="icon-pendulum-arm"><path d="m12 4 4.4 10.7"/><circle cx="17.5" cy="17.1" r="2.6"/></g>',
  heat:'<path d="M3.5 18.5h17"/><path class="icon-heat-wave" d="M6.5 14.5c-3-3.2 3-4.4 0-8"/><path class="icon-heat-wave" d="M12 14.5c-3-3.2 3-4.4 0-8"/><path class="icon-heat-wave" d="M17.5 14.5c-3-3.2 3-4.4 0-8"/>',
+ resonance:'<path d="M4 4v16h16M5 16c3 0 4-1 5-3l2-6c.7-2 2-2 2.7 0l2 6c.7 2 1.7 3 3.3 3"/><circle cx="13.35" cy="5.5" r=".9" fill="currentColor" stroke="none"/>',
+ interference:'<path d="M3 9c2-4.7 4.2-4.7 6.2 0s4.2 4.7 6.2 0S19.6 4.3 21 9M3 15c2-4.7 4.2-4.7 6.2 0s4.2 4.7 6.2 0 4.2-4.7 5.6 0"/>',
+ rc:'<path d="M3 12h6m6 0h6M9 6v12m6-12v12M4 5h3M5.5 3.5v3M17 5h3"/>',
  library:'<rect class="icon-library-neighbor" x="3.9" y="7.3" width="4" height="12.7" rx=".7"/>'+
    '<g class="icon-library-book"><rect x="9.9" y="5.5" width="4.2" height="14.5" rx=".7"/><path d="M11 9.5h2m-2 2.6h2" stroke-width="1.15"/></g>'+
    '<rect class="icon-library-neighbor" x="16.1" y="8.7" width="4" height="11.3" rx=".7"/><path d="M2.5 20h19"/>',

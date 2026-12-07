@@ -34,7 +34,7 @@ const disciplineLegend='<div class="map-legend" role="group" aria-label="Нау�
   icon('link')+'<span class="map-bridge-label"><span>Усі зв’язки</span><span>Згорнути</span></span><span class="map-bridge-count"></span>'+icon('chevron')+'</button></div>';
 export function renderMap(root,parameters,openFind){
   root.innerHTML='<section class="map-page" aria-label="Інтерактивна карта знань">'+
-  '<header class="map-header"><div class="map-heading"><h1>Карта знань</h1><p id="lod-label" class="sr-only"></p><output class="map-metrics" aria-label="Теми та зв’язки у вибраних розділах або дисциплінах"></output></div>'+
+  '<header class="map-header"><div class="map-heading"><h1>Карта знань</h1><p id="lod-label" class="sr-only"></p><div class="map-summary"><output class="map-metrics" aria-label="Теми у вибраних розділах або дисциплінах"></output><button type="button" class="map-bridge-sources" title="Звідки взялися зв’язки" aria-haspopup="dialog" hidden></button></div></div>'+
   '<div class="map-search-tools"><button type="button" class="map-search-trigger" aria-expanded="false" aria-controls="map-filter-panel">'+icon('search')+'<span>Знайти тему або статтю</span></button>'+
   '<button type="button" class="btn small map-filter-toggle" aria-expanded="false" aria-controls="map-filter-panel">'+icon('filter')+'<span>Фільтри</span></button></div><div class="map-header-actions">'+
   '<a class="btn small map-tree-link" href="#/map?view=tree" aria-label="Дерево тем" title="Дерево тем">'+icon('tree')+'<span>Дерево тем</span></a>'+
@@ -74,6 +74,7 @@ export function renderMap(root,parameters,openFind){
   const peekLayer=$('.map-peek-layer',scene);
   const relatedLayer=$('.map-related-labels',scene);
   const mapMetrics=$('.map-metrics',scene);
+  const bridgeSources=$('.map-bridge-sources',scene);
   const scopeButtons=scene.querySelectorAll('.map-legend [data-map-scope]');
   const olympiadButtons=scene.querySelectorAll('[data-map-olympiad]');
   const bridgeToggle=$('.map-bridge-toggle',scene),bridgeCount=$('.map-bridge-count',bridgeToggle);
@@ -99,7 +100,7 @@ export function renderMap(root,parameters,openFind){
   const savedCamera=!topicMode&&history.state?.fractalMapVisited===layoutVersion&&previousCamera?.layout===layoutVersion&&
     previousCamera.mode==='detail'?previousCamera:null;
   let camera={...(savedCamera||{x:0,y:0,z:.63})},color,colorTheme,lastLabel='',lastScale=-1,saveTimer;
-  let lastMetrics='',lastBridgeLabel='',emptyMessage='';
+  let lastMetrics='',lastBridgeLabel='',emptyMessage='',shownBridges=[];
   let previousSize=false,didPan=false,branch=null,minimapDirty=true,trailIds=new Set(),activeStudy=null;
   let topicFocus=defaultTopic, scope=emptyMapScope, displayedScope,inProgress=false, topicCamera;
   let connectionFocus=null,expandedConnections=false,hoverTimer=0,pendingHover=null;
@@ -415,9 +416,13 @@ export function renderMap(root,parameters,openFind){
         if(bridgeToggle.getAttribute('aria-expanded')!==expandedState)bridgeToggle.setAttribute('aria-expanded',expandedState);
         if(lastBridgeLabel!==actionLabel){bridgeToggle.setAttribute('aria-label',actionLabel);lastBridgeLabel=actionLabel;}
       }
-      const totals=describeCount(view.visible.size,topicNouns)+
-        (view.comparing?' · '+describeCount(view.bridgeTotal,bridgeNouns):'');
+      const totals=describeCount(view.visible.size,topicNouns);
       if(lastMetrics!==totals){mapMetrics.value=totals;lastMetrics=totals;}
+      if(shownBridges.length!==view.bridges.length){
+        bridgeSources.hidden=!view.bridges.length;
+        if(view.bridges.length)bridgeSources.textContent=describeCount(view.bridges.length,bridgeNouns);
+      }
+      shownBridges=view.bridges;
       hits=view.hits;
       const viewport={width:w,height:h,insets:topicInsets(),radius:view.radius,reduced:reduced.matches,fontVersion};
       const origin=focus===connectionFocus?connectionOrigin:hoverOrigin;
@@ -443,7 +448,8 @@ export function renderMap(root,parameters,openFind){
       if(motion.running)request();
       return;
     }
-    bridgeToggle.hidden=true;scene.removeAttribute('data-extra-bridges');scene.removeAttribute('data-topic-focus');
+    bridgeToggle.hidden=true;bridgeSources.hidden=true;shownBridges=[];
+    scene.removeAttribute('data-extra-bridges');scene.removeAttribute('data-topic-focus');
     topicPeek.clear();topicLabels.clear();empty.hidden=true;
     const [a,b]=world(-175,-100),[c,d]=world(w+175,h+100);
     const view=[a,b,c,d],nodes=routeOverview?[]:visibleNodes(lod,view).filter(n=>filterNode(n)&&(lod>0||n.count));
@@ -773,6 +779,7 @@ export function renderMap(root,parameters,openFind){
     const target=event.target.closest('button');if(!target)return;
     if(target.hasAttribute('data-map-scope')){applyMapScope(changeDiscipline(scope,target.dataset.mapScope));return;}
     if(target.hasAttribute('data-map-olympiad')){applyMapScope(changeOlympiad(scope,target.dataset.mapOlympiad));return;}
+    if(target===bridgeSources){topicRelations.openBridges(shownBridges);return;}
     if(target===bridgeToggle){
       showAllBridges=!showAllBridges;
       overflow.open=false;connectionFocus=null;expandedConnections=false;clearHover();

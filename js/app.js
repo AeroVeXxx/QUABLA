@@ -6,7 +6,7 @@ import {catalog,atlas,lexicon,readingRoutes,library,settings,about,notFound} fro
 import {openNodeSearch} from './palette.js';
 import {labs} from './lab-links.js';
 import {refreshReadingControls} from './reading-status.js';
-import {languages,setInterfaceLanguage,translateText} from './interface-language.js';
+import {languages,languagesByNativeSpeakers,setInterfaceLanguage,translateText} from './interface-language.js';
 import {loadContentLocale} from './localized-content.js';
 
 const main=$('#main'),shell=$('#shell'), topbar=$('#topbar'), side=$('#sidebar'), mobileNav=$('#mobile-nav');
@@ -28,7 +28,7 @@ const navGroups=[
 ];
 const languageMenu='<details class="language-menu" id="site-language"><summary class="btn small language-trigger" aria-label="Мова інтерфейсу" title="Мова інтерфейсу">'+
   icon('globe')+'<span data-language-code></span></summary><div class="language-options"><div role="group" aria-label="Мова інтерфейсу">'+
-  Object.entries(languages).map(([code,label])=>'<button type="button" data-action="language" data-locale="'+code+'" lang="'+code+'" data-original-language aria-pressed="false">'+label+'<span>'+languageCode(code)+'</span></button>').join('')+
+  languagesByNativeSpeakers.map(code=>'<button type="button" data-action="language" data-locale="'+code+'" lang="'+code+'" data-original-language aria-pressed="false">'+languages[code]+'<span>'+languageCode(code)+'</span></button>').join('')+
   '</div></div></details>';
 function languageCode(code){return code==='uk'?'UA':code.split('-')[0].toUpperCase();}
 const themeAction=theme=>theme==='light'?'Темна тема':'Світла тема';

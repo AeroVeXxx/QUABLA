@@ -5,7 +5,7 @@ QUABLA is an interactive knowledge map for mathematics, physics, computer scienc
 - **Knowledge map and topic tree.** Pan and zoom the map, then hover over or tap a node to see related topics. Select a related label to reveal its connections in the current view.
 - **Olympiad training.** Gold trophies mark Olympiad topics. Under **Olympiads**, select **Mathematics**, **Physics**, or both. You can combine these selections with other disciplines and section filters. Geometry, algebra, and physics lessons include practice problems with solutions.
 - **Articles and reference material.** Explore KaTeX formulas, illustrations, a glossary, cross-disciplinary reading paths, further reading, and practice problems.
-- **Interactive labs.** Adjust the pendulum or heat conduction parameters and see the results on the graphs.
+- **Interactive labs.** Adjust the parameters for a pendulum, heat conduction, resonance, wave interference, or an RC circuit and see the results on the graphs.
 - **Library.** Track your reading, save bookmarks, write notes, and organize collections. Export a JSON backup or switch between light and dark themes.
 
 ## Run locally
@@ -65,9 +65,12 @@ GitHub Pages serves the static files from the repository. Use `serve.ps1` for lo
 | Catalog search | `#/map?view=articles&search=1` |
 | Pendulum | `#/lab/pendulum` |
 | Heat conduction | `#/lab/heat` |
+| Oscillator resonance | `#/lab/resonance` |
+| Two-wave interference | `#/lab/interference` |
+| Capacitor charging and discharging | `#/lab/rc` |
 | Library | `#/library` |
 
-Use the colored buttons above the map to filter by one or more disciplines. The map starts with the main connections between the selected disciplines or sections. **All connections** reveals the remaining links, and **Collapse** returns to the overview. Both controls preserve the map position and zoom.
+Use the colored buttons above the map to filter by one or more disciplines. The map starts with the main connections between the selected disciplines or sections. Select the connection count to see the articles behind the lines. **All connections** reveals the remaining links, and **Collapse** returns to the overview. Both controls preserve the map position and zoom.
 
 The **Filters** panel contains search, **Sections**, and reading filters. It starts closed and remembers its last state. **Reset** in the **Sections** panel clears the section selection. **All** next to the discipline buttons clears the discipline, section, and Olympiad filters. Search and **Topic list** respect the active filters. Press **Home** to fit the map to the viewport, use the arrow keys to pan, and press **+** or **−** to zoom.
 

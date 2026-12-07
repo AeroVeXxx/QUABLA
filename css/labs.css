@@ -8,6 +8,7 @@
 .lab-entry .icon{box-sizing:content-box;width:21px;height:21px;padding:7px;color:var(--brand);background:var(--active);border-radius:var(--radius-control)}
 .lab-page .page-heading{margin-bottom:19px}
 .lab-page .page-heading h1{font-size:clamp(2.35rem,5vw,4.6rem)}
+.lab-page:is([data-lab=resonance],[data-lab=interference],[data-lab=rc]) .page-heading h1{font-size:clamp(2rem,4.5vw,3.75rem)}
 .lab-panel{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,310px);border:1px solid var(--hair);border-radius:var(--radius-surface);background:var(--alt);overflow:hidden}
 .lab-workbench,.lab-controls{min-width:0;padding:clamp(12px,2.5vw,24px)}
 .lab-controls{background:var(--surface);border-left:1px solid var(--hair);display:flex;flex-direction:column;gap:15px}
@@ -30,6 +31,15 @@
 .lab-stage .lab-arm{stroke:var(--ink);stroke-width:2;stroke-linecap:round}
 .lab-stage .lab-bob{fill:var(--brand);stroke:var(--bg);stroke-width:2}
 .lab-stage .lab-ghost{fill:none;stroke:var(--physics);stroke-width:1.4;stroke-dasharray:4 3}
+.lab-mechanism{fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lab-drive{stroke:var(--physics);stroke-width:2.5;stroke-linecap:round}
+.lab-mass,.lab-charge-level{fill:var(--brand)}
+.lab-capacitor{stroke:var(--brand);stroke-width:4}
+.lab-circuit-flow{fill:none;stroke:var(--physics);stroke-width:3;stroke-dasharray:2 8;stroke-linecap:round}
+.lab-charge-track{fill:var(--surface);stroke:var(--line)}
+.lab-wave-stage canvas{display:block;width:100%;max-height:226px;object-fit:contain;image-rendering:auto}
+.lab-wave-scale{padding-block:6px}
+.lab-page[data-lab=rc] .lab-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 .lab-legend{display:flex;flex-wrap:wrap;gap:10px 14px;font-size:.73rem;color:var(--muted);margin:7px 0}
 .lab-legend span{display:inline-flex;align-items:center;gap:5px}
 .lab-legend i{width:16px;border-top:2px solid var(--brand)}
@@ -52,7 +62,12 @@
 .lab-readmore{margin-top:15px;color:var(--muted)}
 .lab-scale{padding:0 11px 8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;color:var(--muted);font:.7rem var(--mono)}
 .lab-scale i{height:6px;border-radius:0;background:linear-gradient(90deg,#2d61ad,#64bfcb,#e2ba5d,#db5b43)}
+.lab-wave-scale i{background:var(--wave-ramp)}
 .lab-description{display:flex;flex-wrap:wrap;gap:6px 15px;align-items:center}
+@media(min-width:701px){
+  .lab-page:is([data-lab=resonance],[data-lab=interference],[data-lab=rc]){padding-top:clamp(22px,3vw,46px)}
+  .lab-page:is([data-lab=resonance],[data-lab=interference],[data-lab=rc]) .lab-chart svg{max-height:210px}
+}
 @media(max-width:1050px){.lab-panel{grid-template-columns:minmax(0,1fr) minmax(210px,255px)}}
 @media(max-width:700px){
   .lab-panel{grid-template-columns:minmax(0,1fr)}
@@ -60,6 +75,7 @@
   .lab-control-set{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 13px}
   .lab-controls .lab-note{max-width:64ch}
   .lab-stage svg{max-height:146px}.lab-chart svg{max-height:125px}
+  .lab-wave-stage canvas{max-height:148px}
 }
 @media(max-width:700px) and (min-height:720px){
   .lab-panel{overflow:visible}
@@ -68,6 +84,7 @@
 @media(max-width:425px){
   .lab-index-grid,.lab-home-grid{grid-template-columns:minmax(0,1fr)}
   .lab-controls h2{font-size:1.22rem}.lab-metrics div{padding-inline:5px}
+  .lab-page[data-lab=rc] .lab-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lab-metrics dt{font-size:.67rem}.lab-stage text,.lab-chart text{font-size:14px}
   .lab-time-label{grid-column:2}.lab-timeline{grid-template-columns:auto minmax(0,1fr) auto;gap:5px}
 }

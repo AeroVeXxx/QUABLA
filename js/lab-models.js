@@ -3,6 +3,11 @@ const radians=Math.PI/180;
 export const pendulumDuration=16;
 export const heatDuration=120;
 export const heatPoints=49;
+export const resonanceDuration=24;
+export const waveDuration=12;
+export const waveSpeed=1.6;
+export const circuitDuration=6;
+const turn=2*Math.PI;
 
 export function pendulumPeriods(length,angle,gravity){
   const small=2*Math.PI*Math.sqrt(length/gravity);
@@ -92,4 +97,42 @@ export function spatialMean(profile){
   let total=(profile[0]+profile[profile.length-1])/2;
   for(let i=1;i<profile.length-1;i++)total+=profile[i];
   return total/(profile.length-1);
+}
+
+export function resonanceResponse({natural,damping,force},frequency){
+  const own=turn*natural,drive=turn*frequency;
+  const elastic=own*own-drive*drive,loss=2*damping*own*drive;
+  return {amplitude:force/Math.hypot(elastic,loss),phase:Math.atan2(loss,elastic)};
+}
+
+export function resonanceTrace(settings){
+  const {natural,damping,frequency}=settings;
+  const {amplitude,phase}=resonanceResponse(settings,frequency);
+  const gamma=damping*turn*natural, damped=turn*natural*Math.sqrt(1-damping*damping), drive=turn*frequency;
+  const cosine=-amplitude*Math.cos(phase), sine=(gamma*cosine-amplitude*drive*Math.sin(phase))/damped;
+  const motion=new Float64Array(resonanceDuration*36+1), steady=new Float64Array(motion.length);
+  for(let i=0;i<motion.length;i++){
+    const t=i/36;
+    steady[i]=amplitude*Math.cos(drive*t-phase);
+    motion[i]=steady[i]+Math.exp(-gamma*t)*(cosine*Math.cos(damped*t)+sine*Math.sin(damped*t));
+  }
+  return {motion,steady,amplitude,phase,peakFrequency:natural*Math.sqrt(1-2*damping*damping)};
+}
+
+// The in-phase and quadrature components share the same time factor everywhere in the field.
+export function waveComponents({wavelength,phase,separation},x,y){
+  const a=turn*Math.hypot(x+separation/2,y)/wavelength;
+  const b=turn*Math.hypot(x-separation/2,y)/wavelength+phase*radians;
+  return [(Math.cos(a)+Math.cos(b))/2,(Math.sin(a)+Math.sin(b))/2];
+}
+
+export function circuitState({resistance,capacitance,voltage,mode},timeConstants){
+  const tail=Math.exp(-timeConstants),charging=mode==='charging';
+  const capacitor=voltage*(charging?1-tail:tail);
+  return {
+    timeConstant:resistance*capacitance/1000,
+    capacitor,
+    current:(charging?1:-1)*voltage*tail/resistance,
+    energy:.5*capacitance*capacitor**2
+  };
 }
