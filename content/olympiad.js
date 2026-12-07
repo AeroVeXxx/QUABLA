@@ -1,8 +1,10 @@
 import geometry from './math/olympiad-geometry.js';
 import algebra from './math/olympiad-algebra.js';
+import mathematicsTechniques from './math/olympiad-techniques.js';
 import mechanics from './physics/olympiad-mechanics.js';
 import thermalElectric from './physics/olympiad-thermal-electric.js';
 import wavesExperiments from './physics/olympiad-waves-experiments.js';
+import physicsTechniques from './physics/olympiad-techniques.js';
 import {estimateReadingTime} from '../js/article-content.js';
 
 const resources={
@@ -14,7 +16,7 @@ const resources={
 };
 
 function buildNote(discipline,category,note){
-  const {id:slug,title,summary,formula:[tex,symbols,conditions],method,problem,solution,links}=note;
+  const {id:slug,title,summary,formula:[tex,symbols,conditions=summary],method,problem,solution,links}=note;
   const id='olymp-'+slug;
   const formulas=[{id:'formula',name:title,tex,symbols,conditions,meaning:conditions}];
   const body={
@@ -31,6 +33,6 @@ function buildNote(discipline,category,note){
 }
 
 export default [
-  ['math',[geometry,algebra]],
-  ['physics',[...mechanics,...thermalElectric,...wavesExperiments]]
+  ['math',[geometry,algebra,...mathematicsTechniques]],
+  ['physics',[...mechanics,...thermalElectric,...wavesExperiments,...physicsTechniques]]
 ].flatMap(([discipline,groups])=>groups.flatMap(([category,notes])=>notes.map(note=>buildNote(discipline,category,note))));

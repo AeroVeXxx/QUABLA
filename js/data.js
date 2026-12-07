@@ -13,6 +13,7 @@ import programmingLabSeries from '../content/program/lab-series.js';
 import topics from '../content/topics.js';
 import fieldNotes from '../content/field-notes.js';
 import olympiad from '../content/olympiad.js';
+import foundations from '../content/foundations.js';
 import readingTimes from '../content/reading-times.js';
 import {assembleArticle} from './article-content.js';
 
@@ -42,7 +43,7 @@ export const articles = [
   ...physics,...physicsSeries,...physicsLabSeries,...fieldNotes.physics,
   ...computing,...computingSeries,...computingLabSeries,...fieldNotes.cs,
   ...programming,...programmingSeries,...programmingLabSeries,...fieldNotes.program,
-  ...olympiad
+  ...foundations,...olympiad
 ].map(a=>({...a,...(olympiadFoundations.has(a.id)&&{olympiad:true}),
   estimatedReadingTime:readingTimes[a.id]??a.estimatedReadingTime+(workedCases[a.discipline]?0:2)}));
 export const byId = Object.fromEntries(articles.map(a => [a.id,a]));
@@ -108,6 +109,12 @@ export function pathBetween(from,to) {
   return [];
 }
 export const studyPaths = [
+  {id:'mechanics-foundations',title:'Механіка від руху до коливань',description:'Навчіться читати графіки руху, знаходити сили й передбачати коливання за потенціалом.',
+    ids:['position-time-graphs','constant-acceleration-motion','free-body-diagram-lesson','friction-static-kinetic','work-kinetic-energy','potential-energy-stability'],
+    notes:['Прочитайте швидкість і шлях за графіком координати.','Зв’яжіть координату, час і швидкість за сталого прискорення.','Виберіть тіло та запишіть рівняння сил за осями.','Перевірте, чи тіло почне ковзати.','Знайдіть швидкість за сумарною роботою сил.','Оцініть стійкість і частоту біля мінімуму енергії.']},
+  {id:'geometry-foundations',title:'Геометрія від трикутника до сфери',description:'Почніть із довжин і подібності, а потім обчисліть площі у просторі й на сфері.',
+    ids:['right-triangles','triangle-similarity','law-of-cosines','heron-area','cross-product-area','spherical-triangle-area'],
+    notes:['Перевірте прямий кут за трьома сторонами.','Знайдіть відповідні сторони й масштаб площі.','Відновіть кут за трьома довжинами.','Обчисліть площу без висоти.','Знайдіть площу через векторний добуток.','Перетворіть сферичний надлишок кутів на площу.']},
   {id:'pendulum-lab', title:'Маятник від рівняння до коду', description:'Порівняйте малі й великі кути, а потім перевірте період і затухання в лабораторії.',
     ids:['phase-space','nonlinear-pendulum','elliptic-period','pendulum-energy','fixed-timestep','verlet'],
     notes:['Задайте стан через кут і швидкість.','Виведіть момент сили з правильною залежністю від кута.','Оцініть точний період без тертя.','Поясніть, як опір змінює енергію та амплітуду.','Відокремте числовий крок від кадру браузера.','Порівняйте з інтегратором для консервативної механіки.']},

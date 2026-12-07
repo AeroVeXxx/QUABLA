@@ -15,11 +15,13 @@ const categoryLink=a=>'#/discipline/'+a.discipline+'?section='+encodeURIComponen
 export const articleOptions=(items,current)=>items.map(a=>'<option value="'+a.id+'"'+(a.id===current?' selected':'')+'>'+e(a.title)+'</option>').join('');
 export function formulaBody(f,a,reader=false){
   const id=a.id+':'+f.id, saved=getState().formulas.includes(id);
+  const sections=a.sections??a.body?.sections;
+  const derivation=!sections||sections.some(section=>section.id==='derive');
   return '<div class="formula-body">'+equation(f.tex,true)+'</div><p class="formula-meaning">'+e(translateText(f.meaning))+'</p>'+
   '<div class="actions"><button class="btn small" type="button" data-action="latex" data-id="'+id+'">'+icon('copy')+'LaTeX</button>'+
   iconButton('link','Скопіювати посилання на формулу','anchor','data-id="'+a.id+'" data-anchor="'+f.id+'"')+
   iconButton('bookmark',saved?'Вилучити формулу':'Зберегти формулу','formula-save','data-id="'+id+'" aria-pressed="'+saved+'"')+
-  (reader?navlink(articleLink(a.id,'derive'),'Виведення'):navlink(articleLink(a.id,'derive'),'Відкрити виведення','arrow'))+'</div>'+
+  (derivation?navlink(articleLink(a.id,'derive'),reader?'Виведення':'Відкрити виведення',reader?undefined:'arrow'):'')+'</div>'+
   '<details class="formula-symbols"><summary>Позначення</summary><dl class="symbols">'+f.symbols.map(([tex,description])=>'<div><dt>'+equation(tex)+'</dt><dd>'+prose(translateText(description))+'</dd></div>').join('')+'</dl></details>';
 }
 function resourceList(items,group){
@@ -86,7 +88,7 @@ const relationLinks=(a)=>linksFrom(a.id).map(item=>'<li><a href="'+articleLink(i
 function studyContinuations(article){
   const matches=studyPaths.filter(path=>path.ids.includes(article.id));
   if(!matches.length)return '';
-  return '<h3>Міждисциплінарні маршрути</h3><ul>'+matches.map(path=>{
+  return '<h3>Маршрути читання</h3><ul>'+matches.map(path=>{
     const next=byId[path.ids[path.ids.indexOf(article.id)+1]];
     return '<li><a href="#/routes?path='+path.id+'">'+e(path.title)+'</a>'+(next?'<span>Далі · <a href="'+articleLink(next.id)+'">'+e(next.title)+'</a></span>':'')+'</li>';
   }).join('')+'</ul>';
