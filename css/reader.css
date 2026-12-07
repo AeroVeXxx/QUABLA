@@ -22,6 +22,64 @@
 .term{color:var(--accent);text-decoration:underline dotted;text-underline-offset:4px;position:relative}.term:hover::after,.term:focus-visible::after{content:attr(data-definition);position:absolute;left:0;bottom:100%;font:.77rem/1.4 var(--sans);width:min(230px,64vw);padding:7px 10px;border:1px solid var(--line);background:var(--raised);border-radius:var(--radius-control);z-index:2;color:var(--ink)}
 .science-figure{margin:16px 0 1.2rem;border:1px solid var(--hair);border-radius:var(--radius-surface);overflow:hidden;background:var(--alt)}.fig-stage{position:relative;overflow:hidden;color:var(--accent);cursor:grab;background:radial-gradient(var(--hair) 1px,transparent 1px);background-size:16px 16px;touch-action:pan-y}.fig-stage svg{display:block;width:100%;max-height:250px}.fig-labels{font:600 12px var(--sans)}
 .fig-controls{border-top:1px solid var(--hair);display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:3px 7px}.fig-controls label{font:.71rem var(--sans);color:var(--muted);display:flex;align-items:center;gap:3px;margin-left:7px}.fig-controls input{accent-color:var(--accent)}.science-figure figcaption{font:.74rem/1.4 var(--sans);padding:5px 9px 9px;color:var(--muted)}
+
+.lesson-demo,.lesson-exercise-figure{
+  --lesson-plot:var(--alt);
+  --lesson-secondary:var(--muted);
+  --lesson-force:var(--program);
+  margin:20px 0 14px;
+  font:400 .85rem/1.5 var(--sans);
+}
+.lesson-demo{container-type:inline-size;border:1px solid var(--hair);border-radius:var(--radius-surface);background:var(--alt)}
+.lesson-demo-header,.lesson-demo-body,.lesson-calculation{padding-inline:clamp(11px,2vw,17px)}
+.lesson-demo-header{display:flex;justify-content:space-between;gap:8px 14px;align-items:center;flex-wrap:wrap;padding-block:13px}
+.lesson-demo-header span{font-size:.71rem;color:var(--accent);font-weight:650}
+.lesson-demo-header h3{font:650 1rem/1.25 var(--sans);letter-spacing:-.017em;margin:2px 0 0;color:var(--ink)}
+.lesson-demo-actions{display:flex;gap:6px;align-items:center}
+.lesson-demo-actions .btn{background:var(--bg);min-height:32px}
+.lesson-demo-actions .icon{width:14px;height:14px}
+.lesson-demo-body{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(150px,1fr);gap:14px;align-items:center}
+.lesson-visual,.lesson-exercise-figure{
+  background:radial-gradient(ellipse at 45% 52%,color-mix(in srgb,var(--accent) 8%,var(--alt)),var(--alt) 74%);
+  border:1px solid var(--hair);
+  border-radius:var(--radius-control);
+  min-width:0;
+}
+.lesson-diagram{display:block;width:100%;max-height:245px;overflow:hidden}
+.lesson-exercise-figure{padding:2px 0 7px}
+.lesson-exercise-figure .lesson-diagram{min-height:136px}
+.lesson-exercise-figure figcaption{padding:0 11px 2px;font-size:.72rem;color:var(--muted)}
+.lesson-diagram :is(path,rect,circle,ellipse){fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lesson-diagram .ld-shape{stroke:var(--ink);stroke-width:1.45}
+.lesson-diagram .ld-axis,.lesson-diagram .ld-secondary{stroke:var(--lesson-secondary)}
+.lesson-diagram .ld-axis{stroke-width:1.25}
+.lesson-diagram .ld-guide{stroke:var(--lesson-secondary);stroke-width:1.1;stroke-dasharray:4 5;opacity:.68}
+.lesson-diagram .ld-force{stroke:var(--lesson-force)}
+.lesson-diagram .ld-fill{fill:color-mix(in srgb,var(--accent) 8%,var(--alt))}
+.lesson-diagram .ld-highlight{fill:color-mix(in srgb,var(--accent) 21%,transparent)}
+.lesson-diagram .ld-dot{fill:var(--accent);stroke:none}
+.lesson-diagram .ld-cursor{fill:var(--accent);stroke:var(--alt);stroke-width:2}
+.lesson-diagram .ld-label{font:640 13px var(--sans);fill:var(--ink);stroke:var(--lesson-plot);stroke-width:3;paint-order:stroke fill;stroke-linejoin:round}
+.lesson-controls{display:grid;gap:4px;min-width:0}
+.lesson-control{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:center;color:var(--muted);font-size:.74rem}
+.lesson-control label{color:var(--ink);line-height:1.35}
+.lesson-control span{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--accent);font-weight:640}
+.lesson-control input{grid-column:1/-1;margin:0;width:100%;height:27px;accent-color:var(--accent);cursor:ew-resize}
+.lesson-demo-note{padding:9px 17px 0;font-size:.72rem;color:var(--muted)}
+.lesson-calculation{display:grid;gap:6px;margin:12px 0 0;padding-block:10px 13px;border-top:1px solid var(--hair)}
+.lesson-calculation div{min-width:0}
+.lesson-calculation dt{font-size:.72rem;color:var(--muted)}
+.lesson-calculation dd{font:550 .88rem/1.5 var(--sans);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:0;color:var(--ink)}
+@container (max-width:500px){
+  .lesson-demo-body{grid-template-columns:minmax(0,1fr);gap:9px}
+  .lesson-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 11px}
+}
+@container (max-width:325px){.lesson-controls{grid-template-columns:minmax(0,1fr)}}
+@media print{
+  .lesson-demo,.lesson-exercise-figure{break-inside:avoid}
+  .lesson-demo-actions,.lesson-controls{display:none}
+  .lesson-demo-body{display:block}
+}
 .code-wrap{border:1px solid var(--hair);background:var(--alt);border-radius:var(--radius-surface);margin:14px 0}.code-head{display:flex;align-items:center;justify-content:space-between;padding:4px 9px;border-bottom:1px solid var(--hair);color:var(--muted)}.code-wrap pre{font:.75rem/1.65 var(--mono);overflow:auto;margin:0;padding:9px}.code-row{display:flex;gap:12px}.line-no{min-width:18px;text-align:right;color:var(--quiet);user-select:none}.code-row b{color:var(--accent)}
 .article-next{display:grid;gap:10px}
 .comparing .reader-grid,.comparing.focus-mode .reader-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.comparing .toc,.comparing .reader-related{display:none}.comparing.show-reader-notes .reader-related{display:block;position:fixed;z-index:4;right:14px;bottom:calc(14px + var(--dock-space));top:auto;width:min(320px,calc(100% - 28px));max-height:56dvh;padding:15px;background:var(--alt);border:1px solid var(--line);border-radius:var(--radius-surface)}.comparing .reader-text{max-width:100%}.compare-text{border-left:1px solid var(--hair);padding-left:18px}.compare-tabs{display:none}

@@ -50,6 +50,7 @@ const icons = {
    '<path class="icon-theme-rays" d="M12 2.5v2m0 15v2m-9.5-9.5h2m15 0h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4m-13.4 0 1.4-1.4m10.6-10.6 1.4-1.4"/>',
  settings:'<path class="icon-gear-teeth" d="M10 3.5h4l.6 2.5 1.8 1 2.5-.7 2 3.4-1.9 1.8v2l1.9 1.8-2 3.4-2.5-.7-1.8 1-.6 2.5h-4l-.6-2.5-1.8-1-2.5.7-2-3.4 1.9-1.8v-2L3.1 9.7l2-3.4 2.5.7 1.8-1z"/><circle cx="12" cy="12.5" r="2.6"/>',
  arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>', up:'<path d="M6 18 18 6M8 6h10v10"/>',
+ play:'<path d="M8 5v14l11-7z"/>', pause:'<path d="M9 5v14M15 5v14"/>',
  chevron:'<path d="m9 5 7 7-7 7"/>',
  menu:'<path class="icon-menu-line" d="M4 6h16"/><path class="icon-menu-line" d="M4 12h16"/><path class="icon-menu-line" d="M4 18h16"/>',
  panel:'<rect x="3" y="4" width="18" height="16" rx="1"/><path class="icon-panel-divider" d="M9 4v16"/>',

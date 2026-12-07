@@ -7,6 +7,7 @@ import {labForArticle,labLink} from './lab-links.js';
 import {practiceFor} from './learning-resources.js';
 import {readingControls} from './reading-status.js';
 import {getInterfaceLanguage,translateText} from './interface-language.js';
+import {exerciseFigure,interactiveLesson,bindInteractiveLessons} from './lesson-interactions.js';
 const e=escape;
 const resourcesTitle='Джерела й задачі';
 const kinds={definition:'Означення',theorem:'Основний результат',lemma:'Лема',corollary:'Наслідок',proof:'Доведення',derivation:'Виведення',interpretation:'Фізичний зміст',insight:'Метод і приклад',misconception:'Межі методу',remark:'Наукові зв’язки',exercise:'Практика'};
@@ -73,8 +74,8 @@ function sectionsMarkup(a,compare=false){
     const dependencies=a.prerequisites.map(id=>navlink(articleLink(id,'theory'),byId[id].title)).join('');
     const body=section.kind==='proof'||section.kind==='derivation'?'<details class="proof"'+(compare?' open':'')+'><summary>Розкрити '+(section.kind==='proof'?'доведення':'виведення')+'</summary><ol class="steps">'+paragraphs.map((paragraph,index)=>'<li><details'+(index===0?' open':'')+'><summary>Крок '+(index+1)+'</summary>'+paragraph+'</details></li>').join('')+'</ol><div class="actions"><a class="text-link" href="'+articleLink(a.id,'theory')+'">До формулювання</a>'+dependencies+'</div></details>':content;
     return '<section id="'+id+'" data-section><div class="section-label meta">'+String(i+1).padStart(2,'0')+' · '+e(kinds[section.kind]||section.kind)+'</div><div class="section-title"><h2 lang="'+language+'" data-original-language>'+e(translateText(section.title,a.discipline))+'</h2>'+(compare?'':iconButton('link','Скопіювати посилання на розділ','anchor','data-id="'+a.id+'" data-anchor="'+id+'"'))+'</div>'+
-      body+solution+(section.id==='theory'?a.formulas.map((f,k)=>'<div class="article-formula" id="'+(compare?'compare-':'')+f.id+'"><span class="meta number">('+String(k+1)+')</span>'+formulaBody(f,a,true)+'</div>').join(''):'')+
-      (section.id==='example'?figure(a.diagram,1,a.discipline)+codeMarkup(a.code):'')+'</section>';
+      body+exerciseFigure(a.id,section.id)+solution+(section.id==='theory'?a.formulas.map((f,k)=>'<div class="article-formula" id="'+(compare?'compare-':'')+f.id+'"><span class="meta number">('+String(k+1)+')</span>'+formulaBody(f,a,true)+'</div>').join(''):'')+
+      (section.id==='example'?figure(a.diagram,1,a.discipline)+codeMarkup(a.code)+interactiveLesson(a.id,compare):'')+'</section>';
   }).join('');
 }
 function titleMarkup(a){
@@ -127,6 +128,7 @@ export function renderReader(root,a,other,parameters){
   const container=$('.reader-shell',root), primary=$('#primary-article',root), progress=$('.reading-progress',root), bar=$('i',progress), note=$('#note-content',root);
   const toc=$$('.toc [data-jump]',root), sections=$$('[data-section]',primary);
   const controller=new AbortController(), {signal}=controller;
+  bindInteractiveLessons(root,signal);
   let scrollTimer,frame,scrollReady=false, active='',selection, tab='primary';
   function save(){
     if(!scrollReady)return;

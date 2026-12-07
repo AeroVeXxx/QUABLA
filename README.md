@@ -4,7 +4,7 @@ QUABLA is an interactive knowledge map for mathematics, physics, computer scienc
 
 - **Knowledge map and topic tree.** Pan and zoom the map, then hover over or tap a node to see related topics. Select a related label to reveal its connections in the current view.
 - **Olympiad training.** Gold trophies mark Olympiad topics. Under **Olympiads**, select **Mathematics**, **Physics**, or both. You can combine these selections with other disciplines and section filters. Lessons with worked solutions cover geometry, algebra, number theory, combinatorics, and all nine physics sections.
-- **Foundations and advanced lessons.** Follow the mechanics and geometry reading paths from motion graphs and right triangles to small oscillations and spherical geometry. Each lesson includes a worked example, a practice problem with a solution, and further exercises.
+- **Foundations and advanced lessons.** Follow the mechanics and geometry reading paths from motion graphs and right triangles to small oscillations and spherical geometry. In these lessons, change the parameters of a worked example to update the diagram and calculation together. Practice problems include their own diagrams and solutions.
 - **Articles and reference material.** Explore KaTeX formulas, illustrations, a glossary, cross-disciplinary reading paths, further reading, and practice problems.
 - **Interactive labs.** Adjust the parameters for a pendulum, heat conduction, resonance, wave interference, or an RC circuit and see the results on the graphs.
 - **Library.** Track your reading, save bookmarks, write notes, and organize collections. Export a JSON backup or switch between light and dark themes.
