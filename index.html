@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="uk">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="QUABLA — інтерактивна карта знань з математики, фізики, інформатики й програмування.">
+<meta name="description" content="QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming.">
 <title>QUABLA</title>
 <script>
 try {
@@ -14,7 +14,7 @@ try {
 }catch{document.documentElement.dataset.theme='light';}
 </script>
 <link id="favicon" rel="icon" type="image/svg+xml" href="assets/branding/mark-paper.svg">
-<link rel="preload" href="assets/fonts/golostext-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/golostext-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/base.css">
@@ -51,7 +51,7 @@ try {
 </div>
 <dialog id="palette" aria-labelledby="palette-title"></dialog>
 <div id="toast" role="status"></div>
-<noscript>Для роботи QUABLA увімкніть JavaScript.</noscript>
+<noscript>Enable JavaScript to use QUABLA.</noscript>
 <script>
 {
   const intro=document.querySelector('.site-intro');
@@ -62,9 +62,9 @@ try {
   const status=document.querySelector('.initial p');
   if(location.protocol==='file:'){
     intro.hidden=true;
-    status.textContent='Відкрийте QUABLA через статичний HTTP-сервер. Інструкція міститься у README.md.';
+    status.textContent='Serve QUABLA over HTTP. See README.md for instructions.';
   }else{
-    status.textContent=loading[document.documentElement.lang]??loading.uk;
+    status.textContent=loading[document.documentElement.lang]??loading.en;
   }
   if(!intro.hidden&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
     const controller=new AbortController();

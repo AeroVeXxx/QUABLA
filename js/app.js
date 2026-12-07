@@ -33,9 +33,10 @@ const languageMenu='<details class="language-menu" id="site-language"><summary c
 function languageCode(code){return code==='uk'?'UA':code.split('-')[0].toUpperCase();}
 const themeAction=theme=>theme==='light'?'Темна тема':'Світла тема';
 function updateThemeControl(theme){
-  const label=translateText(themeAction(theme));
   const button=$('[data-action=theme]',topbar);
-  if(button&&button.getAttribute('aria-label')!==label){
+  if(button&&button.dataset.theme!==theme){
+    const label=themeAction(theme);
+    button.dataset.theme=theme;
     button.setAttribute('aria-label',label);
     button.title=label;
   }

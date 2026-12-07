@@ -1,7 +1,7 @@
 import {areas} from './data.js';
 
 const sectionDisciplines=new Map(areas.map(({id,discipline})=>[id,discipline]));
-export const emptyMapScope={disciplines:new Set(),sections:new Set()};
+export const emptyMapScope={disciplines:new Set(),sections:new Set(),olympiad:false};
 
 export function changeDiscipline(scope,id){
   if(!id)return emptyMapScope;
@@ -10,7 +10,7 @@ export function changeDiscipline(scope,id){
   else disciplines.add(id);
   const sections=disciplines.size?
     new Set([...scope.sections].filter(section=>disciplines.has(sectionDisciplines.get(section)))):scope.sections;
-  return {disciplines,sections};
+  return {...scope,disciplines,sections};
 }
 
 export function changeSection(scope,id){
@@ -40,6 +40,7 @@ function restrictSections(discipline,scope){
 }
 
 export function matchesMapNode(node,scope){
+  if(scope.olympiad&&!node.olympiad)return false;
   if(!matchesDiscipline(node.d,scope))return false;
   if(!restrictSections(node.d,scope))return true;
   const section=sectionOf(node);
@@ -47,7 +48,7 @@ export function matchesMapNode(node,scope){
 }
 
 export function matchesMapArticle(article,scope){
-  return matchesDiscipline(article.discipline,scope)&&
+  return (!scope.olympiad||article.olympiad)&&matchesDiscipline(article.discipline,scope)&&
     (!restrictSections(article.discipline,scope)||scope.sections.has(article.discipline+':'+article.category));
 }
 
@@ -56,5 +57,5 @@ export function includeMapNode(scope,node){
   const disciplines=scope.disciplines.size?new Set([...scope.disciplines,node.d]):scope.disciplines;
   const section=sectionOf(node)||node.children.find(child=>child.count);
   const sections=scope.sections.size&&section?new Set([...scope.sections,section.id]):scope.sections;
-  return {disciplines,sections};
+  return {disciplines,sections,olympiad:scope.olympiad&&node.olympiad};
 }

@@ -1,11 +1,11 @@
 import {byId, formulas} from './data.js';
-import {interfaceLanguage} from './interface-language.js';
+import {defaultLanguage,interfaceLanguage} from './interface-language.js';
 const key='fractal.library.v1';
 const themes=['dark','light','system'];
 const filterPanelStates=['auto','open','closed'];
 export const readingLabels=Object.freeze({planned:'Буду читати',reading:'Читаю',read:'Прочитано'});
 const defaultState=()=>({bookmarks:[],formulas:[],notes:{},highlights:{},history:{},reading:{},collections:[],recent:[],camera:null,
-  prefs:{theme:'light',language:'uk',font:20,leading:1.72,width:71,focus:false,compact:false,menuSide:'left',mapFilters:'auto'}});
+  prefs:{theme:'light',language:defaultLanguage,font:20,leading:1.72,width:71,focus:false,compact:false,menuSide:'left',mapFilters:'auto'}});
 const validFormulas=new Set(formulas.map(f=>f.key));
 const record=value=>value!==null && typeof value==='object' && !Array.isArray(value);
 const bounded=(value,min,max,fallback)=>typeof value==='number' && Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
@@ -42,7 +42,7 @@ function normalize(value){
     camera:record(value.camera)?{x:bounded(value.camera.x,-1e6,1e6,0),y:bounded(value.camera.y,-1e6,1e6,0),z:bounded(value.camera.z,.10,7,1),layout:Number.isInteger(value.camera.layout)?value.camera.layout:0,mode:value.camera.mode==='topics'?'topics':'detail'}:null,
     prefs:{
       theme:themes.includes(p.theme)?p.theme:defaults.prefs.theme,
-      language:interfaceLanguage(p.language),
+      language:interfaceLanguage(p.language,defaults.prefs.language),
       font:bounded(p.font,16,30,20),leading:bounded(p.leading,1.35,2.16,1.72),width:bounded(p.width,49,86,71),
       focus:p.focus===true,compact:p.compact===true,menuSide:p.menuSide==='right'?'right':defaults.prefs.menuSide,
       mapFilters:filterPanelStates.includes(p.mapFilters)?p.mapFilters:defaults.prefs.mapFilters

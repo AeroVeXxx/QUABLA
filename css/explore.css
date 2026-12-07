@@ -127,9 +127,13 @@
 .map-options .map-filters select{width:100%;max-width:none}
 .map-options .map-filters .icon-btn{width:100%;height:35px}
 .map-options[open] .map-filters{animation:map-dock-in 205ms var(--ease)}
-.map-legend,.map-legend-disciplines{display:flex;align-items:center;gap:5px;min-width:0}
+.map-legend,.map-legend-disciplines,.map-legend-controls{display:flex;align-items:center;gap:5px;min-width:0}
 .map-legend{grid-area:legend;justify-self:start;max-width:100%;margin-inline-start:-8px}
-.map-legend :is(.map-discipline-filter,.map-legend-all){min-height:33px;white-space:nowrap}
+.map-legend :is(.map-discipline-filter,.map-legend-all,.map-olympiad-toggle){min-height:33px;white-space:nowrap}
+.map-olympiad-toggle .icon{width:14px;height:14px;color:var(--olympiad)}
+.map-olympiad-toggle:is(:hover,[aria-pressed=true]){
+  background:var(--olympiad-field);border-color:color-mix(in srgb,var(--olympiad) 44%,var(--hair));color:var(--olympiad)
+}
 .map-legend .btn{font-weight:530}
 .map-legend .map-discipline-filter{
   justify-content:start;gap:7px;color:var(--muted);background:transparent;border-color:transparent
@@ -196,7 +200,9 @@
 .topic-remaining :is(.topic-remaining-header,.topic-remaining-tools,.topic-remaining-footer){flex:none}
 .topic-remaining-header{display:flex;justify-content:space-between;align-items:start;gap:10px;padding:16px 13px 5px 17px}
 .topic-remaining-header>div{min-width:0}
-.topic-remaining-header p{color:var(--accent);font-size:.78rem;font-weight:570;margin-bottom:4px}
+.topic-remaining-header p{display:flex;align-items:center;gap:5px;color:var(--accent);font-size:.78rem;font-weight:570;margin-bottom:4px}
+.topic-remaining-header .topic-remaining-trophy{color:var(--olympiad)}
+.topic-remaining-header .topic-remaining-trophy .icon{width:13px;height:13px}
 .topic-remaining-header h2{font-size:clamp(1.25rem,2.05vw,1.65rem);font-weight:610;overflow-wrap:anywhere}
 .topic-remaining-header button{width:37px;height:37px;flex:none}
 .topic-remaining-tools{padding:4px 16px 0;border-bottom:1px solid var(--hair)}
@@ -301,6 +307,7 @@
 .map-finder-topics small{display:block;color:var(--accent);font-size:.71rem}
 .map-finder-topics strong{font-size:.88rem}
 .map-finder-topics .icon,.map-finder-detail .icon{width:15px;height:15px;color:var(--accent,var(--link))}
+.map-finder-topics .map-finder-olympiad .icon{color:var(--olympiad)}
 .map-finder-detail{margin-bottom:8px}
 .map-panel-reading{display:flex;justify-content:space-between;align-items:start;gap:8px;margin-block:10px;color:var(--muted);font-size:.78rem}
 .map-panel-reading>span{padding-top:8px}
@@ -405,6 +412,20 @@
 .map-overflow-list button:is(:hover,:focus-visible){background:var(--accent-field);color:var(--accent)}
 .map-topic-peek{position:absolute;width:0;height:0;--peek-time:235ms}
 .map-topic-peek[data-open]{z-index:1}
+.map-peek-olympiad{
+  position:absolute;z-index:1;top:var(--peek-trophy-y);left:var(--peek-trophy-x);translate:-50% -50%;
+  color:var(--olympiad);visibility:hidden;pointer-events:none
+}
+.map-peek-olympiad .icon{width:12px;height:12px}
+.map-topic-peek[data-open] .map-peek-olympiad{visibility:visible}
+@media(prefers-reduced-motion:no-preference){
+  .map-topic-peek[data-open] .map-peek-olympiad{animation:map-trophy-hop 380ms var(--ease)}
+  @keyframes map-trophy-hop{
+    32%{transform:translateY(-8px) rotate(-10deg)}
+    57%{transform:translateY(0) rotate(3deg)}
+    76%{transform:translateY(-2.5px) rotate(-4deg)}
+  }
+}
 .map-peek-shape{
   position:absolute;top:var(--peek-top,0px);left:var(--peek-left,0px);width:var(--peek-width,0px);height:var(--peek-height,0px);
   overflow:hidden;border-radius:var(--radius-control);background:color-mix(in srgb,var(--surface) 76%,var(--accent-field));
@@ -557,7 +578,8 @@
 @media(max-width:560px){
   .map-legend{display:grid;grid-template-columns:minmax(0,1fr) auto;justify-self:stretch;align-items:stretch;gap:4px;margin-inline-start:-4px}
   .map-legend-disciplines{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 5px}
-  .map-legend :is(.map-discipline-filter,.map-legend-all){min-height:31px;padding:4px 6px;font-size:.77rem}
+  .map-legend-controls{display:grid;gap:1px;justify-items:stretch}
+  .map-legend :is(.map-discipline-filter,.map-legend-all,.map-olympiad-toggle){min-height:31px;padding:4px 6px;font-size:.77rem}
   .map-legend .map-discipline-filter{gap:5px}
   .map-legend .map-legend-all{align-self:center;margin-inline-start:0;min-width:42px}
   .map-gesture{inset-inline:0;bottom:calc(100% + 9px);transform:none;width:auto;max-width:none;font-size:.71rem}

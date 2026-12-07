@@ -3,6 +3,10 @@ import {translateText} from './interface-language.js';
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 export const escape = (value = '') => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+export const trophyPath='M6.5 3h11v2H21a1 1 0 0 1 1 1v1.5c0 3-2.16 5-5.4 5.2-.8 1.36-2.13 2.35-3.6 2.58V19h3'+
+  'a1 1 0 0 1 0 2H8a1 1 0 0 1 0-2h3v-3.72c-1.47-.23-2.8-1.22-3.6-2.58C4.16 12.5 2 10.5 2 7.5V6a1 1 0 0 1 1-1h3.5z'+
+  'M4 7v.5c0 1.7.98 2.72 2.66 3.05-.1-.48-.16-1.01-.16-1.55V7z'+
+  'M17.5 7v2c0 .54-.06 1.07-.16 1.55C19.02 10.22 20 9.2 20 7.5V7z';
 const icons = {
  home:'<path d="m3.5 10 8.5-6.5 8.5 6.5v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM9.5 20v-6h5v6"/>',
  map:'<g class="icon-map-arm"><path d="m7.3 7.3 3.4 3.4"/><circle cx="5.5" cy="5.5" r="2.5"/></g>'+
@@ -54,6 +58,7 @@ const icons = {
  copy:'<rect class="icon-copy-front" x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/>',
  link:'<path class="icon-link-end" d="m8 16-1 1a3 3 0 0 1-4-4l4-4a3 3 0 0 1 4 0"/><path class="icon-link-end" d="m16 8 1-1a3 3 0 0 0-4-4L9 7"/><path d="m10 14 4-4"/>',
  dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M16 16h.01M12 12h.01" stroke-width="3"/>',
+ trophy:'<path d="'+trophyPath+'" fill="currentColor" fill-rule="evenodd" stroke="none"/>',
  info:'<circle cx="12" cy="12" r="9"/><path class="icon-info-mark" d="M12 11v6m0-10h.01"/>'
 };
 export const icon = name => {

@@ -51,13 +51,13 @@ export function updateProgressButtons(root,topic){
 export function mountProgressPanel(panel,workspace,onClose=()=>{}){
   const controller=new AbortController();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  panel.innerHTML='<header class="topic-remaining-header"><div><p>Залишилося прочитати</p><h2 id="topic-remaining-title" tabindex="-1"></h2></div>'+
+  panel.innerHTML='<header class="topic-remaining-header"><div><p><span class="topic-remaining-trophy" title="Олімпіадна підготовка" hidden>'+icon('trophy')+'</span><span class="topic-remaining-caption">Залишилося прочитати</span></p><h2 id="topic-remaining-title" tabindex="-1"></h2></div>'+
     iconButton('close','Закрити статті теми','topic-progress-close')+'</header>'+
     '<div class="topic-remaining-tools"><div class="topic-remaining-progress"><span class="topic-remaining-completion" hidden>'+readingMark('read')+'</span><meter aria-label="Частка прочитаних статей" min="0" max="1" value="0"></meter><p class="topic-remaining-count" role="status"></p></div>'+
     '<div class="topic-list-filters" role="group" aria-label="Список статей теми">'+
     '<button type="button" class="btn small" data-topic-list="all">Усі статті</button><button type="button" class="btn small" data-topic-list="remaining">Непрочитані</button></div></div>'+
     '<div class="topic-remaining-items"></div><footer class="topic-remaining-footer"><button type="button" class="text-link" data-topic-relations>'+icon('link')+'Зв’язки теми</button></footer>';
-  const heading=$('h2',panel), caption=$('.topic-remaining-header p',panel);
+  const heading=$('h2',panel), caption=$('.topic-remaining-caption',panel), trophy=$('.topic-remaining-trophy',panel);
   const counter=$('.topic-remaining-count',panel), meter=$('meter',panel), items=$('.topic-remaining-items',panel);
   const completion=$('.topic-remaining-completion',panel);
   const filters=$$('[data-topic-list]',panel);
@@ -72,6 +72,7 @@ export function mountProgressPanel(panel,workspace,onClose=()=>{}){
     const showingAll=view==='all';
     const articles=showingAll?selected.children.map(node=>node.article):data.remaining;
     caption.textContent=showingAll?'Статті теми':'Залишилося прочитати';
+    trophy.hidden=!selected.olympiad;
     heading.textContent=selected.title;
     counter.textContent=progressSummary(data);
     meter.value=data.total?data.read/data.total:0;

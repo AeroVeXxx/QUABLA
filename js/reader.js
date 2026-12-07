@@ -79,7 +79,7 @@ function titleMarkup(a){
  const found=labForArticle(a.id);
  const lab=found?'<div class="lab-opener"><a href="'+labLink(found[0])+'">Відкрити модель · '+e(found[1].title)+'</a><span class="muted">'+e(found[1].description)+'</span></div>':'';
  const language=getInterfaceLanguage();
- return '<p class="tag"><i class="dot"></i>'+e(byDiscipline[a.discipline].title)+'</p><h1 lang="'+language+'">'+e(translateText(a.title))+'</h1><p class="article-lead" lang="'+language+'">'+e(translateText(a.summary))+'</p><p class="inline-meta">'+e(levels[a.level])+' <span>·</span> '+a.estimatedReadingTime+' хв читання'+
+ return '<p class="tag"><i class="dot"></i>'+e(byDiscipline[a.discipline].title)+(a.olympiad?'<span class="olympiad-label">'+icon('trophy')+'<span>Олімпіадна підготовка</span></span>':'')+'</p><h1 lang="'+language+'">'+e(translateText(a.title))+'</h1><p class="article-lead" lang="'+language+'">'+e(translateText(a.summary))+'</p><p class="inline-meta">'+e(levels[a.level])+' <span>·</span> '+a.estimatedReadingTime+' хв читання'+
    (a.sections.some(section=>section.id==='deep-dive')?navlink(articleLink(a.id,'deep-dive'),'Розбір і задачі','arrow'):'')+'</p>'+lab;
 }
 const relationLinks=(a)=>linksFrom(a.id).map(item=>'<li><a href="'+articleLink(item.id)+'">'+e(byId[item.id].title)+'</a><span>'+relations[item.type].label+'</span></li>').join('');

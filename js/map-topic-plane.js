@@ -3,6 +3,7 @@ import {inLevel} from './graph-layout.js';
 import {topicEdges} from './topic-network.js';
 import {topicInProgress} from './topic-progress.js';
 import {matchesMapNode} from './map-scope.js';
+import {trophyPath} from './ui.js';
 
 export const mapTopics=inLevel(2);
 export const topicPulseDuration=640;
@@ -13,6 +14,7 @@ for(const {source,topic} of topicEdges){
 }
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
 const fieldPins=[[-84,-46],[64,-78],[-64,70],[80,54]];
+let trophyMarker;
 
 function networkPositions(){
   const pins=new Map(disciplines.map(({id},i)=>[id,fieldPins[i]]));
@@ -59,12 +61,14 @@ export function layoutTopicPlane(width,height){
   const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   const coordinates=network.map(({n,x,y})=>({n,x:spanX*((x-x0)/(x1-x0)-.5),y:spanY*((y-y0)/(y1-y0)-.5)}));
   const gap=clamp(Math.sqrt(spanX*spanY/coordinates.length)*.7,8,24);
+  const gapSquared=gap*gap;
   // Resolve close pairs again after fitting to the aspect ratio of the viewport.
   for(let step=0;step<24;step++)for(let i=0;i<coordinates.length;i++){
     const a=coordinates[i];
     for(let j=i+1;j<coordinates.length;j++){
-      const b=coordinates[j],x=b.x-a.x,y=b.y-a.y,d=Math.hypot(x,y);
-      if(d>=gap)continue;
+      const b=coordinates[j],x=b.x-a.x,y=b.y-a.y,distanceSquared=x*x+y*y;
+      if(distanceSquared>=gapSquared)continue;
+      const d=Math.sqrt(distanceSquared);
       const push=(gap-d)/2,dx=d?x/d:1,dy=d?y/d:0;
       a.x=clamp(a.x-dx*push,-spanX/2,spanX/2);a.y=clamp(a.y-dy*push,-spanY/2,spanY/2);
       b.x=clamp(b.x+dx*push,-spanX/2,spanX/2);b.y=clamp(b.y+dy*push,-spanY/2,spanY/2);
@@ -213,9 +217,21 @@ export function projectTopicPlane({screen,width,height,zoom,scope,started,type,o
   return {positions,onscreen,related,hits,connections,secondary,remaining,bridges,primaryBridges,bridgeTotal,visible,radius,comparing,empty:!visible.size};
 }
 
-export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
+export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view,previewed}){
   const {positions,onscreen,hits,primaryBridges}=view;
   const dot=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);};
+  function paintTrophy({n,cx,cy},r,weight=1){
+    if(!n.olympiad||n===previewed)return;
+    const scale=clamp(r*1.95,9,12)*weight/24;
+    const x=cx+r+4.5, y=cy-r-2;
+    trophyMarker??=new Path2D(trophyPath);
+    ctx.save();
+    ctx.translate(x-12*scale,y-12*scale);
+    ctx.scale(scale,scale);
+    ctx.fillStyle=color.olympiad;
+    ctx.fill(trophyMarker,'evenodd');
+    ctx.restore();
+  }
   function edgePath({source,topic},opacity,lineWidth,reveal,signal){
     const {cx:x,cy:y}=positions.get(source),{cx:u,cy:v}=positions.get(topic);
     if(Math.max(x,u)<0||Math.min(x,u)>width||Math.max(y,v)<0||Math.min(y,v)>height)return;
@@ -256,7 +272,8 @@ export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
     if(opacity>.01)edgePath(edge,opacity,.9+.9*intensity,motion.reveals.get(edge),motion.signals?.get(edge));
   }
 
-  for(const {n,cx,cy,r:baseRadius} of onscreen){
+  for(const marker of onscreen){
+    const {n,cx,cy,r:baseRadius}=marker;
     const alpha=motion.opacity.get(n);
     if(!alpha||n===chosen)continue;
     const centre=motion.centres.get(n)??0;
@@ -272,6 +289,7 @@ export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
     }
     ctx.globalAlpha=alpha*(.22+.78*weight)*(.93+.07*emphasis)*(1-.62*motion.dim*(1-emphasis));
     ctx.fillStyle=color[n.d];dot(cx,cy,r);ctx.fill();
+    paintTrophy(marker,r,.68+.32*weight);
   }
   const selected=hits.find(({n})=>n===chosen);
   if(selected){
@@ -285,6 +303,7 @@ export function drawTopicPlane(ctx,{width,height,color,chosen,motion,view}){
       ctx.lineWidth=1.25;
       dot(x,y,r+5+26*(1-(1-elapsed)**2));ctx.stroke();
     }
+    ctx.globalAlpha=1;paintTrophy(selected,r);
   }
   ctx.globalAlpha=1;
 }

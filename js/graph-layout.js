@@ -1,6 +1,6 @@
-import {articles,areas,disciplines,edges,relations} from './data.js';
+import {areas,disciplines,edges,relations} from './data.js';
 
-export const layoutVersion = 4;
+export const layoutVersion = 5;
 export const colors={math:'--math',physics:'--physics',cs:'--cs',program:'--program'};
 export const all=new Map();
 const levels=[[],[],[],[]];
@@ -17,8 +17,9 @@ function add(node,parent=null){
 
 for(const [index,discipline] of disciplines.entries()){
   const [x,y]=roots[index], sx=Math.sign(x), sy=Math.sign(y);
-  const root=add({id:discipline.id,title:discipline.title,d:discipline.id,x,y,count:articles.filter(a=>a.discipline===discipline.id).length});
   const branch=areas.filter(a=>a.discipline===discipline.id).sort((a,b)=>Number(Boolean(b.articles.length))-Number(Boolean(a.articles.length)));
+  const root=add({id:discipline.id,title:discipline.title,d:discipline.id,x,y,count:branch.reduce((count,a)=>count+a.articles.length,0),
+    olympiad:branch.some(area=>area.articles.some(article=>article.olympiad))});
   let shiftY=38;
   for(let start=0;start<branch.length;start+=2){
     const row=branch.slice(start,start+2).map(area=>{
@@ -29,18 +30,19 @@ for(const [index,discipline] of disciplines.entries()){
     const rowHeight=Math.max(...row.map(entry=>entry.height));
     row.forEach(({area,topics,sizes,height},column)=>{
       const ax=x+sx*column*420, ay=y+sy*(shiftY+rowHeight/2);
-      const section=add({id:area.id,title:area.title,d:root.d,x:ax,y:ay,count:area.articles.length,area},root);
+      const section=add({id:area.id,title:area.title,d:root.d,x:ax,y:ay,count:area.articles.length,area,
+        olympiad:area.articles.some(article=>article.olympiad)},root);
       let cursor=-height/2;
       topics.forEach(({id,title,articles:items},topicIndex)=>{
         const ty=ay+sy*(cursor+sizes[topicIndex]/2);
-        const topic=add({id,title,d:root.d,x:ax,y:ty,count:items.length},section);
+        const topic=add({id,title,d:root.d,x:ax,y:ty,count:items.length,olympiad:items.some(article=>article.olympiad)},section);
         cursor+=sizes[topicIndex];
         items.forEach((article,i)=>{
           const rowStart=Math.floor(i/3)*3;
           const columns=Math.min(3,items.length-rowStart), rowCount=Math.ceil(items.length/3);
           const lx=ax+sx*(i%3-(columns-1)/2)*126;
           const ly=ty+sy*(Math.floor(i/3)-(rowCount-1)/2)*86;
-          add({id:article.id,title:article.title,d:root.d,x:lx,y:ly,article},topic);
+          add({id:article.id,title:article.title,d:root.d,x:lx,y:ly,article,olympiad:article.olympiad},topic);
         });
       });
     });

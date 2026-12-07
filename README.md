@@ -1,92 +1,93 @@
-# QUABLA · Архітектура знань
+# QUABLA · The Architecture of Knowledge
 
-QUABLA — інтерактивна карта знань з математики, фізики, інформатики та програмування. У шапці сайту можна вибрати українську, англійську, російську, спрощену китайську, японську або іспанську. Вибрана мова застосовується до інтерфейсу, 205 тем, 226 статей, глосарія, маршрутів і підписів до формул.
+QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming. English is the default on your first visit. Use the language selector in the header to switch languages. Your browser remembers your choice. The interface, 269 topics, 290 articles, glossary, reading paths, and formula labels are available in English, Ukrainian, Russian, Simplified Chinese, Japanese, and Spanish.
 
-- **Карта знань і дерево тем.** Наведіть курсор або торкніться вузла, щоб побачити пов’язані теми. Натисніть підпис, щоб перейти до його зв’язків без руху карти. Полотно можна перетягувати й масштабувати.
-- **Статті та довідники.** Формули KaTeX, ілюстрації, глосарій, міждисциплінарні маршрути, джерела для поглибленого читання й задачі.
-- **Інтерактивні лабораторії.** Змінюйте параметри маятника або теплопровідності та спостерігайте за результатами на графіках.
-- **Бібліотека.** Статуси читання, закладки, нотатки, колекції та резервна копія JSON. Доступні темна й світла теми.
+- **Knowledge map and topic tree.** Pan and zoom the map, then hover over or tap a node to see related topics. Select a related label to reveal its connections in the current view.
+- **Olympiad training.** Pink trophies mark Olympiad topics. The **Olympiads** filter works alongside discipline and section filters. Geometry, algebra, and physics lessons include practice problems with solutions.
+- **Articles and reference material.** Explore KaTeX formulas, illustrations, a glossary, cross-disciplinary reading paths, further reading, and practice problems.
+- **Interactive labs.** Adjust the pendulum or heat conduction parameters and see the results on the graphs.
+- **Library.** Track your reading, save bookmarks, write notes, and organize collections. Export a JSON backup or switch between light and dark themes.
 
-## Локальний запуск
+## Run locally
 
 ### Windows · PowerShell
 
-Щоб отримати проєкт із GitHub, клонуйте репозиторій у PowerShell і перейдіть до його папки.
+Clone the repository and open the project folder in PowerShell.
 
 ```powershell
-git clone https://github.com/oleksanderuatop4ik-coder/FRACTAL.git QUABLA
+git clone https://github.com/AeroVeXxx/QUABLA.git QUABLA
 Set-Location -LiteralPath .\QUABLA
 ```
 
-Якщо проєкт уже завантажений або розпакований із ZIP, відкрийте в PowerShell папку, у якій лежать `index.html` і `serve.ps1`. Команда `Test-Path .\serve.ps1` має повернути `True`.
+If you already downloaded the project or extracted it from a ZIP file, open the folder containing `index.html` and `serve.ps1` in PowerShell. `Test-Path .\serve.ps1` should return `True`.
 
-Запустіть сервер цією командою.
+Start the local server.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\serve.ps1 -Port 8080
 ```
 
-Відкрийте [карту на localhost](http://localhost:8080/#/map). Залиште вікно PowerShell відкритим. Щоб зупинити сервер, натисніть **Ctrl+C**.
+Keep the PowerShell window open while the server runs. Press **Ctrl+C** to stop it. [Open the local map](http://localhost:8080/#/map).
 
-**PowerShell не знаходить `.\serve.ps1`?** Шлях із `.` відлічується від поточної папки. Щоб запустити сервер із будь-якої папки, вкажіть повний шлях до свого файлу. У прикладі нижче замініть `C:\Projects\QUABLA` на шлях до свого проєкту.
+If PowerShell reports that `.\serve.ps1` is missing, check the current folder. To start the server from any folder, pass the full script path. Replace `C:\Projects\QUABLA` with the path to your copy of the project.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Projects\QUABLA\serve.ps1" -Port 8080
 ```
 
-Якщо порт 8080 зайнятий, виберіть інший, наприклад `-Port 8081`, і відкрийте відповідну адресу.
+If port 8080 is already in use, choose another port, such as `-Port 8081`, and use it in the local URL.
 
-### macOS і Linux
+### macOS and Linux
 
-Якщо встановлено Python 3, запустіть сервер із папки проєкту.
+With Python 3 installed, run this command from the project folder.
 
 ```bash
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Відкрийте [карту на localhost](http://localhost:8080/#/map). Для завантаження модулів JavaScript і JSON відкривайте сайт через HTTP-сервер.
+Use the local HTTP server so the browser can load JavaScript modules and JSON files. [Open the local map](http://localhost:8080/#/map).
 
 ## GitHub Pages
 
-1. Відкрийте **Settings → Pages** у репозиторії.
-2. У **Build and deployment → Source** виберіть **Deploy from a branch**.
-3. Виберіть гілку `main` і папку `/(root)`, де розташований `index.html`, а потім натисніть **Save**.
-4. Після публікації відкрийте адресу сайту, яку покаже сторінка **Pages**.
+1. Open **Settings → Pages** in the repository.
+2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+3. Select the `main` branch and the `/(root)` folder containing `index.html`, then click **Save**.
+4. After deployment, open the site URL shown on the **Pages** settings page.
 
-GitHub Pages віддає статичні файли з репозиторію. `serve.ps1` потрібен для локального запуску у Windows. Шрифти й KaTeX зберігаються в проєкті, а маршрути з `#/` працюють і під шляхом репозиторію. [Налаштування джерела публікації в документації GitHub](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+GitHub Pages serves the static files from the repository. Use `serve.ps1` for local development on Windows. Fonts and KaTeX are bundled, and `#/` routes work under the repository’s URL path. [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
-## Навігація
+## Navigation
 
-| Розділ | Маршрут |
+| Page | Route |
 | --- | --- |
-| Карта знань | `#/map` |
-| Дерево тем | `#/map?view=tree` |
-| Пошук у каталозі | `#/map?view=articles&search=1` |
-| Маятник | `#/lab/pendulum` |
-| Теплопровідність | `#/lab/heat` |
-| Бібліотека | `#/library` |
+| Knowledge map | `#/map` |
+| Topic tree | `#/map?view=tree` |
+| Catalog search | `#/map?view=articles&search=1` |
+| Pendulum | `#/lab/pendulum` |
+| Heat conduction | `#/lab/heat` |
+| Library | `#/library` |
 
-Кольорові кнопки над картою показують відповідність кольорів наукам. Натискайте назви, щоб вибрати одну або кілька наук. Карта спочатку показує ключові зв’язки між вибраними науками або розділами. Кнопка **Усі зв’язки** розкриває додаткові лінії, а **Згорнути** повертає стислий огляд. Положення карти й масштаб зберігаються.
+Use the colored buttons above the map to filter by one or more disciplines. The map starts with the main connections between the selected disciplines or sections. **All connections** reveals the remaining links, and **Collapse** returns to the overview. Both controls preserve the map position and zoom.
 
-Кнопка **Фільтри** відкриває пошук, **Розділи** й фільтри читання поверх карти. Панель спочатку згорнута, а браузер запам’ятовує її стан. **Скинути** в панелі розділів очищує вибір розділів. Кнопка **Усі** біля кольорових позначок скидає вибір наук і розділів. Пошук і **Список тем** враховують активні фільтри. **Home** уміщує відфільтровані теми на екрані, стрілки рухають карту, а **+ / −** змінюють масштаб.
+The **Filters** panel contains search, **Sections**, and reading filters. It starts closed and remembers its last state. **Reset** in the **Sections** panel clears the section selection. **All** next to the discipline buttons clears the discipline, section, and Olympiad filters. Search and **Topic list** respect the active filters. Press **Home** to fit the map to the viewport, use the arrow keys to pan, and press **+** or **−** to zoom.
 
-Перенесіть меню ліворуч або праворуч командою в самій панелі навігації або через **Налаштування → Сторона меню**.
+Move the menu to the left or right from the navigation panel or under **Settings → Menu side**.
 
-Натискання підпису або дотик до точки фіксує її зв’язки. Підписи, для яких бракує місця біля точок, доступні через кнопку **Ще**. Торкніться порожнього місця або натисніть хрестик, щоб зняти вибір. Кнопка **Статті теми** відкриває весь список, а коло прогресу — непрочитані статті. Фільтр **У процесі** показує початі теми з непрочитаними матеріалами. У дереві кнопка **Усі статті** розгортає гілки, а **Згорнути все** їх закриває.
+Select a label or tap a node to pin its connections. **More** lists related topics whose labels need extra room. Tap an empty area or use the close button to clear the selection. **Topic articles** opens the full list, and the progress ring opens the unread articles. **In progress** shows topics you have started that still have unread articles. In the topic tree, **All articles** expands the branches and **Collapse all** folds them back up.
 
-Налаштування й дані бібліотеки зберігаються в браузері. Якщо переходите з localhost на GitHub Pages або змінюєте порт, скористайтеся експортом у **Налаштуваннях**, щоб перенести дані через резервну копію JSON.
+Settings and library data live in your browser. If you move from localhost to GitHub Pages or change ports, export a JSON backup from **Settings** and import it at the new address.
 
-## Структура проєкту
+## Project structure
 
-| Шлях | Призначення |
+| Path | Purpose |
 | --- | --- |
-| [`index.html`](index.html), [`css/`](css) | Сторінка входу, теми й адаптивні стилі |
-| [`js/app.js`](js/app.js) | Маршрути й навігація |
-| [`js/map.js`](js/map.js), [`js/map-topic-plane.js`](js/map-topic-plane.js), [`js/topic-tree.js`](js/topic-tree.js) | Карта й дерево тем |
-| [`js/reader.js`](js/reader.js), [`js/labs.js`](js/labs.js), [`js/state.js`](js/state.js) | Читач, лабораторії та локальні дані |
-| [`content/`](content), [`js/data.js`](js/data.js) | Статті, метадані, зв’язки й маршрути |
-| [`assets/`](assets), [`vendor/katex/`](vendor/katex) | Шрифти, айдентика й KaTeX |
+| [`index.html`](index.html), [`css/`](css) | Entry page, themes, and responsive styles |
+| [`js/app.js`](js/app.js) | Routing and navigation |
+| [`js/map.js`](js/map.js), [`js/map-topic-plane.js`](js/map-topic-plane.js), [`js/topic-tree.js`](js/topic-tree.js) | Knowledge map and topic tree |
+| [`js/reader.js`](js/reader.js), [`js/labs.js`](js/labs.js), [`js/state.js`](js/state.js) | Article reader, interactive labs, and local data |
+| [`content/`](content), [`js/data.js`](js/data.js) | Articles, metadata, connections, and reading paths |
+| [`assets/`](assets), [`vendor/katex/`](vendor/katex) | Fonts, brand assets, and KaTeX |
 
-Повні статті складаються з метаданих у `catalog.js`, `series.js` або `lab-series.js` і, за потреби, окремого файлу `content/<дисципліна>/<id>.json`. Короткі конспекти з прикладами та задачами зібрані в `atlas.js` і `notes.js` кожної дисципліни. Джерела для конспектів описані в [`content/field-notes.js`](content/field-notes.js), а добірки задач до інших статей — у [`js/learning-resources.js`](js/learning-resources.js). Для зв’язків використовуйте ID статей.
+Articles use metadata from `catalog.js`, `series.js`, or `lab-series.js`. Some also load a separate body from `content/<discipline>/<id>.json`. Each discipline’s `atlas.js` and `notes.js` contain short lessons with examples and problems. Use article IDs to link related material. Sources for short lessons are in [`content/field-notes.js`](content/field-notes.js), practice resources for other articles are in [`js/learning-resources.js`](js/learning-resources.js), and the Olympiad collection is assembled in [`content/olympiad.js`](content/olympiad.js).
 
-Практичні розбори з математики та фізики зберігаються у `worked-cases.js` відповідних дисциплін. Після змін у текстах, формулах чи розв’язаннях виконайте `node scripts/update-reading-times.mjs`. Сценарій оновить оцінки читання, спільні для каталогу, карти й статей.
+Worked examples in mathematics and physics live in the respective `worked-cases.js` files. After editing text, formulas, or solutions, run `node scripts/update-reading-times.mjs` to refresh the stored reading-time estimates used across the catalog, map, and reader. The Olympiad collection calculates its estimates from the lesson content.

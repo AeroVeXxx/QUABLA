@@ -17,7 +17,7 @@ function topicIndex(){
     const both=values=>normalize(values.flatMap(value=>[value,translateText(value)]).join(' '));
     indexes.set(language,topics.map(n=>({
       n,title:normalize(translateText(n.title)),
-      context:both([n.title,n.parent.title,byDiscipline[n.d].title]),
+      context:both([n.title,n.parent.title,byDiscipline[n.d].title,...(n.olympiad?['Олімпіади','Олімпіадна підготовка']:[])]),
       materials:n.children.map(({article:a})=>both([a.title,...a.keywords,
         ...glossary.filter(([, ,id])=>id===a.id).flatMap(([term,definition])=>[term,definition])]))
     })));
@@ -129,14 +129,15 @@ export function mountMapDiscovery(root,results,onSelect,onFilter,onSection){
     if(!showing)return;
     const foundTopics=status||browse==='articles'?[]:discoverTopics(query,scope).filter(topic=>!inProgress||topicInProgress(topic));
     const foundArticles=browse==='topics'&&!querying?[]:browse==='articles'?selectedTopic.children.map(n=>n.article):
-      find(query).map(({id})=>byId[id]).filter(a=>matchesMapArticle(a,scope));
-    const matches=foundArticles.filter(a=>!status||readingStatus(a.id)===status);
+      find(query).map(({id})=>byId[id]);
+    const matches=foundArticles.filter(a=>matchesMapArticle(a,scope)&&(!status||readingStatus(a.id)===status));
     counter.textContent=browse==='articles'?selectedTopic.title+' · '+matches.length:
       status?readingLabels[status]+' · '+matches.length:
       querying?'Теми ('+foundTopics.length+') · Статті ('+matches.length+')':'Теми ('+foundTopics.length+')';
     out.innerHTML=(foundTopics.length?'<section class="map-finder-group">'+(querying?'<h2>Теми</h2>':'')+
       '<ul class="map-finder-topics">'+foundTopics.map(topic=>'<li data-d="'+topic.d+'"><button type="button" data-find-topic="'+e(topic.id)+'">'+
-      '<span><small>'+e(byDiscipline[topic.d].title+' · '+topic.parent.title)+'</small><strong>'+e(topic.title)+'</strong></span>'+icon('arrow')+'</button>'+progressButton(topic)+'</li>').join('')+
+      '<span><small>'+e(byDiscipline[topic.d].title+' · '+topic.parent.title)+'</small><strong>'+e(topic.title)+'</strong></span>'+
+      (topic.olympiad?'<span class="map-finder-olympiad" title="Олімпіадна підготовка">'+icon('trophy')+'</span>':icon('arrow'))+'</button>'+progressButton(topic)+'</li>').join('')+
       '</ul></section>':'')+(matches.length?'<section class="map-finder-group">'+(browse!=='articles'&&!status?'<h2>Статті</h2>':'')+
       '<ul class="tracked-list">'+matches.map(a=>trackedArticle(a,a.subcategory+' · '+byDiscipline[a.discipline].title)).join('')+'</ul></section>':'')||
       '<p class="empty">'+(status?'Статей із цим статусом не знайдено.':'За цим запитом нічого не знайдено.')+'</p>';

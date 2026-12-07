@@ -2,7 +2,8 @@ import messages from './interface-messages.js';
 import {contentTranslation} from './localized-content.js';
 
 export const languages={uk:'Українська',en:'English',ru:'Русский','zh-Hans':'简体中文',ja:'日本語',es:'Español'};
-export const interfaceLanguage=value=>typeof value==='string'&&Object.hasOwn(languages,value)?value:'uk';
+export const defaultLanguage='en';
+export const interfaceLanguage=(value,fallback='uk')=>typeof value==='string'&&Object.hasOwn(languages,value)?value:fallback;
 
 const attributes=['aria-label','aria-description','title','placeholder'];
 const siteDescription='QUABLA — інтерактивна карта знань з математики, фізики, інформатики й програмування.';
@@ -55,7 +56,7 @@ const phrases={
   temperatures:['Temperature: left end {0}, center {1}, right end {2}','Температура: левый конец {0}, центр {1}, правый конец {2}','温度：左端 {0}，中心 {1}，右端 {2}','温度：左端 {0}、中央 {1}、右端 {2}','Temperatura: extremo izquierdo {0}, centro {1}, extremo derecho {2}'],
   readingStatus:['Reading status for “{0}” — {1}','Статус чтения «{0}» — {1}','《{0}》的阅读状态：{1}','「{0}」の読書状況：{1}','Estado de lectura de «{0}»: {1}']
 };
-let currentLanguage='uk',changes;
+let currentLanguage,changes;
 
 function variableMessage(source,locale,localeIndex){
   const format=(key,...values)=>phrases[key][localeIndex].replace(/\{(\d)\}/g,(_,index)=>values[index]);
@@ -117,7 +118,7 @@ export function translationFor(value,locale,group='catalog'){
   return message?value.replace(source,()=>message):value;
 }
 export const translateText=(value,group)=>translationFor(value,currentLanguage,group);
-export const getInterfaceLanguage=()=>currentLanguage;
+export const getInterfaceLanguage=()=>currentLanguage??'uk';
 
 function translateValue(node,attribute){
   const read=attribute?node.getAttribute(attribute):node.nodeValue;

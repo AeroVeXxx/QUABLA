@@ -4,6 +4,7 @@
   --line:#7181a4;--hair:#384461;--ink:#f3f5ff;--muted:#c2cbe1;--quiet:#a8b6d2;
   --brand:#aebfff;--crest:#879beb;--link:#c0cdff;
   --math:#92aeff;--physics:#61ddc7;--cs:#ffc482;--program:#dea8fa;
+  --olympiad:#ffaccb;--olympiad-field:#462b42;
   --math-field:#27365e;--physics-field:#193a40;--cs-field:#433326;--program-field:#3a2b4c;
   --map-night:#11192c;--map-day:#edf0fb;--map-ground:var(--map-night);--sidebar-ground:#171e34;
   --dark-text:#101730;--hover:#263351;--button:#aebfff;--button-hover:#c7d3ff;--paper:#fff;--shadow:#070c225f;--overlay:#090d2399;
@@ -28,6 +29,7 @@
   --line:#8394b8;--hair:#d1d9ed;--ink:#171f3a;--muted:#414f6d;--quiet:#51617f;
   --brand:#2949ba;--crest:#6077cf;--link:#2543ae;
   --math:#3159c0;--physics:#087168;--cs:#955012;--program:#8741a9;
+  --olympiad:#9f325c;--olympiad-field:#fbe7ef;
   --math-field:#e8eeff;--physics-field:#e0f3ed;--cs-field:#faebdc;--program-field:#f2e8fa;
   --map-ground:var(--map-day);--sidebar-ground:#fafaff;
   --dark-text:#fff;--hover:#eef2ff;--button:#2949ba;--button-hover:#213d9e;--paper:#fff;--shadow:#292e6826;--overlay:#17204474;

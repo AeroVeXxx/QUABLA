@@ -12,6 +12,7 @@ import computingLabSeries from '../content/cs/lab-series.js';
 import programmingLabSeries from '../content/program/lab-series.js';
 import topics from '../content/topics.js';
 import fieldNotes from '../content/field-notes.js';
+import olympiad from '../content/olympiad.js';
 import readingTimes from '../content/reading-times.js';
 import {assembleArticle} from './article-content.js';
 
@@ -25,10 +26,14 @@ const workedCases={
   math:()=>import('../content/math/worked-cases.js'),
   physics:()=>import('../content/physics/worked-cases.js')
 };
+const olympiadFoundations=new Set(['inversion','jensen','vieta','barycentric','newton-identities',
+  'ballistic-motion','elastic-collisions','rigid-contact','pendulum-energy','flow-continuity','bernoulli-flow',
+  'ideal-gas','heat-capacity','entropy-cycle','thermal-resistance','gauss-flux','capacitor-energy',
+  'magnetic-induction','rc-transients','harmonic','ray-optics','thin-film','measurement-noise']);
 
 export const disciplines = [
   {id:'math', title:'Математика', description:'Форми, структури та строгі доведення', areas:'Алгебра|Теорія чисел|Комбінаторика|Геометрія|Математичний аналіз|Вища математика'},
-  {id:'physics', title:'Фізика', description:'Рух, матерія та фундаментальні закони', areas:'Класична механіка|Аналітична механіка|Термодинаміка|Електромагнетизм|Коливання та хвилі|Оптика|Сучасна фізика'},
+  {id:'physics', title:'Фізика', description:'Рух, матерія та фундаментальні закони', areas:'Класична механіка|Аналітична механіка|Гідростатика та течії|Термодинаміка|Електромагнетизм|Коливання та хвилі|Оптика|Сучасна фізика|Експериментальна фізика'},
   {id:'cs', title:'Інформатика', description:'Алгоритми, графи та обчислюваність', areas:'Алгоритми|Структури даних|Теорія графів|Теорія складності|Теорія інформації|Формальні мови'},
   {id:'program', title:'Програмування', description:'Мови, пам’ять і побудова систем', areas:'Архітектура комп’ютерів|Мови та компілятори|Парадигми програмування|Системне програмування|Комп’ютерна графіка|Програмна архітектура|Комп’ютерні мережі'}
 ];
@@ -36,8 +41,10 @@ export const articles = [
   ...mathematics,...mathematicsSeries,...mathematicsLabSeries,...fieldNotes.math,
   ...physics,...physicsSeries,...physicsLabSeries,...fieldNotes.physics,
   ...computing,...computingSeries,...computingLabSeries,...fieldNotes.cs,
-  ...programming,...programmingSeries,...programmingLabSeries,...fieldNotes.program
-].map(a=>({...a,estimatedReadingTime:readingTimes[a.id]??a.estimatedReadingTime+(workedCases[a.discipline]?0:2)}));
+  ...programming,...programmingSeries,...programmingLabSeries,...fieldNotes.program,
+  ...olympiad
+].map(a=>({...a,...(olympiadFoundations.has(a.id)&&{olympiad:true}),
+  estimatedReadingTime:readingTimes[a.id]??a.estimatedReadingTime+(workedCases[a.discipline]?0:2)}));
 export const byId = Object.fromEntries(articles.map(a => [a.id,a]));
 export const byDiscipline = Object.fromEntries(disciplines.map(d => [d.id,d]));
 export const levels = ['','I · Основи','II · Олімпіадний','III · Поглиблений олімпіадний','IV · Університетський'];

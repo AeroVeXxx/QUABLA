@@ -43,6 +43,7 @@ export function mountTopicPeek(layer,signal){
     element.dataset.d=node.d;
     element.dataset.peekTopic=node.id;
     element.setAttribute('data-preparing','');
+    if(node.olympiad)element.querySelector('.map-peek-olympiad').hidden=false;
     const language=getInterfaceLanguage();
     title.textContent=translateText(node.title);
     layer.append(element);
@@ -113,6 +114,10 @@ export function mountTopicPeek(layer,signal){
           element.style.setProperty('--peek-width',openWidth+'px');
           element.style.setProperty('--peek-height',openHeight+'px');
           element.style.setProperty('--peek-origin',clamp(anchorX-left,0,openWidth)+'px');
+          if(node.olympiad){
+            element.style.setProperty('--peek-trophy-x',clamp(point.r+4.5,6-x,width-x-6)+'px');
+            element.style.setProperty('--peek-trophy-y',Math.max(8-y,Math.min(-point.r-2,topEdge-y-3))+'px');
+          }
           if(element.hasAttribute('data-preparing')){
             // Resolve the collapsed clip before enabling its transition.
             shape.getBoundingClientRect();

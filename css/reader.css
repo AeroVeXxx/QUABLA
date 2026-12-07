@@ -60,3 +60,5 @@
   .secondary-visible .compare-text{display:block}
 }
 @media print{:root{color-scheme:light;--ink:#111;--muted:#282828;--quiet:#333;--accent:#36304e;--hair:#ddd;--alt:#fff;--bg:#fff}body,#shell{display:block;background:white;color:#111}.sidebar,.topbar,.toc,.reader-related,.reader-toolbar,.reading-progress,.reader-crumb,.reader-shell footer,.article-next,.fig-controls,.compare-tabs,.compare-text,.actions,.icon-btn,#toast{display:none!important}.reader-shell,.reader-grid,.reader-text,#primary-article{display:block!important;max-width:none;width:100%;margin:0;padding:0}.reader-text{font:11pt/1.5 Georgia,serif}.article-header h1{font-size:27pt}.reader-text h2{font-size:17pt}.article-formula,.science-figure,.proof,.code-wrap{break-inside:avoid}}
+.olympiad-label{display:inline-flex;align-items:center;gap:5px;margin-inline-start:7px;color:var(--olympiad)}
+.olympiad-label .icon{width:14px;height:14px}

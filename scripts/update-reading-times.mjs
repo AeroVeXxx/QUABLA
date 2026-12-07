@@ -14,6 +14,7 @@ for(const meta of articles){
   const {id,discipline}=meta;
   if(!Object.hasOwn(cases,discipline))continue;
   const workedCase=cases[discipline][id];
+  if(!workedCase&&meta.olympiad&&meta.body)continue;
   if(!workedCase)throw new Error('Missing worked case: '+id);
   const file=new URL('../content/'+discipline+'/'+id+'.json',import.meta.url);
   const body=meta.body??JSON.parse(await readFile(file,'utf8'));
