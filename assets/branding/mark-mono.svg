@@ -1,10 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" color="#1e1a2a">
-  <g id="quabla-frame" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M27.4 31.5 19.2 36.2 5.2 28.1V11.9l14-8.1 14 8.1v14.4" stroke-width="1.55"/>
-    <path d="M19.2 3.8v7.6m14 .5-6.4 3.8M5.2 11.9l6.4 3.8m-6.4 12.4 6.4-3.8m7.6 11.9v-7.6" stroke-width="1.1"/>
-  </g>
-  <g id="quabla-letter" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M19.2 11.4 26.8 15.7v8.6l-7.6 4.3-7.6-4.3v-8.6z" stroke-width="2.15"/>
-    <path d="m21 21.4 13.4 13.4" stroke-width="2.65"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" color="#1e1a2a"><g id="quabla-frame" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M27.4 31.5 19.2 36.2 5.2 28.1V11.9l14-8.1 14 8.1v14.4" stroke-width="1.55"/><path d="M19.2 3.8v7.6m14 .5-6.4 3.8M5.2 11.9l6.4 3.8m-6.4 12.4 6.4-3.8m7.6 11.9v-7.6" stroke-width="1.1"/></g><g id="quabla-letter" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M19.2 11.4 26.8 15.7v8.6l-7.6 4.3-7.6-4.3v-8.6z" stroke-width="2.15"/><path d="m21 21.4 13.4 13.4" stroke-width="2.65"/></g></svg>

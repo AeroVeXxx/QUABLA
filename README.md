@@ -71,13 +71,13 @@ GitHub Pages serves the static files from the repository. Use `serve.ps1` for lo
 | Capacitor charging and discharging | `#/lab/rc` |
 | Library | `#/library` |
 
-Use the colored buttons above the map to filter by one or more disciplines. The map starts with the main connections between the selected disciplines or sections. Select the connection count to see the articles behind the lines. **All connections** reveals the remaining links, and **Collapse** returns to the overview. Both controls preserve the map position and zoom.
+Use the colored buttons above the map to filter by one or more disciplines. Hover over a topic to see its connections, or tap it on a touch screen. Select the connection count to see the articles connecting the filtered topics. The discipline filters preserve the map position and zoom.
 
 The **Filters** panel contains search, **Sections**, and reading filters. It starts closed and remembers its last state. **Reset** in the **Sections** panel clears the section selection. **All** next to the discipline buttons clears the discipline, section, and Olympiad filters. Search and **Topic list** respect the active filters. Press **Home** to fit the map to the viewport, use the arrow keys to pan, and press **+** or **−** to zoom.
 
 Move the menu to the left or right from the navigation panel or under **Settings → Menu side**.
 
-Select a label or tap a node to pin its connections. **More** lists related topics whose labels need extra room. Tap an empty area or use the close button to clear the selection. **Topic articles** opens the full list, and the progress ring opens the unread articles. **In progress** shows topics you have started that still have unread articles. In the topic tree, **All articles** expands the branches and **Collapse all** folds them back up.
+Select a related label to explore that topic’s connections in place. **More** lists related topics whose labels need extra room. Tap an empty area or use the close button to clear the selection. **Topic articles** opens the full list, and the progress ring opens the unread articles. **In progress** shows topics you have started that still have unread articles. In the topic tree, **All articles** expands the branches and **Collapse all** folds them back up.
 
 Settings and library data live in your browser. If you move from localhost to GitHub Pages or change ports, export a JSON backup from **Settings** and import it at the new address.
 
