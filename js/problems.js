@@ -1,0 +1,1014 @@
+import { escape as esc, icon } from "./ui.js";
+import { problemLanguage } from "./problems-language.js";
+import { renderProblemText, originalLanguages, languageLabel, translateProblem, translationLinks } from "./problems-content.js";
+import { demoBank, demoProblem, demoTitle } from "./problems-demo.js";
+import { difficultyLevels, difficultyRange, rateProblems } from "./problem-difficulty.js";
+
+const directory = new URL("../content/problem-bank/", import.meta.url);
+const demoAssets = new URL("../assets/", import.meta.url);
+const url = "#/problems";
+const perPage = 24;
+const storage = "quabla.problems.practice.v1";
+const sciences = ["physics", "mathematics"];
+const topicOrder = [
+  "mechanics", "fluids", "waves", "thermal", "electricity", "optics", "modern",
+  "astro", "experiment", "general-physics", "algebra", "geometry", "number",
+  "discrete", "probability", "analysis", "general-math",
+];
+const extraFields = ["year", "contest", "country", "status"];
+const selectFields = ["subject", "topic", "sub", ...extraFields];
+const checkFields = ["diagrams", "worked", "full"];
+const flagFor = { diagrams: 4, worked: 2 | 8 | 16, full: 1 };
+const slots = { subject: 14, topic: 2, sub: 3, year: 6, contest: 4, country: 5 };
+const topicIcons = {
+  mechanics: "pendulum", fluids: "lab", waves: "interference", thermal: "heat", electricity: "rc",
+  optics: "image", modern: "resonance", astro: "map", experiment: "lab", algebra: "formula",
+  geometry: "geometry", number: "catalog", discrete: "tree", probability: "dice", analysis: "resonance",
+};
+const regions = {
+  Канада: "CA", Беларусь: "BY", Китай: "CN", Словакия: "SK", США: "US", Чехия: "CZ",
+  Эстония: "EE", Австрия: "AT", Гонконг: "HK", Греция: "GR", Монголия: "MN", Нидерланды: "NL",
+  Румыния: "RO", "Саудовская Аравия": "SA", "Северная Македония": "MK", Сингапур: "SG",
+  Тайвань: "TW", Турция: "TR", Хорватия: "HR", ЮАР: "ZA", Япония: "JP", Казахстан: "KZ",
+  Польша: "PL", Украина: "UA", Аргентина: "AR", Болгария: "BG", Великобритания: "GB",
+  Вьетнам: "VN", Германия: "DE", Индия: "IN", Иран: "IR", Испания: "ES", Италия: "IT",
+  Молдова: "MD", "Новая Зеландия": "NZ", Россия: "RU", Сербия: "RS", Словения: "SI",
+  Таиланд: "TH", Филиппины: "PH", Франция: "FR", Швейцария: "CH", Мексика: "MX",
+  "Южная Корея": "KR", Европа: "150", Азия: "142", Международная: "001", "Международная подборка": "001",
+  "Северная Европа": "154",
+};
+const roundNames = {
+  "Этап не указан в источнике": "unknown", "год публикации сборника": "published",
+  "Тренировочная подборка": "training", "Олимпиадная подборка": "olympiadCollection",
+  "Старшая лига": "senior", "Младшая лига": "junior", "Короткий список": "shortlist",
+  "республиканский финал": "national", "Финал": "final", "Теория": "theory", "эксперимент": "practical",
+  "Командный тур": "team", "школьный": "school", "краевой": "regional", "городской": "city",
+  "Региональный": "regional", "заочный отбор": "remote", "отбор": "qualifier",
+  "Серия": "series", "День": "day",
+};
+const roundPattern = new RegExp(Object.keys(roundNames).join("|"), "giu");
+
+const cache = new Map();
+let catalog;
+let practice;
+
+function readPractice() {
+  try {
+    const state = JSON.parse(localStorage.getItem(storage));
+    return { saved: new Set(state?.saved ?? []), solved: new Set(state?.solved ?? []) };
+  } catch {
+    return { saved: new Set(), solved: new Set() };
+  }
+}
+
+function changePractice(key, id) {
+  const status = practice[key];
+  if (status.has(id)) status.delete(id);
+  else status.add(id);
+  try {
+    localStorage.setItem(storage, JSON.stringify({ saved: [...practice.saved], solved: [...practice.solved] }));
+  } catch {
+    // The current session can still track practice with storage disabled.
+  }
+}
+
+async function json(file) {
+  const response = await fetch(new URL(file, directory));
+  if (response.status === 404 && file === "catalog.json") return demoBank();
+  if (!response.ok) throw new Error(`Problem archive: ${response.status} (${file})`);
+  return response.json();
+}
+
+function loadCatalog() {
+  return catalog ??= json("catalog.json").then(bank => {
+    if (!Array.isArray(bank.rows) || (!bank.demo && bank.version !== 1)) throw new Error("Invalid problem catalog");
+    bank.positions = new Map(bank.rows.map((row, index) => [row[0], index]));
+    bank.difficulties = rateProblems(bank);
+    bank.byScience = new Map(sciences.map(subject => [subject, { count: 0, topics: new Map() }]));
+    for (const row of bank.rows) {
+      const science = bank.byScience.get(row[14]);
+      science.count++;
+      if (!science.topics.has(row[2])) science.topics.set(row[2], { count: 0, subs: new Map() });
+      const topic = science.topics.get(row[2]);
+      topic.count++;
+      topic.subs.set(row[3], (topic.subs.get(row[3]) ?? 0) + 1);
+    }
+    return bank;
+  }).catch(error => {
+    catalog = undefined;
+    throw error;
+  });
+}
+
+function detail(bank, id, locale, solution = false) {
+  if (bank.demo) return Promise.resolve(demoProblem(id, locale.index, solution));
+  const shard = Math.floor(bank.positions.get(id) / bank.size);
+  const file = (solution ? "s" : "p") + shard + ".json";
+  const recent = cache.get(file);
+  cache.delete(file);
+  const data = recent ?? json(file).catch(error => {
+    cache.delete(file);
+    throw error;
+  });
+  cache.set(file, data);
+  if (cache.size > 14) cache.delete(cache.keys().next().value);
+  return data.then(records => records[id]);
+}
+
+function localizedRound(value, label) {
+  if (!value) return label("unknown");
+  return value.replace(roundPattern, part => label(roundNames[part] ??
+    roundNames[Object.keys(roundNames).find(key => key.toLowerCase() === part.toLowerCase())]));
+}
+
+function linkTo(params) {
+  const query = params.toString();
+  return url + (query ? "?" + query : "");
+}
+
+function normalize(text) {
+  return String(text).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+}
+
+function queryTerms(text) {
+  return normalize(text || "").split(" ").filter(Boolean);
+}
+
+function action(label, symbol, attrs = "") {
+  return `<button type="button" class="problem-button" ${attrs}>${symbol ? icon(symbol) : ""}${esc(label)}</button>`;
+}
+
+function external(url, label) {
+  if (!/^https?:\/\//i.test(url ?? "")) return "";
+  return `<a class="problem-button problem-external" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon("external")}</a>`;
+}
+
+function title(bank, row, language) {
+  return bank.demo ? demoTitle(row[0], language.index) :
+    row[10] || numberedTitle(row[9], language);
+}
+
+function numberedTitle(number, language) {
+  return `${language.label("problem")}${number ? " #" + number : ""}`;
+}
+
+function decorateTitle(heading) {
+  const text = heading.textContent;
+  if (!/[$\\]/.test(text)) return;
+  const delimiters = [...text.matchAll(/(?<!\\)\$/g)];
+  const last = delimiters.at(-1);
+  const complete = delimiters.length % 2 === 1 && text.endsWith("…")
+    ? text.slice(0, last.index).trimEnd() + "…"
+    : text;
+  renderProblemText(heading, complete);
+}
+
+function context(locale) {
+  return {
+    ...problemLanguage(locale), locale,
+    number: new Intl.NumberFormat(locale),
+    collator: new Intl.Collator(locale, { numeric: true, sensitivity: "base" }),
+    region: new Intl.DisplayNames(locale, { type: "region" }),
+  };
+}
+
+function optionName(field, key, bank, language) {
+  const { label, region } = language;
+  if (field === "contest") return bank.contests[key] || label("unknown");
+  if (field === "country") {
+    const name = bank.countries[key];
+    return regions[name] ? region.of(regions[name]) : name || label("unknown");
+  }
+  if (field === "year") return key || label("unknown");
+  return label(key);
+}
+
+function select(field, items, filters, language) {
+  const { label } = language;
+  const current = filters.get(field) || "";
+  const options = items.map(([key, text]) => `<option value="${esc(key)}"${current === key ? " selected" : ""}>${esc(text)}</option>`);
+  return `<label class="problem-select"><span>${esc(label(field))}</span><select name="${field}"><option value="">${esc(label("all"))}</option>${options.join("")}</select></label>`;
+}
+
+function valuesFor(field, rows, bank, language) {
+  if (field === "status") return ["unsolved", "saved", "solved"].map(key => [key, language.label(key)]);
+  const keys = new Set(rows.map(row => String(row[slots[field]] ?? "")));
+  if (field === "year") {
+    const sorted = [...keys].filter(Boolean).sort((a, b) => Number(b) - Number(a));
+    if (keys.has("")) sorted.push("0");
+    return sorted.map(key => [key, key === "0" ? language.label("unknown") : key]);
+  }
+  return [...keys].map(key => [key, optionName(field, key, bank, language)])
+    .sort((a, b) => language.collator.compare(a[1], b[1]));
+}
+
+function filteredRows(bank, filters, language, searchIndex) {
+  const terms = queryTerms(filters.get("q"));
+  const restrictions = selectFields.filter(field => field !== "status" && filters.get(field))
+    .map(field => [slots[field], filters.get(field)]);
+  const checks = checkFields.filter(field => filters.get(field) === "1");
+  const status = filters.get("status");
+  const [min, max] = difficultyRange(filters);
+  return bank.rows.filter(row => {
+    const level = bank.difficulties.get(row[0]);
+    if (level < min || level > max) return false;
+    if (restrictions.some(([slot, value]) => String(row[slot] ?? 0) !== value)) return false;
+    if (checks.some(field => !(row[11] & flagFor[field]))) return false;
+    if (status === "saved" && !practice.saved.has(row[0]) || status === "solved" && !practice.solved.has(row[0])
+        || status === "unsolved" && practice.solved.has(row[0])) return false;
+    if (!terms.length) return true;
+    let index = searchIndex.get(row[0]);
+    if (!index) {
+      index = normalize([
+        title(bank, row, language), bank.contests[row[4]], bank.topics[row[13]], row[9],
+        optionName("country", row[5], bank, language), language.label(row[2]), language.label(row[3]),
+      ].join(" "));
+      searchIndex.set(row[0], index);
+    }
+    return terms.every(word => index.includes(word));
+  });
+}
+
+function difficulty(level, original, { label, number }) {
+  return `<div class="problem-difficulty" data-level="${level}" style="--problem-score:${level * 10}%" title="${esc(label("sourceLevel"))} ${number.format(original)}/5">
+    <span>${esc(label("level"))}</span>
+    <strong>${number.format(level)}<small>/${number.format(10)}</small></strong>
+    <i aria-hidden="true"></i>
+  </div>`;
+}
+
+function problemCard(bank, row, language, pinned = false) {
+  const { label } = language;
+  const [id, level, topic, sub, contest, , year, , , number, , flags, , , subject] = row;
+  const originalTitle = !bank.demo && row[10].endsWith("…")
+    ? numberedTitle(number, language) : title(bank, row, language);
+  return `<article class="problem-card" data-problem="${esc(id)}" data-subject="${esc(subject)}" aria-labelledby="problem-title-${esc(id)}"${pinned ? ' data-pinned tabindex="-1"' : ""}>
+    <header class="problem-card-header">
+      <div class="problem-card-identity">
+        <p class="problem-classification">${[subject, topic, ...(sub === "general" ? [] : [sub])].map(key => esc(label(key))).join(" · ")}</p>
+        <h3 id="problem-title-${esc(id)}">${esc(originalTitle)}</h3>
+        <p class="problem-card-meta">${esc(bank.contests[contest] || label("unknown"))}${year ? " · " + year : ""}</p>
+      </div>
+      <div class="problem-card-aside">
+        ${difficulty(bank.difficulties.get(id), level, language)}
+        ${pinned ? action(label("close"), "close", "data-dismiss-problem") : ""}
+      </div>
+    </header>
+    <div class="problem-card-body" data-card-body aria-busy="true">
+      <p class="problem-card-loading">${esc(label(flags & 1 ? "loading" : "outside"))}</p>
+    </div>
+  </article>`;
+}
+
+function topicGroups(bank, filters, language) {
+  const { label, number, collator } = language;
+  const subject = filters.get("subject");
+  const chosen = filters.get("topic");
+  const currentSub = filters.get("sub");
+  const terms = queryTerms(filters.get("q"));
+  const matches = name => terms.every(term => normalize(name).includes(term));
+  return sciences.flatMap(key => {
+    const science = bank.byScience.get(key);
+    if (subject && subject !== key || chosen && !subject && !science.topics.has(chosen)) return [];
+    const tiles = [];
+    const suggestions = [];
+    const topics = [...science.topics].sort(([a], [b]) =>
+      topicOrder.indexOf(a) - topicOrder.indexOf(b) || collator.compare(label(a), label(b)));
+    const subButton = (topic, sub, name, count, active) =>
+      `<button class="problem-subtopic" type="button" data-topic="${esc(topic)}" data-subtopic="${esc(sub)}" aria-pressed="${active}">${esc(name)} <span>${number.format(count)}</span></button>`;
+    for (const [topic, data] of topics) {
+      const name = label(topic);
+      const open = topic === chosen;
+      const subs = [...data.subs].sort(([a], [b]) => {
+        return Number(a === "general") - Number(b === "general") || collator.compare(label(a), label(b));
+      });
+      const matchingSubs = terms.length ? subs.filter(([sub]) => sub !== "general" && matches(name + " " + label(sub))) : [];
+      if (!open && terms.length && !matches(name) && !matchingSubs.length) continue;
+      tiles.push(`<button class="problem-topic-tile" type="button" data-topic="${esc(topic)}" aria-pressed="${open}">
+        <span class="problem-topic-mark" aria-hidden="true">${icon(topicIcons[topic] || "catalog")}</span>
+        <span><strong>${esc(name)}</strong><small>${number.format(data.count)}</small></span>
+        <span class="problem-topic-icon" aria-hidden="true">${icon(open ? "minus" : "plus")}</span>
+      </button>`);
+      if (!open) {
+        for (const [sub, count] of matchingSubs) suggestions.push(subButton(topic, sub, label(sub), count, false));
+      }
+    }
+    const data = science.topics.get(chosen);
+    const subsections = data ? [...data.subs].sort(([a], [b]) =>
+      Number(a === "general") - Number(b === "general") || collator.compare(label(a), label(b))) : [];
+    const selected = data ? [
+      subButton(chosen, "", label("wholeTopic"), data.count, !currentSub),
+      ...subsections.map(([sub, count]) => subButton(chosen, sub, label(sub), count, sub === currentSub)),
+    ] : [];
+    const subLinks = selected.length ? selected : suggestions;
+    return tiles.length ? [`<section class="problem-topic-group" data-subject="${esc(key)}">
+      <h3>${esc(label(key))}</h3>
+      <div class="problem-topic-grid">${tiles.join("")}</div>
+      ${subLinks.length ? `<div class="problem-subtopics" role="group" aria-label="${esc(label("sub"))}">${subLinks.join("")}</div>` : ""}
+    </section>`] : [];
+  }).join("");
+}
+
+function listView(page, bank, filters, language, signal) {
+  const { label, number } = language;
+  const searchIndex = new Map();
+  const at = filters.get("subject");
+  const subjectRows = at ? bank.rows.filter(row => row[14] === at) : bank.rows;
+  const levelOptions = difficultyLevels.map(level => `<option value="${level}">${number.format(level)}</option>`).join("");
+  page.innerHTML = `<header class="problem-heading">
+    <div class="problem-heading-inner">
+      <div class="problem-heading-title"><p class="problem-kicker">${esc(label(bank.demo ? "demo" : "archive"))}</p>
+      <h1 tabindex="-1" data-problem-top>${esc(label("problems"))}</h1>
+      ${bank.demo ? `<p class="problem-lead">${esc(label("sampleNote"))}</p>` : ""}</div>
+      <form class="problem-search" role="search">
+        <input type="search" name="q" maxlength="140" autocomplete="off" spellcheck="false" aria-label="${esc(label("search"))}" placeholder="${esc(label("search"))}" value="${esc(filters.get("q") || "")}">
+        <button type="submit" aria-label="${esc(label("search"))}">${icon("search")}</button>
+      </form>
+    </div>
+    <div class="problem-science" role="group" aria-label="${esc(label("subject"))}">
+      ${["", ...sciences].map(subject =>
+        `<button type="button" data-science="${esc(subject)}" data-subject="${esc(subject)}" aria-pressed="false">
+          ${icon(subject === "physics" ? "resonance" : subject ? "formula" : "problems")}
+          <strong>${esc(label(subject || "bothSubjects"))}</strong>
+          <span>${number.format(subject ? bank.byScience.get(subject).count : bank.rows.length)}</span>
+        </button>`).join("")}
+    </div>
+  </header>
+  <div class="problem-browser">
+    <details class="problem-topics" open>
+      <summary><span>${icon("tree")}${esc(label("browseTopics"))}</span><span class="problem-caret">${icon("chevron")}</span></summary>
+      <div data-topic-groups></div>
+    </details>
+    <section class="problem-results" aria-labelledby="problem-results-title">
+      <div class="problem-result-bar">
+        <div><h2 id="problem-results-title" tabindex="-1"></h2><output data-count aria-live="polite"></output></div>
+        <div class="problem-result-tools">
+          ${action(label("filters"), "filter", 'data-filters aria-controls="problem-facets" aria-expanded="false"')}
+          <label class="problem-sort"><span class="sr-only">${esc(label("sort"))}</span><select name="sort">
+            ${["easy", "hard", "newest"].map(value => `<option value="${value}"${filters.get("sort") === value ? " selected" : ""}>${esc(label(value))}</option>`).join("")}
+          </select></label>
+          ${action(label("random"), "dice", "data-random")}
+        </div>
+      </div>
+      <section class="problem-levels" aria-labelledby="problem-level-title">
+        <div class="problem-level-control">
+          <div class="problem-level-heading"><h3 id="problem-level-title">${esc(label("level"))}</h3>
+            <span class="problem-level-value" data-level-value></span>
+          </div>
+          <div class="problem-level-steps" role="group" aria-labelledby="problem-level-title">
+            ${difficultyLevels.map(level =>
+              `<button type="button" data-difficulty="${level}" aria-label="${esc(label("level"))} ${number.format(level)}" aria-pressed="false">${number.format(level)}</button>`).join("")}
+          </div>
+        </div>
+        <div class="problem-level-bounds">
+          <label class="problem-select"><span>${esc(label("levelFrom"))}</span><select name="min">${levelOptions}</select></label>
+          <label class="problem-select"><span>${esc(label("levelTo"))}</span><select name="max">${levelOptions}</select></label>
+        </div>
+        <details class="problem-level-guide"><summary aria-label="${esc(label("levelGuide"))}" title="${esc(label("levelGuide"))}">${icon("info")}</summary>
+          <p>${esc(label("levelNote"))}</p></details>
+      </section>
+      <div class="problem-facets" id="problem-facets" hidden>
+        <form class="problem-filter-form">
+          <div class="problem-filter-controls">${extraFields.map(field => {
+            const rows = field === "country" || field === "contest" ? subjectRows : bank.rows;
+            return select(field, valuesFor(field, rows, bank, language), filters, language);
+          }).join("")}</div>
+          <div class="problem-filter-footer">
+            <div class="problem-checks">${checkFields.map(field => `<label><input type="checkbox" name="${field}"${filters.get(field) === "1" ? " checked" : ""}><span>${esc(label(field))}</span></label>`).join("")}</div>
+            ${action(label("reset"), "reset", "data-reset")}
+          </div>
+        </form>
+      </div>
+      <div data-selected-problem></div>
+      <div data-results></div>
+      <div class="problem-pagination" data-pagination></div>
+    </section>
+  </div>
+  <button class="problem-back-top" type="button" data-back-top aria-label="${esc(label("backTop"))}" title="${esc(label("backTop"))}" aria-hidden="true" tabindex="-1">
+    ${icon("back-top")}<span>${esc(label("backTop"))}</span>
+  </button>`;
+  const form = page.querySelector(".problem-filter-form");
+  const searchForm = page.querySelector(".problem-search");
+  const topicPicker = page.querySelector(".problem-topics");
+  const topicContent = page.querySelector("[data-topic-groups]");
+  const selected = page.querySelector("[data-selected-problem]");
+  const resultElement = page.querySelector("[data-results]");
+  const resultTitle = page.querySelector("#problem-results-title");
+  const count = page.querySelector("[data-count]");
+  const pagination = page.querySelector("[data-pagination]");
+  const search = page.querySelector("[name=q]");
+  const sort = page.querySelector("[name=sort]");
+  const random = page.querySelector("[data-random]");
+  const filterButton = page.querySelector("[data-filters]");
+  const filterPanel = page.querySelector(".problem-facets");
+  const minimum = page.querySelector("[name=min]");
+  const maximum = page.querySelector("[name=max]");
+  const levelValue = page.querySelector("[data-level-value]");
+  const steps = [...page.querySelectorAll("[data-difficulty]")];
+  const backTop = page.querySelector("[data-back-top]");
+  const pageTitle = page.querySelector("[data-problem-top]");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const open = figureViewer(page, language, signal);
+  let matches = [];
+  let activePage = 1;
+  let lastPage = 1;
+  let timer;
+  let cards;
+  let observer;
+
+  function writeRoute() {
+    history.replaceState(history.state, "", linkTo(filters));
+  }
+
+  function drawTopics() {
+    for (const button of page.querySelectorAll("[data-science]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.science === (filters.get("subject") || "")));
+    }
+    topicContent.innerHTML = topicGroups(bank, filters, language);
+    topicPicker.hidden = !topicContent.firstElementChild;
+  }
+
+  function draw() {
+    cards?.abort();
+    observer?.disconnect();
+    cards = new AbortController();
+    const cardSignal = cards.signal;
+    matches = filteredRows(bank, filters, language, searchIndex);
+    const [min, max] = difficultyRange(filters);
+    minimum.value = min;
+    maximum.value = max;
+    levelValue.textContent = min === max ? `${number.format(min)} / ${number.format(10)}` : `${number.format(min)}–${number.format(max)}`;
+    for (const button of steps) {
+      const level = Number(button.dataset.difficulty);
+      button.toggleAttribute("data-in-range", level >= min && level <= max && (min !== 1 || max !== 10));
+      button.setAttribute("aria-pressed", String(level === min && level === max));
+    }
+    const ordering = filters.get("sort");
+    const withStatementFirst = (a, b) => (b[11] & 1) - (a[11] & 1);
+    if (ordering === "newest") matches.sort((a, b) => (b[6] ?? 0) - (a[6] ?? 0) || withStatementFirst(a, b));
+    else {
+      const direction = ordering === "hard" ? -1 : 1;
+      matches.sort((a, b) => (bank.difficulties.get(a[0]) - bank.difficulties.get(b[0])) * direction || withStatementFirst(a, b));
+    }
+    lastPage = Math.max(1, Math.ceil(matches.length / perPage));
+    activePage = Math.min(lastPage, Math.max(1, Number.parseInt(filters.get("page"), 10) || 1));
+    const start = (activePage - 1) * perPage;
+    const end = Math.min(start + perPage, matches.length);
+    const pinned = filters.get("problem");
+    const pinnedRow = bank.rows[bank.positions.get(pinned)];
+    resultTitle.textContent = label(filters.get("sub") || filters.get("topic") || "results");
+    count.textContent = matches.length ? `${number.format(start + 1)}–${number.format(end)} / ${number.format(matches.length)}` : "0";
+    const activeFilters = [...extraFields, ...checkFields].filter(key => filters.has(key)).length;
+    filterButton.lastChild.textContent = label("filters") + (activeFilters ? ` · ${number.format(activeFilters)}` : "");
+    random.disabled = !matches.length;
+    selected.innerHTML = pinnedRow ? problemCard(bank, pinnedRow, language, true) :
+      pinned ? `<p class="problem-empty">${esc(label("missing"))} ${action(label("close"), "close", "data-dismiss-problem")}</p>` : "";
+    const rows = matches.slice(start, end);
+    resultElement.innerHTML = matches.length ?
+      `<ol class="problem-list">${rows.filter(row => row[0] !== pinned).map(row => `<li>${problemCard(bank, row, language)}</li>`).join("")}</ol>` :
+      `<p class="problem-empty">${esc(label("none"))}</p>`;
+    pagination.hidden = lastPage === 1;
+    pagination.innerHTML = lastPage === 1 ? "" :
+      `${action(label("previous"), "prev", "data-step=-1" + (activePage === 1 ? " disabled" : ""))}
+       <span>${number.format(activePage)} / ${number.format(lastPage)}</span>
+       ${action(label("next"), "arrow", "data-step=1" + (activePage === lastPage ? " disabled" : ""))}`;
+    for (const heading of page.querySelectorAll(".problem-card h3")) decorateTitle(heading);
+    const load = card => {
+      const id = card.dataset.problem;
+      const row = bank.rows[bank.positions.get(id)];
+      fillCard(card, bank, row, language, cardSignal, open);
+    };
+    const entries = [...page.querySelectorAll("[data-problem]")];
+    const immediate = entries.splice(0, 2);
+    for (const card of immediate) load(card);
+    if (!("IntersectionObserver" in window)) {
+      for (const card of entries) load(card);
+      return;
+    }
+    observer = new IntersectionObserver(records => {
+      for (const record of records) {
+        if (!record.isIntersecting || cardSignal.aborted) continue;
+        observer.unobserve(record.target);
+        load(record.target);
+      }
+    }, { rootMargin: "540px 0px" });
+    for (const card of entries) observer.observe(card);
+  }
+
+  function refreshOptions(field, rows) {
+    const node = form.elements.namedItem(field);
+    const options = valuesFor(field, rows, bank, language);
+    if (!options.some(([key]) => key === filters.get(field))) filters.delete(field);
+    node.replaceChildren(new Option(label("all"), ""), ...options.map(([key, name]) => new Option(name, key)));
+    node.value = filters.get(field) || "";
+  }
+
+  function refreshSources() {
+    const subject = filters.get("subject");
+    const rows = subject ? bank.rows.filter(row => row[14] === subject) : bank.rows;
+    for (const field of ["contest", "country"]) refreshOptions(field, rows);
+  }
+
+  function updateResults(topics = false) {
+    filters.delete("page");
+    filters.delete("problem");
+    writeRoute();
+    if (topics) drawTopics();
+    draw();
+  }
+
+  function apply(field, value) {
+    if (value && !(field === "sort" && value === "easy")) filters.set(field, value);
+    else filters.delete(field);
+    updateResults(field === "q");
+  }
+
+  function setDifficulty(min, max) {
+    if (min === 1) filters.delete("min");
+    else filters.set("min", String(min));
+    if (max === 10) filters.delete("max");
+    else filters.set("max", String(max));
+    updateResults();
+  }
+
+  function updateBackTop() {
+    const visible = scrollY > Math.max(320, innerHeight * .6);
+    if (backTop.hasAttribute("data-visible") === visible) return;
+    backTop.toggleAttribute("data-visible", visible);
+    backTop.setAttribute("aria-hidden", String(!visible));
+    backTop.tabIndex = visible ? 0 : -1;
+  }
+
+  function revealPinned() {
+    const card = selected.querySelector("[data-pinned]");
+    if (card) {
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: "start" });
+    }
+  }
+
+  form.addEventListener("submit", event => event.preventDefault(), { signal });
+  form.addEventListener("change", event => {
+    const input = event.target;
+    if (input.name) apply(input.name, input.type === "checkbox" ? input.checked ? "1" : "" : input.value);
+  }, { signal });
+  search.addEventListener("input", () => {
+    clearTimeout(timer);
+    if (search.value.trim()) topicPicker.open = true;
+    timer = setTimeout(() => apply("q", search.value.trim()), 130);
+  }, { signal });
+  searchForm.addEventListener("submit", event => {
+    event.preventDefault();
+    clearTimeout(timer);
+    apply("q", search.value.trim());
+  }, { signal });
+  minimum.addEventListener("change", () => setDifficulty(Number(minimum.value), Math.max(Number(minimum.value), Number(maximum.value))), { signal });
+  maximum.addEventListener("change", () => setDifficulty(Math.min(Number(maximum.value), Number(minimum.value)), Number(maximum.value)), { signal });
+  sort.addEventListener("change", () => apply("sort", sort.value), { signal });
+  addEventListener("scroll", updateBackTop, { passive: true, signal });
+  backTop.addEventListener("click", () => {
+    pageTitle.focus({ preventScroll: true });
+    scrollTo({ top: 0, behavior: motion.matches ? "instant" : "smooth" });
+  }, { signal });
+  page.addEventListener("click", event => {
+    const stepLevel = event.target.closest("[data-difficulty]");
+    if (stepLevel) {
+      const level = Number(stepLevel.dataset.difficulty);
+      const [min, max] = difficultyRange(filters);
+      if (level === min && level === max) setDifficulty(1, 10);
+      else setDifficulty(level, level);
+      return;
+    }
+    const science = event.target.closest("[data-science]");
+    if (science) {
+      const value = science.dataset.science;
+      if (value === (filters.get("subject") || "") && !filters.has("topic")) return;
+      if (value) filters.set("subject", value);
+      else filters.delete("subject");
+      filters.delete("topic");
+      filters.delete("sub");
+      topicPicker.open = true;
+      refreshSources();
+      updateResults(true);
+      return;
+    }
+    const topic = event.target.closest("[data-topic]");
+    if (topic) {
+      const { topic: chosen, subtopic: sub } = topic.dataset;
+      if (filters.get("topic") === chosen && sub === undefined) filters.delete("topic");
+      else filters.set("topic", chosen);
+      if (sub) filters.set("sub", sub);
+      else filters.delete("sub");
+      if (search.value) {
+        clearTimeout(timer);
+        filters.delete("q");
+        search.value = "";
+      }
+      updateResults(true);
+      if (sub !== undefined && matchMedia("(max-width: 760px)").matches) {
+        resultTitle.focus({ preventScroll: true });
+        resultTitle.scrollIntoView({ block: "start" });
+      } else {
+        const current = [...topicContent.querySelectorAll("[data-topic]")].find(button =>
+          button.dataset.topic === chosen && button.dataset.subtopic === sub);
+        current?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (event.target.closest("[data-filters]")) {
+      filterPanel.hidden = !filterPanel.hidden;
+      filterButton.setAttribute("aria-expanded", String(!filterPanel.hidden));
+      return;
+    }
+    if (event.target.closest("[data-reset]")) {
+      clearTimeout(timer);
+      for (const key of [...filters.keys()]) filters.delete(key);
+      search.value = "";
+      sort.value = "easy";
+      for (const key of [...extraFields, ...checkFields]) {
+        const element = form.elements.namedItem(key);
+        if (element.type === "checkbox") element.checked = false;
+        else element.value = "";
+      }
+      refreshSources();
+      updateResults(true);
+      return;
+    }
+    const step = event.target.closest("[data-step]");
+    if (step) {
+      filters.set("page", String(activePage + Number(step.dataset.step)));
+      filters.delete("problem");
+      writeRoute();
+      draw();
+      resultTitle.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (event.target.closest("[data-random]") && matches.length) {
+      const chosen = matches[Math.floor(Math.random() * matches.length)];
+      filters.set("problem", chosen[0]);
+      writeRoute();
+      draw();
+      revealPinned();
+      return;
+    }
+    if (event.target.closest("[data-dismiss-problem]")) {
+      filters.delete("problem");
+      writeRoute();
+      draw();
+      random.focus({ preventScroll: true });
+    }
+  }, { signal });
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    observer?.disconnect();
+    cards?.abort();
+  }, { once: true });
+  drawTopics();
+  draw();
+  updateBackTop();
+  if (filters.has("problem")) requestAnimationFrame(() => {
+    if (!signal.aborted) revealPinned();
+  });
+}
+
+
+function figureURL(path) {
+  if (path.startsWith("demo-")) return new URL("problem-" + path.slice(5) + ".png", demoAssets).href;
+  return new URL("images/" + path, directory).href;
+}
+
+function figureCaption(image, label) {
+  return `${label(image[2] ? "page" : "figure")} ${image[0]}`;
+}
+
+function figureViewer(page, language, signal) {
+  const { label } = language;
+  const dialog = document.createElement("dialog");
+  dialog.className = "problem-figure-dialog";
+  dialog.setAttribute("aria-labelledby", "problem-figure-dialog-title");
+  dialog.innerHTML = `<div class="problem-figure-toolbar">
+    <strong id="problem-figure-dialog-title"></strong>
+    ${action(label("previous"), "", "data-image-step=-1")}
+    ${action(label("next"), "", "data-image-step=1")}
+    ${action(label("enlarge"), "", "data-image-zoom aria-pressed=false")}
+    ${action(label("close"), "close", "data-image-close")}
+  </div><div class="problem-figure-canvas"><img alt=""></div>`;
+  page.append(dialog);
+  let images = [];
+  let index = 0;
+  let opener;
+  const previous = dialog.querySelector("[data-image-step='-1']");
+  const next = dialog.querySelector("[data-image-step='1']");
+  const image = dialog.querySelector("img");
+  const heading = dialog.querySelector("strong");
+  const close = dialog.querySelector("[data-image-close]");
+  const zoom = dialog.querySelector("[data-image-zoom]");
+  const canvas = dialog.querySelector(".problem-figure-canvas");
+  function setZoom(active) {
+    canvas.toggleAttribute("data-enlarged", active);
+    zoom.setAttribute("aria-pressed", String(active));
+    zoom.textContent = label(active ? "fit" : "enlarge");
+    if (active) image.style.setProperty("--problem-image-width", Math.max(image.naturalWidth, canvas.clientWidth * 1.5) + "px");
+    canvas.scrollTo(0, 0);
+  }
+  const update = () => {
+    const current = images[index];
+    const text = figureCaption(current, label);
+    heading.textContent = images.length > 1 ? `${text} · ${index + 1}/${images.length}` : text;
+    image.src = figureURL(current[1]);
+    image.alt = text;
+    setZoom(false);
+    previous.hidden = next.hidden = images.length < 2;
+    previous.disabled = index === 0;
+    next.disabled = index === images.length - 1;
+  };
+  previous.addEventListener("click", () => { index--; update(); }, { signal });
+  next.addEventListener("click", () => { index++; update(); }, { signal });
+  zoom.addEventListener("click", () => setZoom(!canvas.hasAttribute("data-enlarged")), { signal });
+  close.addEventListener("click", () => dialog.close(), { signal });
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog) dialog.close();
+  }, { signal });
+  dialog.addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft" && !previous.disabled) previous.click();
+    if (event.key === "ArrowRight" && !next.disabled) next.click();
+  }, { signal });
+  dialog.addEventListener("close", () => opener?.focus({ preventScroll: true }), { signal });
+  signal.addEventListener("abort", () => { if (dialog.open) dialog.close(); }, { once: true });
+  return (items, at, button) => {
+    opener = button;
+    images = items;
+    index = at;
+    update();
+    if (!dialog.open) dialog.showModal();
+    close.focus();
+  };
+}
+
+function figureGallery(host, images, language, open, signal) {
+  if (!images.length) return undefined;
+  const grid = document.createElement("div");
+  grid.className = "problem-gallery";
+  grid.innerHTML = images.map((image, index) => {
+    const caption = esc(figureCaption(image, language.label));
+    return `<figure><button class="problem-image" type="button" data-picture="${index}" aria-label="${caption}">
+      <img src="${esc(figureURL(image[1]))}" alt="${caption}" loading="lazy" decoding="async">
+      <span aria-hidden="true">${icon("up")}</span></button><figcaption>${caption}</figcaption></figure>`;
+  }).join("");
+  for (const button of grid.querySelectorAll("button")) {
+    button.addEventListener("click", () => open(images, Number(button.dataset.picture), button), { signal });
+  }
+  host.append(grid);
+  return number => {
+    const index = images.findIndex(image => image[0] === number);
+    if (index < 0) return undefined;
+    const button = document.createElement("button");
+    button.className = "problem-figure-reference";
+    button.type = "button";
+    button.textContent = figureCaption(images[index], language.label);
+    button.addEventListener("click", () => open(images, index, button), { signal });
+    return button;
+  };
+}
+
+function proseSection(target, text, sourceLanguage, language, signal, link) {
+  text = text?.trim();
+  if (!text) return;
+  const { label, locale } = language;
+  const article = document.createElement("div");
+  article.className = "problem-prose";
+  if (sourceLanguage) article.lang = sourceLanguage;
+  const canTranslate = (sourceLanguage || "") !== (locale === "zh-Hans" ? "zh" : locale);
+  const toolbar = document.createElement("div");
+  toolbar.className = "problem-translation";
+  const status = document.createElement("span");
+  status.role = "status";
+  const fallback = document.createElement("div");
+  fallback.className = "problem-translation-links";
+  const controls = document.createDocumentFragment();
+  if (canTranslate) {
+    toolbar.innerHTML = action(label("translate"), "globe");
+    const button = toolbar.querySelector("button");
+    toolbar.append(status);
+    let translated;
+    let active = false;
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      fallback.replaceChildren();
+      try {
+        if (!translated) {
+          status.textContent = label("translating");
+          translated = await translateProblem(text, sourceLanguage, locale);
+        }
+        if (signal.aborted) return;
+        active = !active;
+        article.lang = active ? locale : sourceLanguage || "";
+        renderProblemText(article, active ? translated : text, link);
+        status.textContent = active ? label("translated") : "";
+        button.lastChild.textContent = label(active ? "original" : "translate");
+      } catch {
+        if (signal.aborted) return;
+        status.textContent = "";
+        const links = translationLinks(text, locale);
+        fallback.innerHTML = links.map((href, index) =>
+          external(href, label("translationFallback") + (links.length > 1 ? ` ${index + 1}/${links.length}` : ""))).join("");
+      } finally {
+        button.disabled = false;
+      }
+    }, { signal });
+    controls.append(toolbar, fallback);
+  }
+  target.prepend(controls, article);
+  renderProblemText(article, text, link);
+}
+
+function reveal(page, key, language, signal, render) {
+  const { label } = language;
+  const button = page.querySelector(`[data-reveal="${key}"]`);
+  const target = page.querySelector(`[data-reveal-content="${key}"]`);
+  let loaded = false;
+  button.addEventListener("click", async () => {
+    const open = target.hidden;
+    target.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+    button.lastChild.textContent = label(open ? "hide" + key : "reveal" + key);
+    if (!open || loaded) return;
+    loaded = true;
+    target.textContent = label("loading");
+    try {
+      await render(target);
+    } catch {
+      if (signal.aborted) return;
+      target.textContent = label("failed");
+      loaded = false;
+    }
+  }, { signal });
+}
+
+async function fillCard(card, bank, row, language, signal, open) {
+  const { label, locale } = language;
+  const [id, , topic, sub, , country, , grade, round, , , , sourceIndex] = row;
+  const body = card.querySelector("[data-card-body]");
+  let data;
+  try {
+    data = await detail(bank, id, language);
+    if (!data) throw new Error("Problem record is missing");
+  } catch (error) {
+    if (signal.aborted) return;
+    body.removeAttribute("aria-busy");
+    body.innerHTML = `<p class="problem-card-loading" role="status">${esc(label("failed"))}</p>${action(label("retry"), "")}`;
+    body.querySelector("button").addEventListener("click", () => {
+      body.setAttribute("aria-busy", "true");
+      body.textContent = label("loading");
+      fillCard(card, bank, row, language, signal, open);
+    }, { once: true, signal });
+    return;
+  }
+  if (signal.aborted) return;
+  body.removeAttribute("aria-busy");
+  const sourceLanguages = originalLanguages(bank.languages[sourceIndex]);
+  const sourceLanguage = bank.demo ? (locale === "zh-Hans" ? "zh" : locale) : sourceLanguages[0];
+  const facts = [
+    ["round", localizedRound(bank.rounds[round], label)],
+    ["country", optionName("country", country, bank, language)],
+    ["grade", grade],
+    ["sourceLevel", `${language.number.format(row[1])}/5`],
+    ["originalLanguage", sourceLanguages.map(code => languageLabel(code, locale)).join(" · ")],
+    ["source", data.sourceName || data.file],
+  ];
+  const disclosure = (key, name, symbol) => {
+    const panel = `problem-${id}-${key}`;
+    return action(label(name), symbol, `aria-expanded="false" aria-controls="${esc(panel)}" data-reveal="${key}"`);
+  };
+  body.innerHTML = `<div data-statement></div>
+    ${data.figureSource ? external(data.figureSource, label("viewFigures")) : ""}
+    ${data.sharedPages?.length ? `<details class="problem-shared"><summary>${esc(label("shared"))}</summary><div data-shared-pages></div></details>` : ""}
+    <div class="problem-card-tools">
+      ${disclosure("Hint", "revealHint", "info")}
+      ${disclosure("Solution", "revealSolution", "formula")}
+      ${action("", "bookmark", "data-practice=saved")}
+      ${action("", "", "data-practice=solved")}
+    </div>
+    ${["Hint", "Solution"].map(key => `<div class="problem-reveal-content" id="problem-${esc(id)}-${key}" data-reveal-content="${key}" hidden></div>`).join("")}
+    <footer class="problem-card-footer">
+      <details class="problem-facts">
+        <summary>${esc(label("problemInfo"))}</summary>
+        <dl>${facts.filter(([, value]) => value).map(([key, value]) =>
+          `<div><dt>${esc(label(key))}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
+        ${data.file && data.sourceName !== data.file ? `<p>${esc(data.file)}</p>` : ""}
+      </details>
+      ${external(data.source, label("viewSource"))}
+    </footer>`;
+  const statement = body.querySelector("[data-statement]");
+  const statementFigures = figureGallery(statement, data.figures ?? [], language, open, signal);
+  if (data.text) {
+    proseSection(statement, data.text, sourceLanguage, language, signal, statementFigures);
+  } else {
+    const note = document.createElement("p");
+    note.className = "problem-card-loading";
+    note.textContent = label("outside");
+    statement.prepend(note);
+  }
+  if (data.sharedPages?.length) {
+    const container = body.querySelector(".problem-shared");
+    container.addEventListener("toggle", () => {
+      const host = container.querySelector("[data-shared-pages]");
+      if (container.open && !host.childElementCount) figureGallery(host, data.sharedPages, language, open, signal);
+    }, { signal });
+  }
+
+  for (const button of body.querySelectorAll("[data-practice]")) {
+    const key = button.dataset.practice;
+    const bookmark = key === "saved";
+    button.innerHTML = icon(bookmark ? "bookmark" : "reading-read") + "<span></span>";
+    const text = button.lastElementChild;
+    const update = () => {
+      const active = practice[key].has(id);
+      button.setAttribute("aria-pressed", String(active));
+      text.textContent = label(bookmark ? active ? "unsave" : "save" : active ? "unmark" : "mark");
+    };
+    update();
+    button.addEventListener("click", () => {
+      changePractice(key, id);
+      update();
+    }, { signal });
+  }
+  reveal(body, "Hint", language, signal, target => {
+    target.replaceChildren();
+    if (data.hint) {
+      proseSection(target, data.hint, sourceLanguage, language, signal);
+    } else {
+      target.innerHTML = `<h4>${esc(label("approach"))}</h4><p>${esc(language.hint(topic, sub))}</p>`;
+    }
+  });
+  reveal(body, "Solution", language, signal, async target => {
+    const solution = row[11] & (2 | 16) ? await detail(bank, id, language, true) : null;
+    if (signal.aborted) return;
+    target.replaceChildren();
+    if (solution) {
+      const host = document.createElement("div");
+      target.append(host);
+      const link = figureGallery(host, solution.figures ?? [], language, open, signal);
+      if (solution.text) proseSection(host, solution.text, sourceLanguage, language, signal, link);
+      if (solution.answer) {
+        const answer = document.createElement("div");
+        answer.className = "problem-answer";
+        answer.innerHTML = `<h4>${esc(label("answer"))}</h4><div></div>`;
+        target.append(answer);
+        proseSection(answer.lastElementChild, solution.answer, sourceLanguage, language, signal, link);
+      }
+    }
+    if (data.solutionSource) target.insertAdjacentHTML("beforeend", external(data.solutionSource, label("viewSolution")));
+    if (!solution && !data.solutionSource) target.textContent = label("noSolution");
+  });
+}
+
+
+export function renderProblems(main, id, params) {
+  practice ??= readPractice();
+  const route = new AbortController();
+  let view;
+  const filters = new URLSearchParams(params);
+  if (id) filters.set("problem", id);
+  if (filters.has("level")) {
+    const original = Number(filters.get("level"));
+    if (!filters.has("min") && !filters.has("max") && [1, 2, 3, 4, 5].includes(original)) {
+      if (original > 1) filters.set("min", String(original * 2 - 1));
+      if (original < 5) filters.set("max", String(original * 2));
+    }
+    filters.delete("level");
+  }
+  if (id || params.has("level")) history.replaceState(history.state, "", linkTo(filters));
+  const page = document.createElement("div");
+  page.className = "problems-page";
+  page.setAttribute("data-original-language", "");
+  page.setAttribute("translate", "no");
+  main.replaceChildren(page);
+
+  async function render() {
+    view?.abort();
+    view = new AbortController();
+    const { signal } = view;
+    const language = context(document.documentElement.lang || "en");
+    const { label } = language;
+    page.lang = language.locale;
+    page.innerHTML = `<h1>${esc(label("problems"))}</h1><p role="status">${esc(label("loading"))}</p>`;
+    try {
+      const bank = await loadCatalog();
+      if (signal.aborted) return;
+      listView(page, bank, filters, language, signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      page.innerHTML = `<h1>${esc(label("problems"))}</h1><p role="alert">${esc(label("failed"))}</p>${action(label("retry"), "")}`;
+      page.querySelector("button").addEventListener("click", render, { once: true, signal });
+    }
+  }
+
+  document.addEventListener("interfacechange", render, { signal: route.signal });
+  render();
+  return () => {
+    route.abort();
+    view?.abort();
+  };
+}

@@ -1,12 +1,13 @@
 # QUABLA · The Architecture of Knowledge
 
-QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming. English is the default on your first visit. Use the language selector in the header to switch languages. Your browser remembers your choice. The interface, 333 topics, 354 articles, glossary, reading paths, and formula labels are available in English, Ukrainian, Russian, Simplified Chinese, Japanese, and Spanish.
+QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming. English is the default on your first visit. Use the language selector in the header to switch languages. Your browser remembers your choice. The interface, 389 topics, 410 articles, glossary, reading paths, and formula labels are available in English, Ukrainian, Russian, Simplified Chinese, Japanese, and Spanish.
 
 - **Knowledge map and topic tree.** Pan and zoom the map, then hover over or tap a node to see related topics. Select a related label to reveal its connections in the current view.
 - **Olympiad training.** Gold trophies mark Olympiad topics. Under **Olympiads**, select **Mathematics**, **Physics**, or both. You can combine these selections with other disciplines and section filters. Lessons with worked solutions cover geometry, algebra, number theory, combinatorics, and all nine physics sections.
 - **Foundations and advanced lessons.** Follow the mechanics and geometry reading paths from motion graphs and right triangles to small oscillations and spherical geometry. In these lessons, change the parameters of a worked example to update the diagram and calculation together. Practice problems include their own diagrams and solutions.
 - **Articles and reference material.** Explore KaTeX formulas, illustrations, a glossary, cross-disciplinary reading paths, further reading, and practice problems.
 - **Interactive labs.** Adjust the parameters for a pendulum, heat conduction, resonance, wave interference, or an RC circuit and see the results on the graphs.
+- **Problems.** Browse physics and mathematics by topic or subtopic. Read statements and view figures in the results list, then reveal hints and solutions in the same card. Choose a difficulty from 1 to 10 or a range, and filter by year, contest, or country. Save a problem or mark it as solved to track your practice.
 - **Library.** Track your reading, save bookmarks, write notes, and organize collections. Export a JSON backup or switch between light and dark themes.
 
 ## Run locally
@@ -48,6 +49,19 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 Use the local HTTP server so the browser can load JavaScript modules and JSON files. [Open the local map](http://localhost:8080/#/map).
 
+### Import the olympiad workbook
+
+The public checkout includes practice examples in all six interface languages. To use the full archive locally, install Python and `lxml`, then run this from the project directory.
+
+```powershell
+python -m pip install lxml
+python .\scripts\import-problems.py "C:\path\to\Олимпиадные задачи.xlsx"
+```
+
+The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, and a searchable index. Keep the generated directory with your local site. It is excluded from Git because the workbook includes material intended for personal study. Open **Problems** in the navigation or follow the direct link. [Open the local problem archive](http://localhost:8080/#/problems)
+
+Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate refines the original workbook rating using the available round, grade, and problem order. Each card keeps the original rating in its details. Subtopics are assigned from the available tags and problem text, and may be approximate.
+
 ## GitHub Pages
 
 1. Open **Settings → Pages** in the repository.
@@ -69,6 +83,7 @@ GitHub Pages serves the static files from the repository. Use `serve.ps1` for lo
 | Oscillator resonance | `#/lab/resonance` |
 | Two-wave interference | `#/lab/interference` |
 | Capacitor charging and discharging | `#/lab/rc` |
+| Problems | `#/problems` |
 | Library | `#/library` |
 
 Use the colored buttons above the map to filter by one or more disciplines. Hover over a topic to see its connections, or tap it on a touch screen. Select the connection count to see the articles connecting the filtered topics. The discipline filters preserve the map position and zoom.
