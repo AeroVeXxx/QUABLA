@@ -7,7 +7,7 @@ QUABLA is an interactive knowledge map for mathematics, physics, computer scienc
 - **Foundations and advanced lessons.** Follow the mechanics and geometry reading paths from motion graphs and right triangles to small oscillations and spherical geometry. In these lessons, change the parameters of a worked example to update the diagram and calculation together. Practice problems include their own diagrams and solutions.
 - **Articles and reference material.** Explore KaTeX formulas, illustrations, a glossary, cross-disciplinary reading paths, further reading, and practice problems.
 - **Interactive labs.** Adjust the parameters for a pendulum, heat conduction, resonance, wave interference, or an RC circuit and see the results on the graphs.
-- **Problems.** Browse physics and mathematics by topic or subtopic. Read statements and view figures in the results list, then reveal hints and solutions in the same card. Choose a difficulty from 1 to 10 or a range, and filter by year, contest, or country. Save a problem or mark it as solved to track your practice.
+- **Problems.** Browse physics and mathematics by topic, subtopic, or the original tags from the archive. The card header shows the contest, year, round, and problem number. Read the original statement or open the original paper in the same card. Choose a difficulty from 1 to 10 or a range, and filter by year, contest, or country.
 - **Library.** Track your reading, save bookmarks, write notes, and organize collections. Export a JSON backup or switch between light and dark themes.
 
 ## Run locally
@@ -60,7 +60,16 @@ python .\scripts\import-problems.py "C:\path\to\Олимпиадные зада�
 
 The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, and a searchable index. Keep the generated directory with your local site. It is excluded from Git because the workbook includes material intended for personal study. Open **Problems** in the navigation or follow the direct link. [Open the local problem archive](http://localhost:8080/#/problems)
 
-Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate refines the original workbook rating using the available round, grade, and problem order. Each card keeps the original rating in its details. Subtopics are assigned from the available tags and problem text, and may be approximate.
+Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate refines the original workbook rating using the available round, grade, and problem order. Each card keeps the original rating in its details. The year is labeled as a publication year when the workbook describes it that way.
+
+If you have the local PDF collection from the workbook build, add its original pages to the site after importing the workbook. The second command expects a directory of PDFs named by the SHA-256 of their original URLs.
+
+```powershell
+python -m pip install pypdfium2 pillow
+python .\scripts\import-problem-pages.py "C:\path\to\pdfs"
+```
+
+The site previews these original pages locally. For entries with linked originals, it can open the remote paper or source page in the card when the publisher supports an embedded view. The source link is available in the card.
 
 ## GitHub Pages
 

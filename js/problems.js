@@ -3,6 +3,7 @@ import { problemLanguage } from "./problems-language.js";
 import { renderProblemText, originalLanguages, languageLabel, translateProblem, translationLinks } from "./problems-content.js";
 import { demoBank, demoProblem, demoTitle } from "./problems-demo.js";
 import { difficultyLevels, difficultyRange, rateProblems } from "./problem-difficulty.js";
+import { sourceEdition } from "./problem-source.js";
 
 const directory = new URL("../content/problem-bank/", import.meta.url);
 const demoAssets = new URL("../assets/", import.meta.url);
@@ -50,6 +51,7 @@ const roundPattern = new RegExp(Object.keys(roundNames).join("|"), "giu");
 
 const cache = new Map();
 let catalog;
+let originalPages;
 let practice;
 
 function readPractice() {
@@ -84,6 +86,15 @@ function loadCatalog() {
     if (!Array.isArray(bank.rows) || (!bank.demo && bank.version !== 1)) throw new Error("Invalid problem catalog");
     bank.positions = new Map(bank.rows.map((row, index) => [row[0], index]));
     bank.difficulties = rateProblems(bank);
+    bank.sourceTopicNames = new Map();
+    bank.sourceTopics = bank.topics.map(raw => {
+      const topics = raw.split(";").map(value => value.trim()).filter(Boolean);
+      return [...new Set(topics.map(topic => {
+        const key = normalize(topic);
+        if (!bank.sourceTopicNames.has(key)) bank.sourceTopicNames.set(key, topic);
+        return key;
+      }))];
+    });
     bank.byScience = new Map(sciences.map(subject => [subject, { count: 0, topics: new Map() }]));
     for (const row of bank.rows) {
       const science = bank.byScience.get(row[14]);
@@ -115,10 +126,34 @@ function detail(bank, id, locale, solution = false) {
   return data.then(records => records[id]);
 }
 
+function archivedPages() {
+  return originalPages ??= fetch(new URL("original-pages.json", directory))
+    .then(response => response.ok ? response.json() : {})
+    .catch(() => ({}));
+}
+
 function localizedRound(value, label) {
   if (!value) return label("unknown");
   return value.replace(roundPattern, part => label(roundNames[part] ??
     roundNames[Object.keys(roundNames).find(key => key.toLowerCase() === part.toLowerCase())]));
+}
+
+function contestMetadata(bank, row, language) {
+  const { label } = language;
+  const [, , , , contest, country, year, grade, round, problem, , , sourceIndex] = row;
+  const rawRound = bank.rounds[round] || "";
+  const publication = /год публикации сборника/i.test(rawRound);
+  const stage = rawRound.replace(/(?:\s*·\s*)?год публикации сборника/i, "").trim();
+  const sourceLanguages = originalLanguages(bank.languages[sourceIndex]);
+  return [
+    ["contest", bank.contests[contest] || label("unknown")],
+    [publication ? "published" : "year", year || label("unknown")],
+    ["round", localizedRound(stage, label)],
+    ["country", bank.countries[country] ? optionName("country", country, bank, language) : ""],
+    ["grade", grade],
+    ["number", problem],
+    ["originalLanguage", sourceLanguages.map(code => languageLabel(code, language.locale)).join(" · ")],
+  ];
 }
 
 function linkTo(params) {
@@ -208,10 +243,12 @@ function filteredRows(bank, filters, language, searchIndex) {
     .map(field => [slots[field], filters.get(field)]);
   const checks = checkFields.filter(field => filters.get(field) === "1");
   const status = filters.get("status");
+  const sourceTopic = normalize(filters.get("tag") || "");
   const [min, max] = difficultyRange(filters);
   return bank.rows.filter(row => {
     const level = bank.difficulties.get(row[0]);
     if (level < min || level > max) return false;
+    if (sourceTopic && !bank.sourceTopics[row[13]].includes(sourceTopic)) return false;
     if (restrictions.some(([slot, value]) => String(row[slot] ?? 0) !== value)) return false;
     if (checks.some(field => !(row[11] & flagFor[field]))) return false;
     if (status === "saved" && !practice.saved.has(row[0]) || status === "solved" && !practice.solved.has(row[0])
@@ -239,7 +276,8 @@ function difficulty(level, original, { label, number }) {
 
 function problemCard(bank, row, language, pinned = false) {
   const { label } = language;
-  const [id, level, topic, sub, contest, , year, , , number, , flags, , , subject] = row;
+  const [id, level, topic, sub, , , , , , number, , flags, , , subject] = row;
+  const facts = contestMetadata(bank, row, language);
   const originalTitle = !bank.demo && row[10].endsWith("…")
     ? numberedTitle(number, language) : title(bank, row, language);
   return `<article class="problem-card" data-problem="${esc(id)}" data-subject="${esc(subject)}" aria-labelledby="problem-title-${esc(id)}"${pinned ? ' data-pinned tabindex="-1"' : ""}>
@@ -247,7 +285,8 @@ function problemCard(bank, row, language, pinned = false) {
       <div class="problem-card-identity">
         <p class="problem-classification">${[subject, topic, ...(sub === "general" ? [] : [sub])].map(key => esc(label(key))).join(" · ")}</p>
         <h3 id="problem-title-${esc(id)}">${esc(originalTitle)}</h3>
-        <p class="problem-card-meta">${esc(bank.contests[contest] || label("unknown"))}${year ? " · " + year : ""}</p>
+        <dl class="problem-card-meta">${facts.filter(([, value]) => value).map(([key, value]) =>
+          `<div data-problem-meta="${key}"><dt>${esc(label(key))}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
       </div>
       <div class="problem-card-aside">
         ${difficulty(bank.difficulties.get(id), level, language)}
@@ -339,6 +378,14 @@ function listView(page, bank, filters, language, signal) {
       <summary><span>${icon("tree")}${esc(label("browseTopics"))}</span><span class="problem-caret">${icon("chevron")}</span></summary>
       <div data-topic-groups></div>
     </details>
+    <details class="problem-topics problem-source-topics"${filters.has("tag") ? " open" : ""}>
+      <summary><span>${icon("catalog")}${esc(label("sourceTopics"))}<small>${number.format(bank.sourceTopicNames.size)}</small></span><span class="problem-caret">${icon("chevron")}</span></summary>
+      <div class="problem-source-topics-content">
+        <input class="problem-tag-search" type="search" data-tag-search aria-label="${esc(label("findSourceTopic"))}" placeholder="${esc(label("findSourceTopic"))}">
+        <div class="problem-source-tag-list" data-source-tag-list></div>
+        ${action(label("moreTopics"), "plus", "data-more-topics hidden")}
+      </div>
+    </details>
     <section class="problem-results" aria-labelledby="problem-results-title">
       <div class="problem-result-bar">
         <div><h2 id="problem-results-title" tabindex="-1"></h2><output data-count aria-live="polite"></output></div>
@@ -391,6 +438,10 @@ function listView(page, bank, filters, language, signal) {
   const searchForm = page.querySelector(".problem-search");
   const topicPicker = page.querySelector(".problem-topics");
   const topicContent = page.querySelector("[data-topic-groups]");
+  const sourcePicker = page.querySelector(".problem-source-topics");
+  const sourceChoices = page.querySelector("[data-source-tag-list]");
+  const tagSearch = page.querySelector("[data-tag-search]");
+  const moreTopics = page.querySelector("[data-more-topics]");
   const selected = page.querySelector("[data-selected-problem]");
   const resultElement = page.querySelector("[data-results]");
   const resultTitle = page.querySelector("#problem-results-title");
@@ -415,6 +466,9 @@ function listView(page, bank, filters, language, signal) {
   let timer;
   let cards;
   let observer;
+  let tagCount = 36;
+  let tagScope = "";
+  let availableTags = [];
 
   function writeRoute() {
     history.replaceState(history.state, "", linkTo(filters));
@@ -426,6 +480,33 @@ function listView(page, bank, filters, language, signal) {
     }
     topicContent.innerHTML = topicGroups(bank, filters, language);
     topicPicker.hidden = !topicContent.firstElementChild;
+    if (sourcePicker.open) drawArchiveTopics();
+  }
+
+  function drawArchiveTopics() {
+    const [subject, topic, sub] = ["subject", "topic", "sub"].map(key => filters.get(key) || "");
+    const scope = JSON.stringify([subject, topic, sub]);
+    if (scope !== tagScope) {
+      tagScope = scope;
+      tagCount = 36;
+      const totals = new Map();
+      for (const row of bank.rows) {
+        if ((subject && subject !== row[14]) || (topic && topic !== row[2]) || (sub && sub !== row[3])) continue;
+        for (const key of bank.sourceTopics[row[13]]) totals.set(key, (totals.get(key) ?? 0) + 1);
+      }
+      availableTags = [...totals].map(([key, total]) => ({ key, name: bank.sourceTopicNames.get(key), total }))
+        .sort((a, b) => b.total - a.total || language.collator.compare(a.name, b.name));
+    }
+    const active = normalize(filters.get("tag") || "");
+    const words = queryTerms(tagSearch.value);
+    const tags = availableTags.filter(entry => words.every(word => entry.key.includes(word)));
+    const current = tags.findIndex(entry => entry.key === active);
+    if (current > 0) tags.unshift(...tags.splice(current, 1));
+    sourceChoices.innerHTML = tags.length ? tags.slice(0, tagCount).map(entry =>
+      `<button class="problem-subtopic" type="button" data-source-tag="${esc(entry.key)}" aria-pressed="${entry.key === active}">
+        ${esc(entry.name)} <span>${number.format(entry.total)}</span>
+      </button>`).join("") : `<p>${esc(label("noTopics"))}</p>`;
+    moreTopics.hidden = tags.length <= tagCount;
   }
 
   function draw() {
@@ -456,7 +537,8 @@ function listView(page, bank, filters, language, signal) {
     const end = Math.min(start + perPage, matches.length);
     const pinned = filters.get("problem");
     const pinnedRow = bank.rows[bank.positions.get(pinned)];
-    resultTitle.textContent = label(filters.get("sub") || filters.get("topic") || "results");
+    resultTitle.textContent = bank.sourceTopicNames.get(normalize(filters.get("tag") || "")) ||
+      label(filters.get("sub") || filters.get("topic") || "results");
     count.textContent = matches.length ? `${number.format(start + 1)}–${number.format(end)} / ${number.format(matches.length)}` : "0";
     const activeFilters = [...extraFields, ...checkFields].filter(key => filters.has(key)).length;
     filterButton.lastChild.textContent = label("filters") + (activeFilters ? ` · ${number.format(activeFilters)}` : "");
@@ -565,12 +647,39 @@ function listView(page, bank, filters, language, signal) {
   minimum.addEventListener("change", () => setDifficulty(Number(minimum.value), Math.max(Number(minimum.value), Number(maximum.value))), { signal });
   maximum.addEventListener("change", () => setDifficulty(Math.min(Number(maximum.value), Number(minimum.value)), Number(maximum.value)), { signal });
   sort.addEventListener("change", () => apply("sort", sort.value), { signal });
+  sourcePicker.addEventListener("toggle", () => {
+    if (sourcePicker.open) drawArchiveTopics();
+  }, { signal });
+  tagSearch.addEventListener("input", () => {
+    tagCount = 36;
+    drawArchiveTopics();
+  }, { signal });
+  moreTopics.addEventListener("click", () => {
+    tagCount += 36;
+    drawArchiveTopics();
+  }, { signal });
   addEventListener("scroll", updateBackTop, { passive: true, signal });
   backTop.addEventListener("click", () => {
     pageTitle.focus({ preventScroll: true });
     scrollTo({ top: 0, behavior: motion.matches ? "instant" : "smooth" });
   }, { signal });
   page.addEventListener("click", event => {
+    const archiveTopic = event.target.closest("[data-source-tag]");
+    if (archiveTopic) {
+      const key = archiveTopic.dataset.sourceTag;
+      const fromCard = !!archiveTopic.closest(".problem-card");
+      if (normalize(filters.get("tag") || "") === key) filters.delete("tag");
+      else filters.set("tag", key);
+      sourcePicker.open = true;
+      updateResults(true);
+      if (fromCard) {
+        resultTitle.focus({ preventScroll: true });
+        resultTitle.scrollIntoView({ block: "start" });
+      } else {
+        [...sourceChoices.querySelectorAll("button")].find(button => button.dataset.sourceTag === key)?.focus({ preventScroll: true });
+      }
+      return;
+    }
     const stepLevel = event.target.closest("[data-difficulty]");
     if (stepLevel) {
       const level = Number(stepLevel.dataset.difficulty);
@@ -587,6 +696,7 @@ function listView(page, bank, filters, language, signal) {
       else filters.delete("subject");
       filters.delete("topic");
       filters.delete("sub");
+      filters.delete("tag");
       topicPicker.open = true;
       refreshSources();
       updateResults(true);
@@ -599,6 +709,7 @@ function listView(page, bank, filters, language, signal) {
       else filters.set("topic", chosen);
       if (sub) filters.set("sub", sub);
       else filters.delete("sub");
+      filters.delete("tag");
       if (search.value) {
         clearTimeout(timer);
         filters.delete("q");
@@ -674,6 +785,7 @@ function listView(page, bank, filters, language, signal) {
 
 function figureURL(path) {
   if (path.startsWith("demo-")) return new URL("problem-" + path.slice(5) + ".png", demoAssets).href;
+  if (path.startsWith("paper/")) return new URL(path, directory).href;
   return new URL("images/" + path, directory).href;
 }
 
@@ -845,14 +957,36 @@ function reveal(page, key, language, signal, render) {
   }, { signal });
 }
 
+function sourcePreview(host, edition, label, signal) {
+  const book = edition.format === "pdf";
+  const title = label(book ? "readOriginal" : "sourceMaterials");
+  const details = document.createElement("details");
+  details.className = "problem-source-preview";
+  details.innerHTML = `<summary>${icon(book ? "catalog" : "external")}${esc(title)}</summary>
+    ${book ? "" : `<p>${esc(label("sourceSolutions"))}</p>`}
+    <div data-source-frame></div>${external(edition.href, label("viewSource"))}`;
+  details.addEventListener("toggle", () => {
+    if (!details.open || details.querySelector("iframe")) return;
+    const frame = document.createElement("iframe");
+    frame.title = title;
+    frame.referrerPolicy = "no-referrer";
+    if (!book) frame.sandbox = "allow-scripts allow-same-origin";
+    frame.src = edition.href;
+    details.querySelector("[data-source-frame]").append(frame);
+  }, { signal });
+  host.append(details);
+}
+
 async function fillCard(card, bank, row, language, signal, open) {
   const { label, locale } = language;
-  const [id, , topic, sub, , country, , grade, round, , , , sourceIndex] = row;
+  const [id, , topic, sub, , , , , , problem, , , sourceIndex] = row;
   const body = card.querySelector("[data-card-body]");
   let data;
+  let pageImages = [];
   try {
     data = await detail(bank, id, language);
     if (!data) throw new Error("Problem record is missing");
+    if (!data.text && !signal.aborted) pageImages = (await archivedPages())[id] || [];
   } catch (error) {
     if (signal.aborted) return;
     body.removeAttribute("aria-busy");
@@ -867,15 +1001,23 @@ async function fillCard(card, bank, row, language, signal, open) {
   if (signal.aborted) return;
   body.removeAttribute("aria-busy");
   const sourceLanguages = originalLanguages(bank.languages[sourceIndex]);
-  const sourceLanguage = bank.demo ? (locale === "zh-Hans" ? "zh" : locale) : sourceLanguages[0];
+  const edition = sourceEdition(data.source, problem);
+  const sourceLanguage = bank.demo ? (locale === "zh-Hans" ? "zh" : locale) : sourceLanguages[0] || edition?.language;
+  if (!sourceLanguages.length && edition?.language && !bank.demo) {
+    const item = document.createElement("div");
+    item.dataset.problemMeta = "originalLanguage";
+    const heading = document.createElement("dt");
+    const value = document.createElement("dd");
+    heading.textContent = label("originalLanguage");
+    value.textContent = languageLabel(edition.language, locale);
+    item.append(heading, value);
+    card.querySelector(".problem-card-meta").append(item);
+  }
   const facts = [
-    ["round", localizedRound(bank.rounds[round], label)],
-    ["country", optionName("country", country, bank, language)],
-    ["grade", grade],
     ["sourceLevel", `${language.number.format(row[1])}/5`],
-    ["originalLanguage", sourceLanguages.map(code => languageLabel(code, locale)).join(" · ")],
     ["source", data.sourceName || data.file],
   ];
+  const sourceTags = bank.sourceTopics[row[13]];
   const disclosure = (key, name, symbol) => {
     const panel = `problem-${id}-${key}`;
     return action(label(name), symbol, `aria-expanded="false" aria-controls="${esc(panel)}" data-reveal="${key}"`);
@@ -891,6 +1033,8 @@ async function fillCard(card, bank, row, language, signal, open) {
     </div>
     ${["Hint", "Solution"].map(key => `<div class="problem-reveal-content" id="problem-${esc(id)}-${key}" data-reveal-content="${key}" hidden></div>`).join("")}
     <footer class="problem-card-footer">
+      ${sourceTags.length ? `<div class="problem-card-tags" role="group" aria-label="${esc(label("sourceTopics"))}">
+        ${sourceTags.map(tag => `<button class="problem-subtopic" type="button" data-source-tag="${esc(tag)}">${esc(bank.sourceTopicNames.get(tag))}</button>`).join("")}</div>` : ""}
       <details class="problem-facts">
         <summary>${esc(label("problemInfo"))}</summary>
         <dl>${facts.filter(([, value]) => value).map(([key, value]) =>
@@ -903,11 +1047,21 @@ async function fillCard(card, bank, row, language, signal, open) {
   const statementFigures = figureGallery(statement, data.figures ?? [], language, open, signal);
   if (data.text) {
     proseSection(statement, data.text, sourceLanguage, language, signal, statementFigures);
+  } else if (pageImages.length) {
+    const note = document.createElement("h4");
+    note.className = "problem-original-pages-title";
+    note.textContent = label("originalPages");
+    statement.classList.add("problem-original-pages");
+    statement.append(note);
+    figureGallery(statement, pageImages, language, open, signal);
+  } else if (edition && edition.format !== "link") {
+    sourcePreview(statement, edition, label, signal);
   } else {
     const note = document.createElement("p");
     note.className = "problem-card-loading";
     note.textContent = label("outside");
     statement.prepend(note);
+    if (edition) statement.insertAdjacentHTML("beforeend", external(edition.href, label("viewSource")));
   }
   if (data.sharedPages?.length) {
     const container = body.querySelector(".problem-shared");
