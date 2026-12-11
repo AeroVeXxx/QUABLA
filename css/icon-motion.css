@@ -9,9 +9,32 @@
 :root[data-theme=light] .icon-theme-rays { opacity: 0; transform: rotate(35deg) scale(.55); }
 .icon-atlas-point { opacity: .64; }
 .icon-route-marker { offset-path: path("M5 18h10a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h10"); }
+.icon-reference-waypoint { offset-path: path("M5 18h9.5a3 3 0 0 0 0-6h-5a3 3 0 0 1 0-6H19"); }
+
+.nav-link[data-reference-link] { position: relative; }
+.nav-link[data-reference-link]::before {
+  content: "";
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 1px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--crest);
+  opacity: 0;
+  scale: 1 .4;
+}
+.nav-link[data-reference-link]:is(:hover, :focus-visible, [aria-current])::before {
+  opacity: 1;
+  scale: 1;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   [data-icon] { --icon-duration: .43s; --icon-motion: icon-motion-nudge; }
+  [data-icon^="reference-"] { --icon-duration: 560ms; --icon-motion: none; }
+  [data-icon=glossary], [data-icon=map], [data-icon=problems] {
+    --icon-duration: .55s;
+    --icon-motion: icon-motion-settle;
+  }
   [data-icon-playing] { animation: icon-motion-lifecycle var(--icon-duration) linear; }
   [data-icon-playing] .icon-glyph {
     transform-box: view-box;
@@ -51,12 +74,12 @@
   :is(button, a[href], summary):not(:disabled):active > .dot, .topic-progress:active > .topic-progress-face { scale: .91; }
   .topic-progress:is(:hover, :focus-visible):not(:active) > .topic-progress-face { scale: 1.06; }
 
-  [data-icon-playing] :is(.icon-search-lens, .icon-search-scan, .icon-menu-line, .icon-atlas-route, .icon-atlas-point,
-    .icon-map-arm, .icon-map-hub, .icon-flask, .icon-flask-drop, .icon-library-book, .icon-library-neighbor,
+  [data-icon-playing] :is(.icon-search-lens, .icon-search-scan, .icon-menu-line, .icon-atlas-leaf, .icon-atlas-route, .icon-atlas-point,
+    .icon-map-arm, .icon-map-arm path, .icon-map-hub, .icon-flask, .icon-flask-drop, .icon-library-book, .icon-library-neighbor,
     .icon-slider-knob, .icon-slider-track, .icon-route-marker, .icon-pendulum-arm, .icon-heat-wave,
     .icon-reading-line, .icon-reading-check, .icon-tree-tips, .icon-note-lines, .icon-history-hands, .icon-globe-meridian,
     .icon-gear-teeth, .icon-panel-divider, .icon-reset-frame, .icon-copy-front, .icon-link-end, .icon-info-mark,
-    .icon-back-top-arrow, .icon-problem-lines, .icon-geometry-line) {
+    .icon-back-top-arrow, .icon-problem-sheet, .icon-problem-lines, .icon-problem-check, .icon-geometry-line) {
     transform-box: view-box;
     transform-origin: 12px 12px;
     animation: var(--icon-detail) var(--icon-duration) var(--ease);
@@ -67,11 +90,14 @@
   .icon-menu-line { --icon-detail: icon-motion-menu-stroke; --menu-offset: -.16; }
   .icon-menu-line:nth-child(2) { --menu-offset: .38; --icon-detail: icon-motion-menu-middle; }
   .icon-menu-line:nth-child(3) { --menu-offset: -.23; --icon-detail: icon-motion-menu-last; }
+  .icon-atlas-leaf { --icon-detail: icon-motion-atlas-fold; --leaf-skew: 9deg; }
+  .icon-atlas-right { --leaf-skew: -13deg; }
   .icon-atlas-route { --icon-detail: icon-motion-atlas-route; }
   .icon-atlas-point { --icon-detail: icon-motion-atlas-point; }
-  .icon-map-arm { --icon-detail: icon-motion-map-branch; --branch-turn: 11deg; }
-  .icon-map-arm:nth-child(2) { --branch-turn: -10deg; }
-  .icon-map-arm:nth-child(3) { --branch-turn: 13deg; }
+  .icon-map-arm { --icon-detail: icon-motion-map-branch; --branch-x: -1.5px; --branch-y: -1.4px; }
+  .icon-map-arm:nth-child(2) { --branch-x: 1.6px; --branch-y: -1px; }
+  .icon-map-arm:nth-child(3) { --branch-x: 1.15px; --branch-y: 1.5px; }
+  .icon-map-arm path { --icon-detail: icon-motion-map-link; }
   [data-icon-playing] .icon-map-hub { --icon-detail: icon-motion-map-hub; transform-origin: 12.5px 12.5px; }
   .icon-flask { --icon-detail: icon-motion-pour; }
   .icon-flask-drop { --icon-detail: icon-motion-drop; }
@@ -102,10 +128,87 @@
   .icon-link-end { --icon-detail: icon-motion-travel; --icon-x: 1px; --icon-y: -1px; }
   .icon-link-end:nth-child(2) { --icon-x: -1px; --icon-y: 1px; }
   .icon-info-mark, .icon-back-top-arrow { --icon-detail: icon-motion-lift; }
-  .icon-problem-lines { --icon-detail: icon-motion-draw; }
+  .icon-problem-sheet { --icon-detail: icon-motion-problem-sheet; }
+  .icon-problem-lines { --icon-detail: icon-motion-problem-lines; }
+  .icon-problem-check { --icon-detail: icon-motion-problem-check; }
   .icon-geometry-line { --icon-detail: icon-motion-note-lines; }
 
+  .nav-link[data-reference-link] {
+    transition: background-color 180ms var(--ease), color 180ms var(--ease), scale 120ms var(--ease);
+  }
+  .nav-link[data-reference-link]::before { transition: opacity 180ms var(--ease), scale 240ms var(--ease); }
+  .nav-link[data-reference-link] > span { transition: translate 240ms var(--ease); }
+  .nav-link[data-reference-link]:is(:hover, :focus-visible) > span { translate: 2px 0; }
+  .nav-link[data-reference-link]:active { scale: .985; }
+
+  [data-icon-playing] .icon-reference-sigma {
+    stroke: var(--brand);
+    stroke-width: 2.1;
+    stroke-dasharray: .68 1;
+    animation: icon-motion-reference-sigma var(--icon-duration) var(--ease);
+  }
+  [data-icon-playing] .icon-reference-word {
+    stroke-dasharray: 1 1;
+    animation: icon-motion-reference-word 340ms var(--word-delay, 20ms) var(--ease) both;
+  }
+  .icon-reference-word:nth-of-type(3) { --word-delay: 85ms; }
+  .icon-reference-word:nth-of-type(4) { --word-delay: 150ms; }
+  [data-icon-playing] .icon-reference-bookmark {
+    animation: icon-motion-reference-bookmark var(--icon-duration) var(--ease);
+  }
+  [data-icon-playing] .icon-reference-route-trace {
+    stroke: var(--crest);
+    stroke-dasharray: 1 1;
+    animation: icon-motion-reference-trace var(--icon-duration) var(--ease);
+  }
+  [data-icon-playing] .icon-reference-waypoint {
+    animation: icon-motion-reference-waypoint var(--icon-duration) var(--ease);
+  }
+  [data-icon-playing] .icon-reference-route-end {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: icon-motion-reference-arrival var(--icon-duration) var(--ease);
+  }
+
+  @keyframes icon-motion-reference-sigma {
+    0% { stroke-dashoffset: .7; opacity: 0; }
+    18% { opacity: 1; }
+    76% { stroke-dashoffset: -.28; opacity: .92; }
+    to { stroke-dashoffset: -.64; opacity: 0; }
+  }
+  @keyframes icon-motion-reference-word {
+    0% { stroke-dashoffset: .93; opacity: .32; }
+    55% { stroke-dashoffset: 0; stroke: var(--brand); opacity: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes icon-motion-reference-bookmark {
+    0%, 33% { opacity: 0; translate: 0 -2px; }
+    57%, 72% { opacity: 1; translate: 0 .6px; }
+    to { opacity: 0; translate: 0 0; }
+  }
+  @keyframes icon-motion-reference-trace {
+    from { stroke-dashoffset: 1; opacity: 0; }
+    18% { opacity: .65; }
+    76% { stroke-dashoffset: 0; opacity: .7; }
+    to { stroke-dashoffset: 0; opacity: 0; }
+  }
+  @keyframes icon-motion-reference-waypoint {
+    from { offset-distance: 0%; opacity: 0; }
+    12% { opacity: 1; }
+    76% { offset-distance: 100%; opacity: .95; }
+    to { offset-distance: 100%; opacity: 0; }
+  }
+  @keyframes icon-motion-reference-arrival {
+    75% { scale: 1; }
+    86% { scale: 1.3; stroke: var(--brand); fill: var(--active); }
+    to { scale: 1; }
+  }
+
   @keyframes icon-motion-lifecycle { from, to { opacity: 1; } }
+  @keyframes icon-motion-settle {
+    38% { transform: translateY(-.8px); }
+    76% { transform: translateY(.27px); }
+  }
   @keyframes icon-motion-nudge { 43% { transform: translateY(-.8px) scale(1.08); } }
   @keyframes icon-motion-contract { 47% { transform: scale(.82); } }
   @keyframes icon-motion-travel { 42% { transform: translate(var(--icon-x, 0px), var(--icon-y, 0px)); } }
@@ -138,14 +241,18 @@
     0%, 32%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
     61% { stroke-dasharray: .72 1; stroke-dashoffset: var(--menu-offset); }
   }
+  @keyframes icon-motion-atlas-fold {
+    27% { transform: scaleX(.59) skewY(var(--leaf-skew)); }
+    66% { transform: scaleX(1.06); }
+  }
   @keyframes icon-motion-atlas-route {
-    0% { stroke-dasharray: 1 1; stroke-dashoffset: .83; stroke: var(--brand); }
-    67% { stroke-dasharray: 1 1; stroke-dashoffset: 0; stroke: var(--brand); }
+    0%, 30% { stroke-dasharray: 1 1; stroke-dashoffset: 1; stroke: var(--brand); }
+    80% { stroke-dasharray: 1 1; stroke-dashoffset: 0; stroke: var(--brand); }
     to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
   }
   @keyframes icon-motion-atlas-point {
-    0%, 10% { opacity: .22; transform: translateY(1.7px); }
-    51% { opacity: 1; transform: translateY(-.75px); fill: var(--brand); }
+    0%, 66% { opacity: 0; transform: translateY(1.1px); }
+    82% { opacity: 1; transform: translateY(-.9px); fill: var(--brand); }
     to { opacity: .64; }
   }
   @keyframes icon-motion-shelf-book {
@@ -154,10 +261,27 @@
   }
   @keyframes icon-motion-shelf-neighbor { 43% { transform: translateX(var(--book-x)); } }
   @keyframes icon-motion-map-branch {
-    42% { transform: rotate(var(--branch-turn)); }
-    76% { transform: rotate(calc(var(--branch-turn) * -.15)); }
+    22% { transform: translate(calc(var(--branch-x) * -.42), calc(var(--branch-y) * -.42)); }
+    54% { transform: translate(var(--branch-x), var(--branch-y)); }
   }
-  @keyframes icon-motion-map-hub { 36% { transform: scale(1.18); fill-opacity: .45; } }
+  @keyframes icon-motion-map-link {
+    0%, 21% { stroke-dasharray: 1 1; stroke-dashoffset: .8; opacity: .42; }
+    65%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; opacity: 1; }
+  }
+  @keyframes icon-motion-map-hub { 34% { transform: scale(1.22); fill-opacity: .42; } }
+  @keyframes icon-motion-problem-sheet {
+    26% { transform: translate(.8px, .2px) rotate(-6deg); }
+    65% { transform: translate(-.3px, -.35px) rotate(2deg); }
+  }
+  @keyframes icon-motion-problem-lines {
+    0%, 24% { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+    64%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+  }
+  @keyframes icon-motion-problem-check {
+    0%, 48% { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+    80%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+    84% { stroke: var(--reading-complete); transform: translateY(-.55px); }
+  }
   @keyframes icon-motion-pour {
     39%, 59% { transform: rotate(38deg); }
     85% { transform: rotate(-3deg); }
@@ -191,4 +315,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .icon-menu-line, .lab-play-icon path, .lab-play-label span { transition-duration: 0s; }
+  .nav-link[data-reference-link] { transition: none; }
 }

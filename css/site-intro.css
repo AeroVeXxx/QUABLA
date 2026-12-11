@@ -1,0 +1,108 @@
+.site-intro {
+  --intro-ink: var(--ink);
+  --intro-mark: var(--brand);
+  --intro-exit: 260ms;
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--intro-ink);
+}
+
+.site-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--crest) 18%, transparent), transparent 58%),
+    radial-gradient(ellipse at 80% 80%, color-mix(in srgb, var(--math) 10%, transparent), transparent 72%), var(--bg);
+  will-change: opacity;
+}
+
+.site-intro[hidden] { display: none; }
+
+.site-intro-orbits, .site-intro-points {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.site-intro-lockup {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(90vw, 480px, 76svh);
+  translate: 0 -2vh;
+}
+
+.site-intro-emblem {
+  width: 100%;
+  aspect-ratio: 480 / 296;
+  display: grid;
+  place-items: center;
+}
+
+.site-intro-mark { width: 27.5%; color: var(--intro-mark); overflow: visible; }
+.site-intro-frame {
+  opacity: .77;
+  transform-origin: 19.2px 20px;
+  animation: intro-frame 520ms 115ms var(--ease) both;
+}
+.site-intro-mark use { stroke-dasharray: 1; }
+.site-intro-outline { animation: intro-trace 420ms 120ms var(--ease) both; }
+.site-intro-folds { animation: intro-trace 320ms 250ms var(--ease) both; }
+.site-intro-q { color: var(--intro-ink); animation: intro-trace 360ms 210ms var(--ease) both; }
+.site-intro-tail { color: var(--intro-ink); animation: intro-trace 320ms 315ms var(--ease) both; }
+
+.site-intro-name {
+  display: flex;
+  margin-top: clamp(5px, 2.2vw, 17px);
+  color: var(--intro-ink);
+  font: 400 clamp(2rem, min(9.5vw, 10svh), 4.25rem)/1 var(--brand-type);
+  font-synthesis: none;
+  letter-spacing: 0;
+}
+.site-intro-letter { display: block; overflow: hidden; padding-block-end: .2em; }
+.site-intro-letter > span {
+  display: block;
+  animation: intro-letter 380ms calc(300ms + var(--letter) * 34ms) var(--ease) both;
+}
+
+.site-intro[data-leaving]::before { animation: intro-fade-out var(--intro-exit) ease both; }
+.site-intro[data-leaving] .site-intro-lockup {
+  animation: intro-release calc(var(--intro-exit) * .66) var(--ease) both;
+}
+.site-intro[data-leaving]:not([data-map-flight]) canvas {
+  animation: intro-fade-out var(--intro-exit) ease both;
+}
+
+/* The overlay owns the dots until they reach the graph's real screen coordinates. */
+:root:has(.site-intro[data-map-flight]:not([hidden])) #map-graph { visibility: hidden; }
+/* Blend against the map's base gradient while the two full-screen canvases are moving. */
+:root:has(.site-intro:not([hidden])) .map-daylight::before,
+:root:has(.site-intro:not([hidden])) .map-daylight::after {
+  opacity: 0;
+  mask-image: none;
+}
+
+@keyframes intro-trace {
+  from { stroke-dashoffset: 1; opacity: .05; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes intro-frame {
+  from { rotate: -34deg; scale: .84; }
+  to { rotate: 0deg; scale: 1; }
+}
+@keyframes intro-letter {
+  from { opacity: 0; translate: 0 105%; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes intro-fade-out { to { opacity: 0; } }
+@keyframes intro-release { to { opacity: 0; transform: translateY(-8px) scale(1.05); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-intro { display: none; }
+}

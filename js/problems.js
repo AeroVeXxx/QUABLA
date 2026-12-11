@@ -4,6 +4,8 @@ import { renderProblemText, originalLanguages, languageLabel, translateProblem, 
 import { demoBank, demoProblem, demoTitle } from "./problems-demo.js";
 import { difficultyLevels, difficultyRange, rateProblems } from "./problem-difficulty.js";
 import { sourceEdition } from "./problem-source.js";
+import { capitalizeHeading } from "./heading-case.js";
+import { problemTopicIcon } from "./problem-topic-icons.js";
 
 const directory = new URL("../content/problem-bank/", import.meta.url);
 const openDirectory = new URL("../content/problem-open/", import.meta.url);
@@ -22,11 +24,6 @@ const selectFields = ["subject", "topic", "sub", ...extraFields];
 const checkFields = ["diagrams", "worked", "full"];
 const flagFor = { diagrams: 4, worked: 2 | 8 | 16, full: 1 };
 const slots = { subject: 14, topic: 2, sub: 3, year: 6, contest: 4, country: 5 };
-const topicIcons = {
-  mechanics: "pendulum", fluids: "lab", waves: "interference", thermal: "heat", electricity: "rc",
-  optics: "image", modern: "resonance", astro: "map", experiment: "lab", algebra: "formula",
-  geometry: "geometry", number: "catalog", discrete: "tree", probability: "dice", analysis: "resonance",
-};
 const regions = {
   Канада: "CA", Беларусь: "BY", Китай: "CN", Словакия: "SK", США: "US", Чехия: "CZ",
   Эстония: "EE", Австрия: "AT", Гонконг: "HK", Греция: "GR", Монголия: "MN", Нидерланды: "NL",
@@ -135,12 +132,13 @@ function loadCatalog() {
     if (!Array.isArray(bank.rows) || (!bank.demo && bank.version !== 1)) throw new Error("Invalid problem catalog");
     bank.positions = new Map(bank.rows.map((row, index) => [row[0], index]));
     bank.difficulties = rateProblems(bank);
+    bank.titleLanguages = bank.languages.map(value => originalLanguages(value)[0]);
     bank.sourceTopicNames = new Map();
     bank.sourceTopics = bank.topics.map(raw => {
       const topics = raw.split(";").map(value => value.trim()).filter(Boolean);
       return [...new Set(topics.map(topic => {
         const key = normalize(topic);
-        if (!bank.sourceTopicNames.has(key)) bank.sourceTopicNames.set(key, topic);
+        if (!bank.sourceTopicNames.has(key)) bank.sourceTopicNames.set(key, capitalizeHeading(topic));
         return key;
       }))];
     });
@@ -232,8 +230,9 @@ function external(url, label) {
 }
 
 function title(bank, row, language) {
-  return bank.demo ? demoTitle(row[0], language.index) :
-    row[10] || numberedTitle(row[9], language);
+  if (bank.demo) return demoTitle(row[0], language.index);
+  return row[10] ? capitalizeHeading(row[10], bank.titleLanguages[row[12]] ?? language.locale) :
+    numberedTitle(row[9], language);
 }
 
 function numberedTitle(number, language) {
@@ -333,15 +332,17 @@ function problemCard(bank, row, language, pinned = false) {
   const { label } = language;
   const [id, level, topic, sub, , , , , , number, , flags, , , subject] = row;
   const facts = contestMetadata(bank, row, language);
-  const originalTitle = !bank.demo && row[10].endsWith("…")
+  const truncated = !bank.demo && row[10].endsWith("…");
+  const headingLanguage = !bank.demo && !truncated && row[10] && bank.titleLanguages[row[12]];
+  const heading = truncated
     ? numberedTitle(number, language) : title(bank, row, language);
   return `<article class="problem-card" data-problem="${esc(id)}" data-subject="${esc(subject)}" aria-labelledby="problem-title-${esc(id)}"${pinned ? ' data-pinned tabindex="-1"' : ""}>
     <header class="problem-card-header">
       <div class="problem-card-identity">
         <p class="problem-classification">${[subject, topic, ...(sub === "general" ? [] : [sub])].map(key => esc(label(key))).join(" · ")}</p>
-        <h3 id="problem-title-${esc(id)}">${esc(originalTitle)}</h3>
+        <h3 id="problem-title-${esc(id)}"${headingLanguage ? ` lang="${esc(headingLanguage)}"` : ""}>${esc(heading)}</h3>
         <dl class="problem-card-meta">${facts.filter(([, value]) => value).map(([key, value]) =>
-          `<div data-problem-meta="${key}"><dt>${esc(label(key))}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
+          `<div data-problem-meta="${key}"><dt>${esc(label(key === "number" ? "problemNumber" : key))}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
       </div>
       <div class="problem-card-aside">
         ${difficulty(bank.difficulties.get(id), level, language)}
@@ -354,53 +355,89 @@ function problemCard(bank, row, language, pinned = false) {
   </article>`;
 }
 
+function subtopicButton(topic, subtopic, name, count, number) {
+  return `<button class="problem-subtopic" type="button" data-topic="${esc(topic)}" data-subtopic="${esc(subtopic)}" aria-pressed="false">${esc(name)} <span>${number.format(count)}</span></button>`;
+}
+
+function sortedSubtopics(data, language) {
+  return [...data.subs].sort(([a], [b]) =>
+    Number(a === "general") - Number(b === "general") || language.collator.compare(language.label(a), language.label(b)));
+}
+
 function topicGroups(byScience, filters, language) {
   const { label, number, collator } = language;
   const subject = filters.get("subject");
   const chosen = filters.get("topic");
-  const currentSub = filters.get("sub");
   const terms = queryTerms(filters.get("q"));
   const matches = name => terms.every(term => normalize(name).includes(term));
   return sciences.flatMap(key => {
     const science = byScience.get(key);
-    if (subject && subject !== key || chosen && !subject && !science.topics.has(chosen)) return [];
+    if (subject && subject !== key) return [];
     const tiles = [];
     const suggestions = [];
+    const panelId = `problem-subtopics-${key}`;
     const topics = [...science.topics].sort(([a], [b]) =>
       topicOrder.indexOf(a) - topicOrder.indexOf(b) || collator.compare(label(a), label(b)));
-    const subButton = (topic, sub, name, count, active) =>
-      `<button class="problem-subtopic" type="button" data-topic="${esc(topic)}" data-subtopic="${esc(sub)}" aria-pressed="${active}">${esc(name)} <span>${number.format(count)}</span></button>`;
     for (const [topic, data] of topics) {
       const name = label(topic);
       const open = topic === chosen;
-      const subs = [...data.subs].sort(([a], [b]) => {
-        return Number(a === "general") - Number(b === "general") || collator.compare(label(a), label(b));
-      });
-      const matchingSubs = terms.length ? subs.filter(([sub]) => sub !== "general" && matches(name + " " + label(sub))) : [];
+      const matchingSubs = terms.length ? sortedSubtopics(data, language)
+        .filter(([sub]) => sub !== "general" && matches(name + " " + label(sub))) : [];
       if (!open && terms.length && !matches(name) && !matchingSubs.length) continue;
-      tiles.push(`<button class="problem-topic-tile" type="button" data-topic="${esc(topic)}" aria-pressed="${open}">
-        <span class="problem-topic-mark" aria-hidden="true">${icon(topicIcons[topic] || "catalog")}</span>
+      tiles.push(`<button class="problem-topic-tile" type="button" data-topic="${esc(topic)}" aria-expanded="false" aria-controls="${panelId}">
+        <span class="problem-topic-mark" aria-hidden="true">${problemTopicIcon(topic)}</span>
         <span><strong>${esc(name)}</strong><small>${number.format(data.count)}</small></span>
-        <span class="problem-topic-icon" aria-hidden="true">${icon(open ? "minus" : "plus")}</span>
+        <span class="problem-topic-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" focusable="false"><path d="m3.5 5.5 3.5 3.5 3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </button>`);
       if (!open) {
-        for (const [sub, count] of matchingSubs) suggestions.push(subButton(topic, sub, label(sub), count, false));
+        for (const [sub, count] of matchingSubs) suggestions.push(subtopicButton(topic, sub, label(sub), count, number));
       }
     }
-    const data = science.topics.get(chosen);
-    const subsections = data ? [...data.subs].sort(([a], [b]) =>
-      Number(a === "general") - Number(b === "general") || collator.compare(label(a), label(b))) : [];
-    const selected = data ? [
-      subButton(chosen, "", label("wholeTopic"), data.count, !currentSub),
-      ...subsections.map(([sub, count]) => subButton(chosen, sub, label(sub), count, sub === currentSub)),
-    ] : [];
-    const subLinks = selected.length ? selected : suggestions;
     return tiles.length ? [`<section class="problem-topic-group" data-subject="${esc(key)}">
       <h3>${esc(label(key))}</h3>
       <div class="problem-topic-grid">${tiles.join("")}</div>
-      ${subLinks.length ? `<div class="problem-subtopics" role="group" aria-label="${esc(label("sub"))}">${subLinks.join("")}</div>` : ""}
+      <div id="${panelId}" class="problem-topic-panel" data-open-topic="" hidden inert>
+        <div class="problem-subtopics" role="group" aria-label="${esc(label("sub"))}"></div>
+      </div>
+      ${suggestions.length ? `<div class="problem-subtopics" role="group" aria-label="${esc(label("sub"))}">${suggestions.join("")}</div>` : ""}
     </section>`] : [];
   }).join("");
+}
+
+function updateTopicPanel(panel, topic, activeSub, data, language, animate) {
+  const body = panel.firstElementChild;
+  if (panel.dataset.openTopic !== topic) {
+    const from = panel.hidden ? 0 : panel.getBoundingClientRect().height;
+    panel.getAnimations?.().forEach(animation => animation.cancel());
+    panel.dataset.openTopic = topic;
+    panel.inert = !topic;
+    if (topic) {
+      const { label, number } = language;
+      body.innerHTML = [
+        subtopicButton(topic, "", label("wholeTopic"), data.count, number),
+        ...sortedSubtopics(data, language).map(([sub, count]) => subtopicButton(topic, sub, label(sub), count, number)),
+      ].join("");
+    }
+    panel.hidden = false;
+    const to = topic ? body.getBoundingClientRect().height : 0;
+    const finish = () => {
+      panel.hidden = !topic;
+      panel.removeAttribute("data-resizing");
+    };
+    if (animate && panel.animate && from !== to) {
+      panel.setAttribute("data-resizing", "");
+      const animation = panel.animate([{ height: `${from}px` }, { height: `${to}px` }], {
+        duration: topic ? 240 : 190,
+        easing: "cubic-bezier(.22,.72,.24,1)",
+      });
+      animation.onfinish = finish;
+    } else {
+      finish();
+    }
+  }
+  if (topic) for (const button of body.children) {
+    button.setAttribute("aria-pressed", String(button.dataset.subtopic === activeSub));
+  }
 }
 
 function listView(page, bank, filters, language, signal) {
@@ -409,6 +446,8 @@ function listView(page, bank, filters, language, signal) {
   const openOnly = () => filters.get("collection") === "open" && !!bank.openCollection;
   const collection = () => openOnly() ? bank.openCollection : bank;
   const at = filters.get("subject");
+  const browseTopics = at || filters.has("topic") ||
+    (filters.get("added") !== "1" && filters.get("collection") !== "open");
   const rows = collection().rows;
   const subjectRows = at ? rows.filter(row => row[14] === at) : rows;
   const levelOptions = difficultyLevels.map(level => `<option value="${level}">${number.format(level)}</option>`).join("");
@@ -435,7 +474,7 @@ function listView(page, bank, filters, language, signal) {
     </div>
   </header>
   <div class="problem-browser">
-    <details class="problem-topics"${filters.get("added") === "1" || filters.get("collection") === "open" ? "" : " open"}>
+    <details class="problem-topics"${browseTopics ? " open" : ""}>
       <summary><span>${icon("tree")}${esc(label("browseTopics"))}</span><span class="problem-caret">${icon("chevron")}</span></summary>
       <div data-topic-groups></div>
     </details>
@@ -532,6 +571,7 @@ function listView(page, bank, filters, language, signal) {
   let observer;
   let tagCount = 36;
   let tagScope = "";
+  let topicLayout = "";
   let availableTags = [];
 
   function writeRoute() {
@@ -547,7 +587,22 @@ function listView(page, bank, filters, language, signal) {
       button.lastElementChild.textContent = number.format(subject ? byScience.get(subject).count : rows.length);
     }
     sourcePicker.querySelector("[data-source-tag-total]").textContent = number.format(totalTags ?? bank.sourceTopicNames.size);
-    topicContent.innerHTML = topicGroups(byScience, filters, language);
+    const topic = filters.get("topic") || "";
+    const sub = filters.get("sub") || "";
+    const query = filters.get("q") || "";
+    const nextLayout = JSON.stringify([openOnly(), filters.get("subject"), query, query ? topic : ""]);
+    const animate = Boolean(topicLayout) && !motion.matches;
+    if (topicLayout !== nextLayout) {
+      topicLayout = nextLayout;
+      topicContent.innerHTML = topicGroups(byScience, filters, language);
+    }
+    for (const group of topicContent.children) {
+      const data = byScience.get(group.dataset.subject).topics.get(topic);
+      for (const button of group.querySelectorAll(".problem-topic-tile")) {
+        button.setAttribute("aria-expanded", String(button.dataset.topic === topic));
+      }
+      updateTopicPanel(group.querySelector(".problem-topic-panel"), data ? topic : "", sub, data, language, animate);
+    }
     topicPicker.hidden = !topicContent.firstElementChild;
     if (sourcePicker.open) drawArchiveTopics();
   }

@@ -118,6 +118,10 @@ Settings and library data live in your browser. If you move from localhost to Gi
 | [`content/`](content), [`js/data.js`](js/data.js) | Articles, metadata, connections, and reading paths |
 | [`assets/`](assets), [`vendor/katex/`](vendor/katex) | Fonts, brand assets, and KaTeX |
 
+Quabla Display is the custom lettering used in the wordmark and intro. Quabla Interface is a variable UI font adapted from [Onest](https://github.com/simpals/onest) under the [SIL Open Font License](assets/fonts/quabla-interface-OFL.txt). Japanese and Simplified Chinese use local system fonts for their scripts.
+
+The font sources and build instructions are in [`scripts/build-brand-fonts.py`](scripts/build-brand-fonts.py).
+
 Articles use metadata from `catalog.js`, `series.js`, or `lab-series.js`. Some also load a separate body from `content/<discipline>/<id>.json`. Each discipline’s `atlas.js` and `notes.js` contain short lessons with examples and problems. Use article IDs to link related material. Sources for short lessons are in [`content/field-notes.js`](content/field-notes.js), practice resources for other articles are in [`js/learning-resources.js`](js/learning-resources.js), and the Olympiad collection is assembled in [`content/olympiad.js`](content/olympiad.js).
 
 Worked examples in mathematics and physics live in the respective `worked-cases.js` files. After editing text, formulas, or solutions, run `node scripts/update-reading-times.mjs` to refresh the stored reading-time estimates used across the catalog, map, and reader. The Olympiad collection calculates its estimates from the lesson content.

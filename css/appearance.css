@@ -24,40 +24,6 @@
 }
 
 :root {
-  --bg: #111a20;
-  --alt: #172329;
-  --surface: #19262e;
-  --raised: #23343d;
-  --active: #25433f;
-  --line: #607580;
-  --hair: #354851;
-  --ink: #eff5f2;
-  --muted: #b9c9cb;
-  --quiet: #96adb2;
-  --brand: #8be3c7;
-  --crest: #74bfae;
-  --link: #9be9d2;
-  --math: #a9b9ff;
-  --physics: #73dbd0;
-  --cs: #f3bd7c;
-  --program: #f1a9b6;
-  --math-field: #2d3856;
-  --physics-field: #1f423f;
-  --cs-field: #46382b;
-  --program-field: #47333c;
-  --olympiad: #ecc773;
-  --map-night: #10191e;
-  --map-day: #eaf1f0;
-  --sidebar-ground: #152127;
-  --hover: #263941;
-  --button: #96e9cd;
-  --button-hover: #b4f0dc;
-  --dark-text: #132821;
-  --shadow: #080f1580;
-  --overlay: #080f15ac;
-  --reading-planned: #e6b16d;
-  --reading-current: #a9b9ff;
-  --reading-complete: #89dfaf;
   --radius-tight: 4px;
   --radius-control: 8px;
   --radius-surface: 11px;
@@ -69,47 +35,32 @@
     border-color var(--micro) var(--ease), color var(--micro) var(--ease);
 }
 
-:root[data-theme="light"] {
-  --bg: #f4f7f6;
-  --alt: #eaf0ef;
-  --surface: #fdfffe;
-  --raised: #eaf1ef;
-  --active: #dceee7;
-  --line: #899f9f;
-  --hair: #ccd9d8;
-  --ink: #172b31;
-  --muted: #40575e;
-  --quiet: #536a70;
-  --brand: #126652;
-  --crest: #398475;
-  --link: #105f57;
-  --math: #424f9c;
-  --physics: #006960;
-  --cs: #865018;
-  --program: #8a4257;
-  --math-field: #edf0fb;
-  --physics-field: #e4f3ee;
-  --cs-field: #f7ecdb;
-  --program-field: #f8ebef;
-  --olympiad: #7e5b15;
-  --sidebar-ground: #f6f9f8;
-  --hover: #e9f1ee;
-  --button: #176651;
-  --button-hover: #104f40;
-  --dark-text: #fff;
-  --shadow: #1b3b4b35;
-  --overlay: #182e3c66;
-  --reading-planned: #825117;
-  --reading-current: #4256a5;
-  --reading-complete: #176347;
+:root:lang(ja) {
+  --system-sans: "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", system-ui;
 }
+
+:root:lang(zh) {
+  --system-sans: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui;
+}
+
+:root:is(:lang(ja), :lang(zh)) { --heading-tracking: 0; }
 
 .topbar {
   --nav-surface: color-mix(in srgb, var(--bg) 93%, var(--surface));
   backdrop-filter: none;
 }
 
-.brand { letter-spacing: .1em; }
+.brand strong {
+  font: 400 22px/1 var(--brand-type);
+  font-synthesis: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .brand strong { font-size: 20px; }
+}
+
 .primary-nav a { gap: 8px; }
 .primary-nav a::after {
   content: "";
@@ -126,7 +77,7 @@
 .mobile-nav [aria-current] { color: var(--brand); }
 
 .page-heading h1, .knowledge-header h1, .problem-heading h1, .atlas-header h1, .article-header h1 {
-  letter-spacing: -.045em;
+  letter-spacing: var(--heading-tracking, -.045em);
   font-weight: 690;
   text-wrap: balance;
 }
@@ -152,18 +103,6 @@
   border-radius: 3px;
 }
 
-.map-atmosphere {
-  background: radial-gradient(ellipse at 54% 27%, #203235, var(--map-night) 73%);
-}
-.map-daylight {
-  --sky-cloud: #f6faf8;
-  --sky-light: #fff;
-  --sky-glow-core: #95cfc1;
-  --sky-glow-rim: #9fb6c7;
-  --sky-glow-opacity: .2;
-  background: radial-gradient(ellipse at 21% 90%, #eff1e7, transparent 57%),
-    radial-gradient(ellipse at 76% 12%, #deecec, transparent 66%), var(--map-day);
-}
 .map-daylight::before { opacity: .42; animation: none; }
 .map-daylight::after { opacity: .48; animation: none; }
 .map-heading, .map-legend, .map-tools, .minimap, .map-finder-tools {
@@ -275,7 +214,12 @@
   ::view-transition-group(quabla-content) { animation: none; }
   ::view-transition-old(quabla-content) { animation: route-exit 80ms ease-in both; }
   ::view-transition-new(quabla-content) { animation: route-enter 180ms 80ms var(--ease) both; }
-  .site-intro-name { animation: name-arrive .42s .14s var(--ease) both; }
+  :root:has(#main[data-route="map"])::view-transition-new(quabla-content) {
+    animation-name: route-map;
+    transform-origin: center 44vh;
+  }
+  :root:has(#main[data-route="atlas"])::view-transition-new(quabla-content) { animation-name: route-atlas; }
+  :root:has(#main[data-route="problems"])::view-transition-new(quabla-content) { animation-name: route-problems; }
 
   .icon:is([data-icon="arrow"], [data-icon="chevron"], [data-icon="external"], [data-icon="link"]) {
     --icon-motion: icon-motion-travel;
@@ -319,13 +263,21 @@
   from { opacity: 0; translate: 0 5px; }
   to { opacity: 1; translate: 0 0; }
 }
+@keyframes route-map {
+  from { opacity: 0; scale: .982; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes route-atlas {
+  from { opacity: 0; translate: -11px 0; clip-path: inset(0 2% 0 0); }
+  to { opacity: 1; translate: 0 0; clip-path: inset(0); }
+}
+@keyframes route-problems {
+  from { opacity: 0; translate: 0 9px; }
+  to { opacity: 1; translate: 0 0; }
+}
 @keyframes menu-arrive {
   from { opacity: .3; translate: 0 -5px; scale: .98; }
   to { opacity: 1; translate: 0 0; scale: 1; }
-}
-@keyframes name-arrive {
-  from { opacity: 0; translate: 0 8px; letter-spacing: .34em; }
-  to { opacity: 1; translate: 0 0; letter-spacing: .18em; }
 }
 @keyframes selected-control { 50% { scale: 1.1; } }
 @keyframes icon-motion-travel { 55% { translate: 2.3px 0; } }

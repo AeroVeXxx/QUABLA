@@ -28,7 +28,7 @@ const phrases = {
   topic: ["Topic","Тема","Тема","主题","分野","Tema"],
   sub: ["Subtopic","Підтема","Подтема","子主题","小分野","Subtema"],
   year: ["Year","Рік","Год","年份","年","Año"],
-  number: ["Problem number","Номер задачі","Номер задачи","题号","問題番号","Número del problema"],
+  problemNumber: ["Problem number","Номер задачі","Номер задачи","题号","問題番号","Número del problema"],
   contest: ["Olympiad / collection","Олімпіада / збірник","Олимпиада / сборник","竞赛或题集","大会・問題集","Olimpiada o colección"],
   country: ["Country / region","Країна / регіон","Страна / регион","国家或地区","国・地域","País o región"],
   round: ["Round","Етап","Этап","轮次","ラウンド","Ronda"],
