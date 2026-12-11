@@ -51,7 +51,9 @@ Use the local HTTP server so the browser can load JavaScript modules and JSON fi
 
 ### Import the olympiad workbook
 
-The public checkout includes practice examples in all six interface languages. To use the full archive locally, install Python and `lxml`, then run this from the project directory.
+The public checkout includes 1,000 problems with complete statements, official source links, and solutions in the cards or at the source. It covers 775 physics problems from Fyziklani and Physics Brawl Online and 225 mathematical olympiad or training problems from NZMO and Nemotron-IMO-Bench. The **Open collection** button selects these problems when the full local archive is also installed. Find attribution and licenses in the [collection notes](content/problem-open/README.md).
+
+The interface is available in six languages. To use the full archive locally, install Python and `lxml`, then run this from the project directory.
 
 ```powershell
 python -m pip install lxml
@@ -60,7 +62,7 @@ python .\scripts\import-problems.py "C:\path\to\Олимпиадные зада�
 
 The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, and a searchable index. Keep the generated directory with your local site. It is excluded from Git because the workbook includes material intended for personal study. Open **Problems** in the navigation or follow the direct link. [Open the local problem archive](http://localhost:8080/#/problems)
 
-Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate refines the original workbook rating using the available round, grade, and problem order. Each card keeps the original rating in its details. The year is labeled as a publication year when the workbook describes it that way.
+Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate uses a base rating and available round, grade, and problem order. Each card lists its base rating in the details. Training collections show the publication year.
 
 If you have the local PDF collection from the workbook build, add its original pages to the site after importing the workbook. The second command expects a directory of PDFs named by the SHA-256 of their original URLs.
 

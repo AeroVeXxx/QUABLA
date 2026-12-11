@@ -1,0 +1,7 @@
+# Open problem collection
+
+- **New Zealand Mathematical Olympiad** includes 25 competition problems and links to the official solutions. The New Zealand Mathematical Olympiad Committee (NZMOC) publishes these materials under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [NZMOC resource index](https://www.mathsolympiad.org.nz/resources/)
+- **Nemotron-IMO-Bench** includes 200 olympiad-style mathematics problems with their reference proofs. NVIDIA Corporation and Titu Andreescu created the collection, which NVIDIA publishes under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cards show the collection’s publication year. [Nemotron-IMO-Bench](https://huggingface.co/datasets/nvidia/Nemotron-IMO-Bench)
+- **Fyziklani** and **Physics Brawl Online** contribute 775 contest problems. The original Czech and English booklets attribute the problems and solution material to FYKOS at the Faculty of Mathematics and Physics, Charles University, and carry a [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) notice. [Fyziklani archive](https://fyziklani.org/archive) and [Physics Brawl archive](https://physicsbrawl.org/archive)
+
+Each record links to its source. The text uses the source language. PDF statements are transcribed for the web. The NZMO figures are unmodified rectangular excerpts from the original PDFs. Images for the FYKOS problems are copied byte for byte from the workbook archive.

@@ -3,19 +3,22 @@ import { math } from "./ui.js";
 const formula = String.raw`(?<!\\)(?:\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([^\n]+?\\\)|\$(?!\$)(?:\\.|[^$\n\\])+\$)`;
 const figure = String.raw`\[[^\]\n]*(?:рисун(?:ок|ки)|figure)\s+\d+[^\]\n]*\]`;
 const token = new RegExp(`(${formula})|(${figure})|(\\*\\*[^*\\n]+\\*\\*)`, "giu");
+const latexAliases = { hdots: "\\ldots", mbox: "\\text" };
 
 export function renderProblemText(element, value, figureLink) {
   const doc = element.ownerDocument;
   const fragment = doc.createDocumentFragment();
   let last = 0;
   for (const match of value.matchAll(token)) {
-    fragment.append(value.slice(last, match.index));
+    fragment.append(value.slice(last, match.index).replaceAll("\\$", "$"));
     if (match[1]) {
       const raw = match[1];
       const block = raw.startsWith("$$") || raw.startsWith("\\[");
       const offset = raw.startsWith("\\") || block ? 2 : 1;
       const formulaElement = doc.createElement(block ? "div" : "span");
-      formulaElement.dataset.tex = raw.slice(offset, -offset).trim();
+      let tex = raw.slice(offset, -offset).trim().replace(/\\(hdots|mbox)\b/g, (_, command) => latexAliases[command]);
+      if (block) tex = tex.replace(/\\eqno\s*\\square\s*$/u, "\\tag*{\\square}");
+      formulaElement.dataset.tex = tex;
       if (block) formulaElement.classList.add("display-math");
       formulaElement.textContent = raw;
       fragment.append(formulaElement);
@@ -29,7 +32,7 @@ export function renderProblemText(element, value, figureLink) {
     }
     last = match.index + match[0].length;
   }
-  fragment.append(value.slice(last));
+  fragment.append(value.slice(last).replaceAll("\\$", "$"));
   element.replaceChildren(fragment);
   math(element, true);
 }
