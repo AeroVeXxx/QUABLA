@@ -1,1 +1,35 @@
-const e=new Map;const n=new Map;function loadPack(t,o){const r=t+"/"+o;if(e.has(r))return Promise.resolve();if(!n.has(r)){const a=new URL("../content/locales/"+encodeURIComponent(t)+"/"+o+".json",import.meta.url);n.set(r,fetch(a).then(e=>{if(!e.ok)throw new Error("Не вдалося завантажити переклад");return e.json()}).then(n=>{e.set(r,n)}).finally(()=>n.delete(r)))}return n.get(r)}export function loadContentLocale(e,n=["catalog"]){return e==="uk"?Promise.resolve():Promise.all(n.map(n=>loadPack(e,n)))}export function contentTranslation(n,t,o){const r=e.get(t+"/"+o);return r&&Object.hasOwn(r,n)?r[n]:undefined}
+const packs = new Map();
+const pending = new Map();
+
+async function readPack(locale, name) {
+  const url = new URL(`../content/locales/${encodeURIComponent(locale)}/${name}.json`, import.meta.url);
+  const response = await fetch(url);
+  if (name === "topics" && response.status === 404) return {};
+  if (!response.ok) throw new Error("Не вдалося завантажити переклад");
+  return response.json();
+}
+
+function loadPack(locale, name) {
+  const key = `${locale}/${name}`;
+  if (packs.has(key)) return Promise.resolve();
+  if (!pending.has(key)) {
+    const base = readPack(locale, name);
+    const complete = name === "catalog"
+      ? Promise.all([base, readPack(locale, "topics")]).then(([pack, extra]) => Object.assign(pack, extra))
+      : base;
+    const request = complete
+      .then(pack => packs.set(key, pack))
+      .finally(() => pending.delete(key));
+    pending.set(key, request);
+  }
+  return pending.get(key);
+}
+
+export function loadContentLocale(locale, names = ["catalog"]) {
+  return locale === "uk" ? Promise.resolve() : Promise.all(names.map(name => loadPack(locale, name)));
+}
+
+export function contentTranslation(text, locale, name) {
+  const pack = packs.get(`${locale}/${name}`);
+  return pack && Object.hasOwn(pack, text) ? pack[text] : undefined;
+}
