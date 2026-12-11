@@ -7,7 +7,6 @@
 :root[data-theme=light] .icon-theme-disc { transform: scale(1); }
 :root[data-theme=light] .icon-theme-cutout { transform: translate(0); }
 :root[data-theme=light] .icon-theme-rays { opacity: 0; transform: rotate(35deg) scale(.55); }
-.icon-atlas-point { opacity: .64; }
 .icon-route-marker { offset-path: path("M5 18h10a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h10"); }
 .icon-reference-waypoint { offset-path: path("M5 18h9.5a3 3 0 0 0 0-6h-5a3 3 0 0 1 0-6H19"); }
 
@@ -31,10 +30,6 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-icon] { --icon-duration: .43s; --icon-motion: icon-motion-nudge; }
   [data-icon^="reference-"] { --icon-duration: 560ms; --icon-motion: none; }
-  [data-icon=glossary], [data-icon=map], [data-icon=problems] {
-    --icon-duration: .55s;
-    --icon-motion: icon-motion-settle;
-  }
   [data-icon-playing] { animation: icon-motion-lifecycle var(--icon-duration) linear; }
   [data-icon-playing] .icon-glyph {
     transform-box: view-box;
@@ -49,7 +44,9 @@
     [data-icon=reset], [data-icon=info], [data-icon=link]) {
     --icon-motion: none;
   }
-  [data-icon]:is([data-icon=glossary], [data-icon=search], [data-icon=menu]) { --icon-duration: .52s; }
+  [data-icon]:is([data-icon=search], [data-icon=menu]) { --icon-duration: .52s; }
+  [data-icon=glossary] { --icon-duration: 1.04s; }
+  [data-icon=problems] { --icon-duration: 1.16s; }
   [data-icon]:is([data-icon=map], [data-icon=lab], [data-icon=library], [data-icon=route],
     [data-icon=filter], [data-icon=pendulum], [data-icon=heat]) { --icon-duration: .57s; }
   [data-icon]:is([data-icon=arrow], [data-icon=prev], [data-icon=chevron], [data-icon=play],
@@ -61,12 +58,23 @@
   [data-icon]:is([data-icon=formula], [data-icon=interference], [data-icon=resonance], [data-icon=rc]) { --icon-motion: icon-motion-signal; }
   [data-icon]:is([data-icon=reading-planned], [data-icon=bookmark]) { --icon-motion: icon-motion-bookmark; }
   [data-icon=dice] { --icon-motion: icon-motion-dice; }
-  [data-icon]:is([data-icon=close], [data-icon=minus], [data-icon=pause]) { --icon-motion: icon-motion-contract; }
+  [data-icon]:is([data-icon=minus], [data-icon=pause]) { --icon-motion: icon-motion-contract; }
+  [data-icon=close] { --icon-duration: 380ms; --icon-motion: icon-motion-close; }
 
   .icon-theme-disc, .icon-theme-cutout { transition: transform var(--theme-change) var(--ease); }
   .icon-theme-rays { transition: transform var(--theme-change) var(--ease), opacity .19s ease; }
   svg[data-icon] { transition: scale var(--micro) var(--ease); }
-  :is(button, a[href], summary, label, [role=button]):not(:disabled, [aria-disabled=true]):active svg[data-icon] { scale: .914; }
+  :is(button, a[href], summary, label, [role=button]):not(:disabled, [aria-disabled=true]):active svg[data-icon] {
+    scale: var(--icon-press-scale, .914);
+  }
+  svg[data-icon=close] {
+    --icon-press-scale: .76;
+    transition: scale 100ms var(--ease), rotate 140ms var(--ease);
+  }
+  :is(button, [role=button]):not(:disabled, [aria-disabled=true]):active svg[data-icon=close] {
+    rotate: -12deg;
+    transition-duration: 0s;
+  }
   .brand:active .brand-mark-frame { transform: rotate(24deg); }
   :is(button, a[href], summary) > .dot, .topic-progress-face, .reading-mark { transition: scale var(--micro) var(--ease); }
   :is(button, a[href], summary):not(:disabled):is(:hover, :focus-visible) > .dot,
@@ -74,7 +82,7 @@
   :is(button, a[href], summary):not(:disabled):active > .dot, .topic-progress:active > .topic-progress-face { scale: .91; }
   .topic-progress:is(:hover, :focus-visible):not(:active) > .topic-progress-face { scale: 1.06; }
 
-  [data-icon-playing] :is(.icon-search-lens, .icon-search-scan, .icon-menu-line, .icon-atlas-leaf, .icon-atlas-route, .icon-atlas-point,
+  [data-icon-playing] :is(.icon-search-lens, .icon-search-scan, .icon-menu-line, .icon-atlas-open, .icon-atlas-left, .icon-atlas-right, .icon-atlas-closed,
     .icon-map-arm, .icon-map-arm path, .icon-map-hub, .icon-flask, .icon-flask-drop, .icon-library-book, .icon-library-neighbor,
     .icon-slider-knob, .icon-slider-track, .icon-route-marker, .icon-pendulum-arm, .icon-heat-wave,
     .icon-reading-line, .icon-reading-check, .icon-tree-tips, .icon-note-lines, .icon-history-hands, .icon-globe-meridian,
@@ -90,10 +98,10 @@
   .icon-menu-line { --icon-detail: icon-motion-menu-stroke; --menu-offset: -.16; }
   .icon-menu-line:nth-child(2) { --menu-offset: .38; --icon-detail: icon-motion-menu-middle; }
   .icon-menu-line:nth-child(3) { --menu-offset: -.23; --icon-detail: icon-motion-menu-last; }
-  .icon-atlas-leaf { --icon-detail: icon-motion-atlas-fold; --leaf-skew: 9deg; }
-  .icon-atlas-right { --leaf-skew: -13deg; }
-  .icon-atlas-route { --icon-detail: icon-motion-atlas-route; }
-  .icon-atlas-point { --icon-detail: icon-motion-atlas-point; }
+  .icon-atlas-open { --icon-detail: icon-motion-atlas-open; }
+  .icon-atlas-left { --icon-detail: icon-motion-atlas-page-stack; }
+  .icon-atlas-right { --icon-detail: icon-motion-atlas-cover; }
+  .icon-atlas-closed { --icon-detail: icon-motion-atlas-closed; }
   .icon-map-arm { --icon-detail: icon-motion-map-branch; --branch-x: -1.5px; --branch-y: -1.4px; }
   .icon-map-arm:nth-child(2) { --branch-x: 1.6px; --branch-y: -1px; }
   .icon-map-arm:nth-child(3) { --branch-x: 1.15px; --branch-y: 1.5px; }
@@ -130,6 +138,7 @@
   .icon-info-mark, .icon-back-top-arrow { --icon-detail: icon-motion-lift; }
   .icon-problem-sheet { --icon-detail: icon-motion-problem-sheet; }
   .icon-problem-lines { --icon-detail: icon-motion-problem-lines; }
+  .icon-problem-line-next { --icon-detail: icon-motion-problem-line-next; }
   .icon-problem-check { --icon-detail: icon-motion-problem-check; }
   .icon-geometry-line { --icon-detail: icon-motion-note-lines; }
 
@@ -205,12 +214,12 @@
   }
 
   @keyframes icon-motion-lifecycle { from, to { opacity: 1; } }
-  @keyframes icon-motion-settle {
-    38% { transform: translateY(-.8px); }
-    76% { transform: translateY(.27px); }
-  }
   @keyframes icon-motion-nudge { 43% { transform: translateY(-.8px) scale(1.08); } }
   @keyframes icon-motion-contract { 47% { transform: scale(.82); } }
+  @keyframes icon-motion-close {
+    38% { transform: rotate(25deg) scale(.82); }
+    75% { transform: rotate(-6deg) scale(1.04); }
+  }
   @keyframes icon-motion-travel { 42% { transform: translate(var(--icon-x, 0px), var(--icon-y, 0px)); } }
   @keyframes icon-motion-lift { 42% { transform: translateY(-2.2px); } }
   @keyframes icon-motion-signal { 47% { transform: scaleY(.8); stroke: var(--brand); } }
@@ -241,19 +250,25 @@
     0%, 32%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
     61% { stroke-dasharray: .72 1; stroke-dashoffset: var(--menu-offset); }
   }
-  @keyframes icon-motion-atlas-fold {
-    27% { transform: scaleX(.59) skewY(var(--leaf-skew)); }
-    66% { transform: scaleX(1.06); }
+  @keyframes icon-motion-atlas-open {
+    34% { opacity: 1; transform: translateX(1px) rotate(-5deg); }
+    44%, 73% { opacity: 0; transform: translateX(1px) rotate(-5deg); }
+    85% { opacity: 1; }
   }
-  @keyframes icon-motion-atlas-route {
-    0%, 30% { stroke-dasharray: 1 1; stroke-dashoffset: 1; stroke: var(--brand); }
-    80% { stroke-dasharray: 1 1; stroke-dashoffset: 0; stroke: var(--brand); }
-    to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+  @keyframes icon-motion-atlas-page-stack {
+    37%, 73% { transform: scaleX(.86) skewY(6deg); }
   }
-  @keyframes icon-motion-atlas-point {
-    0%, 66% { opacity: 0; transform: translateY(1.1px); }
-    82% { opacity: 1; transform: translateY(-.9px); fill: var(--brand); }
-    to { opacity: .64; }
+  @keyframes icon-motion-atlas-cover {
+    18% { transform: scaleX(.68) skewY(-7deg); }
+    30% { transform: scaleX(.08) skewY(-11deg); }
+    44%, 73% { transform: scaleX(-.92) skewY(5deg); }
+    85% { transform: scaleX(.27) skewY(-9deg); }
+  }
+  @keyframes icon-motion-atlas-closed {
+    32% { opacity: 0; transform: translateX(-1.2px) rotate(-10deg); }
+    44% { opacity: 1; transform: translateY(-.5px) rotate(-10deg); }
+    55%, 70% { opacity: 1; transform: translateY(-.15px) rotate(-3deg); }
+    83% { opacity: 0; transform: translateX(.5px) rotate(-3deg); }
   }
   @keyframes icon-motion-shelf-book {
     38%, 55% { transform: translateY(-3.3px); fill: color-mix(in srgb, currentColor 15%, transparent); }
@@ -270,17 +285,23 @@
   }
   @keyframes icon-motion-map-hub { 34% { transform: scale(1.22); fill-opacity: .42; } }
   @keyframes icon-motion-problem-sheet {
-    26% { transform: translate(.8px, .2px) rotate(-6deg); }
-    65% { transform: translate(-.3px, -.35px) rotate(2deg); }
+    20% { transform: translate(.7px, -1.4px) rotate(-10deg); }
+    44% { transform: translate(0, .35px); }
+    80% { stroke: var(--brand); }
   }
   @keyframes icon-motion-problem-lines {
-    0%, 24% { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
-    64%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+    0%, 22% { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+    43%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+  }
+  @keyframes icon-motion-problem-line-next {
+    0%, 34% { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+    55%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
   }
   @keyframes icon-motion-problem-check {
-    0%, 48% { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
-    80%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
-    84% { stroke: var(--reading-complete); transform: translateY(-.55px); }
+    0%, 54% { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+    74%, 94% { stroke-dasharray: 1 1; stroke-dashoffset: 0; stroke: var(--reading-complete); }
+    81% { stroke-dasharray: 1 1; stroke-dashoffset: 0; stroke: var(--reading-complete); transform: scale(1.09); }
+    to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
   }
   @keyframes icon-motion-pour {
     39%, 59% { transform: rotate(38deg); }

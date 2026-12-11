@@ -23,7 +23,7 @@ Set-Location -LiteralPath .\QUABLA
 
 If you already downloaded the project or extracted it from a ZIP file, open the folder containing `index.html` and `serve.ps1` in PowerShell. `Test-Path .\serve.ps1` should return `True`.
 
-Start the local server.
+Start the local server with Node.js 22.13 or newer installed.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\serve.ps1 -Port 8080
@@ -41,13 +41,13 @@ If port 8080 is already in use, choose another port, such as `-Port 8081`, and u
 
 ### macOS and Linux
 
-With Python 3 installed, run this command from the project folder.
+With Node.js 22.13 or newer installed, run this command from the project folder.
 
 ```bash
-python3 -m http.server 8080 --bind 127.0.0.1
+node scripts/serve.mjs --port 8080
 ```
 
-Use the local HTTP server so the browser can load JavaScript modules and JSON files. [Open the local map](http://localhost:8080/#/map).
+The server serves the site and the support API. [Open the local map](http://localhost:8080/#/map).
 
 ### Import the olympiad workbook
 
@@ -82,6 +82,22 @@ The site previews these original pages locally. For entries with linked original
 
 GitHub Pages serves the static files from the repository. Use `serve.ps1` for local development on Windows. Fonts and KaTeX are bundled, and `#/` routes work under the repository’s URL path. [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
+## Support service
+
+Use **Help** to send a report and attach one PNG, JPEG, or WebP screenshot up to 5 MB. The report appears under **My reports**. Its tracking link can also be opened in another browser. Anyone with that link can read the status and reply, so share it only with the intended recipient.
+
+Reports and screenshots are saved in SQLite at `~/.quabla-support/support.sqlite` by default. Set `QUABLA_SUPPORT_DATA` to a private, persistent directory to use another location. Run these commands on the server with the same data directory to manage reports.
+
+```text
+node scripts/support-server.mjs list
+node scripts/support-server.mjs show <ticket-id>
+node scripts/support-server.mjs status <ticket-id> in-progress "Checking the diagram."
+node scripts/support-server.mjs status <ticket-id> resolved "The diagram is available now."
+node scripts/support-server.mjs screenshot <ticket-id> <output-path-without-extension>
+```
+
+For deployment, run `node scripts/serve.mjs --host 127.0.0.1 --port 8080` behind an HTTPS reverse proxy and keep the support data directory across restarts. If the frontend stays on GitHub Pages, point the `quabla-support-api` meta tag in `index.html` to the HTTPS API base URL ending in `/api/support/`. Set `QUABLA_SUPPORT_ORIGINS` on the API server to the frontend origin, such as `https://aerovexxx.github.io`. Multiple allowed origins are comma-separated. [GitHub Pages hosting limits](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site#static-site-generators).
+
 ## Navigation
 
 | Page | Route |
@@ -96,6 +112,7 @@ GitHub Pages serves the static files from the repository. Use `serve.ps1` for lo
 | Capacitor charging and discharging | `#/lab/rc` |
 | Problems | `#/problems` |
 | Library | `#/library` |
+| Help and feedback | `#/support` |
 
 Use the colored buttons above the map to filter by one or more disciplines. Hover over a topic to see its connections, or tap it on a touch screen. Select the connection count to see the articles connecting the filtered topics. The discipline filters preserve the map position and zoom.
 
@@ -106,6 +123,8 @@ Move the menu to the left or right from the navigation panel or under **Settings
 Select a related label to explore that topic’s connections in place. **More** lists related topics whose labels need extra room. Tap an empty area or use the close button to clear the selection. **Topic articles** opens the full list, and the progress ring opens the unread articles. **In progress** shows topics you have started that still have unread articles. In the topic tree, **All articles** expands the branches and **Collapse all** folds them back up.
 
 Settings and library data live in your browser. If you move from localhost to GitHub Pages or change ports, export a JSON backup from **Settings** and import it at the new address.
+
+Use **Help** in the sidebar to search the FAQ, send a report, or check an existing report. The form saves the text draft in your browser.
 
 ## Project structure
 
@@ -118,9 +137,7 @@ Settings and library data live in your browser. If you move from localhost to Gi
 | [`content/`](content), [`js/data.js`](js/data.js) | Articles, metadata, connections, and reading paths |
 | [`assets/`](assets), [`vendor/katex/`](vendor/katex) | Fonts, brand assets, and KaTeX |
 
-Quabla Display is the custom lettering used in the wordmark and intro. Quabla Interface is a variable UI font adapted from [Onest](https://github.com/simpals/onest) under the [SIL Open Font License](assets/fonts/quabla-interface-OFL.txt). Japanese and Simplified Chinese use local system fonts for their scripts.
-
-The font sources and build instructions are in [`scripts/build-brand-fonts.py`](scripts/build-brand-fonts.py).
+The wordmark, interface, and articles use locally bundled [Manrope](https://fonts.google.com/specimen/Manrope) under the [SIL Open Font License](assets/fonts/manrope-OFL.txt). Japanese and Simplified Chinese use local system fonts for their scripts.
 
 Articles use metadata from `catalog.js`, `series.js`, or `lab-series.js`. Some also load a separate body from `content/<discipline>/<id>.json`. Each discipline’s `atlas.js` and `notes.js` contain short lessons with examples and problems. Use article IDs to link related material. Sources for short lessons are in [`content/field-notes.js`](content/field-notes.js), practice resources for other articles are in [`js/learning-resources.js`](js/learning-resources.js), and the Olympiad collection is assembled in [`content/olympiad.js`](content/olympiad.js).
 

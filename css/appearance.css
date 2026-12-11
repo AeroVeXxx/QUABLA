@@ -1,28 +1,3 @@
-@font-face {
-  font-family: "Source Serif 4";
-  src: url("../assets/fonts/source-serif-4-latin-UHf6kDXr4.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 900;
-  font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-036F, U+2000-206F, U+20AC, U+2122;
-}
-@font-face {
-  font-family: "Source Serif 4";
-  src: url("../assets/fonts/source-serif-4-cyrillic-6kCXr4cXk.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 900;
-  font-display: swap;
-  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
-}
-@font-face {
-  font-family: "Source Serif 4";
-  src: url("../assets/fonts/source-serif-4-cyrillic-ext-6kAHr4cXk.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 900;
-  font-display: swap;
-  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
-}
-
 :root {
   --radius-tight: 4px;
   --radius-control: 8px;
@@ -51,14 +26,15 @@
 }
 
 .brand strong {
-  font: 400 22px/1 var(--brand-type);
+  font: 550 20px/1 var(--sans);
   font-synthesis: none;
   letter-spacing: 0;
   white-space: nowrap;
 }
+.brand-letter { color: var(--ink); }
 
 @media (max-width: 420px) {
-  .brand strong { font-size: 20px; }
+  .brand strong { font-size: 18px; }
 }
 
 .primary-nav a { gap: 8px; }
@@ -77,7 +53,7 @@
 .mobile-nav [aria-current] { color: var(--brand); }
 
 .page-heading h1, .knowledge-header h1, .problem-heading h1, .atlas-header h1, .article-header h1 {
-  letter-spacing: var(--heading-tracking, -.045em);
+  letter-spacing: var(--heading-tracking, -.033em);
   font-weight: 690;
   text-wrap: balance;
 }
@@ -97,6 +73,7 @@
   background-color: var(--active);
 }
 .mobile-nav a { position: relative; }
+.mobile-nav :is([data-icon="glossary"], [data-icon="problems"]) { width: 21px; height: 21px; }
 .mobile-nav a[aria-current] .icon {
   outline: 4px solid var(--active);
   background: var(--active);
@@ -138,12 +115,7 @@
   box-shadow: var(--soft-shadow);
 }
 .article-formula, .lesson-demo, .lab-panel { border-radius: var(--radius-surface); }
-.reader-text {
-  --reader: "Source Serif 4", var(--sans);
-  font-optical-sizing: auto;
-}
 .reader-text .article-lead { color: var(--muted); line-height: 1.62; }
-.reader-text :is(.inline-meta, .formula-meaning, .btn, .reading-mark) { font-family: var(--sans); }
 .formula-meaning:empty { display: none; }
 .lab-page .page-heading h1 { font-size: clamp(2rem, 5.2vw, 3.7rem); }
 .lab-stage { background-color: var(--alt); }
@@ -225,7 +197,7 @@
     --icon-motion: icon-motion-travel;
   }
   .icon[data-icon="prev"] { --icon-motion: icon-motion-travel-back; }
-  .icon:is([data-icon="close"], [data-icon="plus"], [data-icon="minus"], [data-icon="formula"], [data-icon="bookmark"]) {
+  .icon:is([data-icon="plus"], [data-icon="minus"], [data-icon="formula"], [data-icon="bookmark"]) {
     --icon-motion: icon-motion-press;
   }
   .icon[data-icon="dice"] { --icon-motion: icon-motion-roll; }

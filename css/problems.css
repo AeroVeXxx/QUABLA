@@ -219,6 +219,10 @@
   color: var(--problem-accent);
 }
 .problem-topic-glyph { width: 23px; height: 23px; overflow: visible; }
+.problem-topic-glyph[data-icon] { --icon-duration: 600ms; }
+.symbol-electron, .symbol-moon { offset-rotate: 0deg; offset-anchor: 0 0; }
+.symbol-electron { offset-path: path("M19.21 7.5A8.5 3.8 -32 1 1 4.79 16.5A8.5 3.8 -32 1 1 19.21 7.5Z"); }
+.symbol-moon { offset-path: path("M20.12 7.68A9.2 3.3 -28 1 1 3.88 16.32A9.2 3.3 -28 1 1 20.12 7.68Z"); }
 .problem-topic-icon { display: grid; color: var(--quiet); align-self: center; }
 .problem-topic-icon svg { width: 14px; height: 14px; }
 .problem-topic-tile:hover, .problem-subtopic:hover { border-color: var(--problem-accent); }
@@ -228,6 +232,10 @@
   background: var(--problem-field);
 }
 .problem-topic-tile[aria-expanded="true"] .problem-topic-icon { color: var(--problem-accent); rotate: 180deg; }
+.problem-topic-tile:is(:hover, :focus-visible, [aria-expanded="true"]) .problem-topic-mark {
+  border-color: color-mix(in srgb, var(--problem-accent) 32%, transparent);
+  background: color-mix(in srgb, var(--problem-field) 86%, var(--surface));
+}
 .problem-topic-panel[data-resizing] { overflow: clip; }
 .problem-topic-panel .problem-subtopics {
   padding: 11px 10px 10px;
@@ -550,31 +558,125 @@
 .problem-back-top .icon { width: 21px; height: 21px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .problem-topic-icon, .problem-topic-mark, .problem-topic-glyph {
-    transition: rotate 220ms var(--ease), translate 220ms var(--ease), scale 220ms var(--ease),
-      color 180ms var(--ease), background-color 180ms var(--ease);
+  .problem-topic-icon { transition: rotate 240ms var(--ease), color 180ms var(--ease); }
+  .problem-topic-mark { transition: border-color 180ms var(--ease), background-color 180ms var(--ease); }
+
+  .problem-topic-glyph[data-icon-playing] [class^="symbol-"] {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+    animation: var(--symbol-motion) var(--icon-duration) var(--ease);
   }
-  .problem-topic-tile:is(:hover, :focus-visible) .problem-topic-mark { translate: 0 -1px; }
-  .problem-topic-tile:is(:hover, :focus-visible) .problem-topic-glyph { rotate: -5deg; }
-  .problem-topic-tile:is(:hover, :focus-visible) path.problem-symbol-detail {
-    stroke-dasharray: 1;
-    animation: problem-symbol-trace 380ms var(--ease) both;
+
+  .symbol-equation-top { --symbol-motion: icon-motion-topic-balance; --drift: 1px; }
+  .symbol-equation-bottom { --symbol-motion: icon-motion-topic-balance; --drift: -1px; }
+  .symbol-altitude { --symbol-motion: icon-motion-topic-altitude; }
+  .symbol-trace { --symbol-motion: icon-motion-topic-trace; }
+  .symbol-node { --symbol-motion: icon-motion-topic-node; }
+  .symbol-number-top { --symbol-motion: icon-motion-topic-cross; --drift: 2.6px; }
+  .symbol-number-bottom { --symbol-motion: icon-motion-topic-cross; --drift: -2.6px; }
+  .symbol-die { --symbol-motion: icon-motion-topic-roll; }
+  .symbol-tangent { --symbol-motion: icon-motion-topic-tangent; }
+  .symbol-operator { --symbol-motion: icon-motion-topic-operator; }
+  .symbol-lever { --symbol-motion: icon-motion-topic-lever; }
+  .symbol-water { --symbol-motion: icon-motion-topic-water; }
+  .symbol-wave { --symbol-motion: icon-motion-topic-wave; }
+  .symbol-mercury { --symbol-motion: icon-motion-topic-mercury; }
+  .symbol-bolt { --symbol-motion: icon-motion-topic-bolt; }
+  .symbol-charge { --symbol-motion: icon-motion-topic-spark; }
+  .symbol-beam { --symbol-motion: icon-motion-topic-beam; }
+  .symbol-spectrum { --symbol-motion: icon-motion-topic-spectrum; }
+  .symbol-electron { --symbol-motion: icon-motion-topic-orbit; }
+  .symbol-moon { --symbol-motion: icon-motion-topic-transit; }
+  .symbol-gauge { --symbol-motion: icon-motion-topic-measure; }
+  .symbol-target-frame { --symbol-motion: icon-motion-topic-focus; }
+  .symbol-target { --symbol-motion: icon-motion-topic-operator; }
+
+  .problem-topic-glyph[data-icon-playing] .symbol-altitude { transform-origin: 12px 18.7px; }
+  .problem-topic-glyph[data-icon-playing] .symbol-lever { transform-origin: 12px 12.8px; }
+  .problem-topic-glyph[data-icon-playing] .symbol-node { transform-box: fill-box; transform-origin: center; }
+
+  @keyframes icon-motion-topic-balance {
+    25% { transform: translateY(var(--drift)) scaleX(.68); }
+    62% { transform: translateY(calc(var(--drift) * -.18)); }
   }
-  .problem-topic-tile:is(:hover, :focus-visible) g.problem-symbol-detail {
-    animation: problem-symbol-nodes 360ms var(--ease) both;
-    transform-origin: center;
+  @keyframes icon-motion-topic-altitude {
+    19% { transform: scaleY(.14); opacity: .28; }
+    65% { transform: scaleY(1); opacity: 1; }
   }
-  .problem-topic-tile[aria-expanded="true"] .problem-topic-mark {
-    animation: problem-topic-select 310ms var(--ease) both;
+  @keyframes icon-motion-topic-trace {
+    from { stroke-dasharray: 1 1; stroke-dashoffset: .86; opacity: .38; }
+    70%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; opacity: 1; }
+  }
+  @keyframes icon-motion-topic-cross {
+    28% { transform: translateX(var(--drift)); opacity: .58; }
+    68% { transform: translateX(calc(var(--drift) * -.24)); }
+  }
+  @keyframes icon-motion-topic-node {
+    52% { transform: scale(1.28); fill: currentColor; }
+  }
+  @keyframes icon-motion-topic-roll {
+    25% { transform: translate(-.8px, -1.2px) rotate(-20deg) scale(.92); }
+    60% { transform: translate(1px, .85px) rotate(15deg); }
+    83% { transform: rotate(-3deg); }
+  }
+  @keyframes icon-motion-topic-tangent {
+    17% { transform: translate(-3.7px, 3px) rotate(19deg); opacity: .56; }
+    62% { transform: translate(3.1px, -2.6px) rotate(16deg); }
+  }
+  @keyframes icon-motion-topic-operator {
+    23% { opacity: .34; }
+    61% { opacity: 1; stroke-width: 2.15; }
+  }
+  @keyframes icon-motion-topic-lever {
+    34% { transform: rotate(17deg); }
+    72% { transform: rotate(-6deg); }
+  }
+  @keyframes icon-motion-topic-water {
+    34% { d: path("M5.2 10C7.5 13.8 9.3 13.8 12 11.7S16.5 7.9 18.8 13"); }
+    67% { d: path("M5.2 12.7C7.5 10.2 9.3 10.2 12 11.7S16.5 13.2 18.8 10.5"); }
+  }
+  @keyframes icon-motion-topic-wave {
+    22% { d: path("M3.5 12C6.3 12 6.3 9.3 9.1 9.3S11.9 14.7 14.7 14.7 17.5 12 20.5 12"); }
+    58% { d: path("M3.5 12C6.3 12 6.3 4 9.1 4S11.9 20 14.7 20 17.5 12 20.5 12"); }
+  }
+  @keyframes icon-motion-topic-mercury {
+    0%, 17% { stroke-dasharray: .18 1; }
+    68%, to { stroke-dasharray: 1 1; }
+  }
+  @keyframes icon-motion-topic-bolt {
+    35%, 50% { fill: color-mix(in srgb, currentColor 32%, transparent); stroke-width: 1.95; }
+  }
+  @keyframes icon-motion-topic-spark {
+    25% { opacity: .35; transform: scale(.85); }
+    50% { opacity: 1; transform: scale(1.13); }
+  }
+  @keyframes icon-motion-topic-beam {
+    from { stroke-dasharray: 1 1; stroke-dashoffset: .93; }
+    67%, to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+  }
+  @keyframes icon-motion-topic-spectrum {
+    0%, 43% { opacity: .12; transform: translateY(-1.4px); }
+    75%, to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes icon-motion-topic-orbit { to { offset-distance: 100%; } }
+  @keyframes icon-motion-topic-transit {
+    25% { offset-distance: 27%; opacity: .3; }
+    52% { offset-distance: 49%; opacity: 1; }
+    to { offset-distance: 100%; }
+  }
+  @keyframes icon-motion-topic-measure {
+    17% { transform: translateX(-1.5px); }
+    60% { transform: translateX(7.9px); }
+  }
+  @keyframes icon-motion-topic-focus {
+    24% { transform: scale(1.11); opacity: .55; }
+    55% { transform: scale(.81); }
   }
   .problem-topic-panel .problem-subtopic { animation: problem-subtopic-enter 220ms var(--ease) both; }
   .problem-topic-panel .problem-subtopic:nth-child(2) { animation-delay: 24ms; }
   .problem-topic-panel .problem-subtopic:nth-child(3) { animation-delay: 47ms; }
   .problem-topic-panel .problem-subtopic:nth-child(n+4) { animation-delay: 68ms; }
 
-  @keyframes problem-symbol-trace { from { stroke-dashoffset: .62; opacity: .45; } }
-  @keyframes problem-symbol-nodes { 48% { scale: 1.14; } }
-  @keyframes problem-topic-select { 42% { scale: 1.13; } 76% { scale: .98; } }
   @keyframes problem-subtopic-enter { from { opacity: .22; translate: 0 -3px; } }
   .problem-reveal-content:not([hidden]), .problem-figure-dialog[open], .problem-facets:not([hidden]) { animation: problem-appear .23s var(--ease) both; }
   .problem-list > :nth-child(-n+4) .problem-card { animation: problem-result-enter .24s var(--ease) both; }

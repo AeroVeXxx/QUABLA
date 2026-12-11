@@ -34,6 +34,7 @@ ADVANCES = {
     "H": 674, "I": 252, "J": 499, "K": 644, "L": 533, "M": 802, "N": 690,
     "O": 716, "P": 621, "Q": 724, "R": 658, "S": 614, "T": 587, "U": 675,
     "V": 657, "W": 891, "X": 655, "Y": 614, "Z": 601, "-": 374,
+    "a": 545, "b": 599, "l": 272, "u": 579,
 }
 
 
@@ -142,11 +143,35 @@ def draw_display(letter, pen):
             stroke(pen, (401, 262), (695, 655))
         else:
             stroke(pen, (103, 660), (587, 30))
-    elif letter in "OQ":
+    elif letter == "O":
         rounded_box(pen, 52, -10, 664, 700, 238, 236)
         rounded_box(pen, 150, 82, 566, 608, 155, 158, hole=True)
-        if letter == "Q":
-            contour(pen, [(370, 180), (436, 244), (680, 6), (680, -51), (587, -51)])
+    elif letter == "Q":
+        contour(pen, [(376, -12), (47, -12, 47, 345), (47, 702, 376, 702),
+                      (705, 702, 705, 345), (705, -12, 376, -12)])
+        contour(pen, [(376, 91), (587, 91, 587, 345), (587, 599, 376, 599),
+                      (165, 599, 165, 345), (165, 91, 376, 91)], hole=True)
+        contour(pen, [(406, 198), (480, 269), (723, 25), (650, -48)])
+    elif letter == "u":
+        contour(pen, [(62, 512), (173, 512), (173, 205), (173, 89, 278, 89),
+                      (406, 89, 406, 230), (406, 512), (517, 512), (517, 0),
+                      (411, 0), (411, 75), (357, -12, 244, -12), (62, -12, 62, 186)])
+    elif letter == "a":
+        contour(pen, [(62, 433), (144, 525, 291, 525), (492, 525, 492, 351),
+                      (492, 0), (388, 0), (388, 64), (339, -12, 225, -12),
+                      (48, -12, 48, 146), (48, 307, 248, 307), (383, 307),
+                      (383, 343), (383, 434, 285, 434), (190, 434, 133, 373)])
+        contour(pen, [(160, 150), (160, 75, 251, 75), (383, 75, 383, 208),
+                      (383, 228), (252, 228), (160, 228, 160, 150)], hole=True)
+    elif letter == "b":
+        contour(pen, [(62, 0), (62, 710), (173, 710), (173, 440),
+                      (230, 525, 343, 525), (555, 525, 555, 256), (555, -12, 343, -12),
+                      (229, -12, 168, 76), (168, 0)])
+        contour(pen, [(172, 256), (172, 89, 306, 89), (441, 89, 441, 256),
+                      (441, 424, 306, 424), (172, 424, 172, 256)], hole=True)
+    elif letter == "l":
+        contour(pen, [(67, 710), (178, 710), (178, 142), (178, 95, 222, 95),
+                      (236, 95), (236, 0), (206, 0), (67, 0, 67, 138)])
     elif letter in "PR":
         contour(pen, [(56, 0), (56, 690), (326, 690), (574, 690, 574, 475),
                       (574, 260, 326, 260), (152, 260), (152, 0)])
@@ -218,10 +243,10 @@ def write_display(path):
     builder.setupNameTable({
         "familyName": "Quabla Display",
         "styleName": "Regular",
-        "uniqueFontIdentifier": "QUABLA Quabla Display 1.0",
+        "uniqueFontIdentifier": "QUABLA Quabla Display 1.1",
         "fullName": "Quabla Display",
         "psName": "QuablaDisplay-Regular",
-        "version": "Version 1.000",
+        "version": "Version 1.100",
         "copyright": "Copyright 2026 QUABLA. Original display outlines.",
     })
     builder.setupOS2(sTypoAscender=785, sTypoDescender=-170, usWinAscent=805,
@@ -230,6 +255,11 @@ def write_display(path):
     font = builder.font
     removeOverlaps(font)
     addOpenTypeFeaturesFromString(font, """feature kern {
+        pos Q u -11;
+        pos u a -14;
+        pos a b -12;
+        pos b l -17;
+        pos l a -14;
         pos Q U -10;
         pos U A -12;
         pos A B -11;

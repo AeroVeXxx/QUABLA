@@ -53,7 +53,7 @@
 }
 .site-intro-mark use { stroke-dasharray: 1; }
 .site-intro-outline { animation: intro-trace 420ms 120ms var(--ease) both; }
-.site-intro-folds { animation: intro-trace 320ms 250ms var(--ease) both; }
+.site-intro-satellite { animation: intro-satellite 380ms 265ms var(--ease) both; }
 .site-intro-q { color: var(--intro-ink); animation: intro-trace 360ms 210ms var(--ease) both; }
 .site-intro-tail { color: var(--intro-ink); animation: intro-trace 320ms 315ms var(--ease) both; }
 
@@ -61,7 +61,7 @@
   display: flex;
   margin-top: clamp(5px, 2.2vw, 17px);
   color: var(--intro-ink);
-  font: 400 clamp(2rem, min(9.5vw, 10svh), 4.25rem)/1 var(--brand-type);
+  font: 550 clamp(2rem, min(9.5vw, 10svh), 4.25rem)/1 var(--sans);
   font-synthesis: none;
   letter-spacing: 0;
 }
@@ -95,6 +95,10 @@
 @keyframes intro-frame {
   from { rotate: -34deg; scale: .84; }
   to { rotate: 0deg; scale: 1; }
+}
+@keyframes intro-satellite {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes intro-letter {
   from { opacity: 0; translate: 0 105%; }
