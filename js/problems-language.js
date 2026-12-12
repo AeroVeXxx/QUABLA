@@ -91,6 +91,8 @@ const phrases = {
   originalFigures: ["Original figures","Оригінальні рисунки","Рисунки из оригинала","原始插图","原典の図","Figuras originales"],
   nativeSize: ["Original size","Оригінальний розмір","Исходный размер","原始尺寸","元のサイズ","Tamaño original"],
   openArchive: ["Public olympiad collection","Відкритий олімпіадний збірник","Открытая подборка олимпиад","公开竞赛题集","公開オリンピック問題集","Colección abierta de olimpiadas"],
+  collectionScope: ["Problem collection","Добірка задач","Подборка задач","题集范围","問題集の範囲","Colección de problemas"],
+  allProblems: ["All problems","Усі задачі","Все задачи","全部题目","すべての問題","Todos los problemas"],
   openCollection: ["Open collection","Відкрита добірка","Открытая подборка","公开题集","公開問題集","Colección abierta"],
   addedTasks: ["New problems","Нові задачі","Новые задачи","新题目","新着問題","Problemas nuevos"],
   readOriginal: ["View the original paper here","Переглянути оригінал тут","Посмотреть оригинал здесь","在此查看原始试卷","原典をここで見る","Ver el examen original aquí"],

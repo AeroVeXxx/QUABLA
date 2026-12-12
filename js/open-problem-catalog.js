@@ -12,3 +12,12 @@ export function loadOpenProblemCatalog() {
     throw error;
   });
 }
+
+export async function loadFullProblemSummary() {
+  const file = new URL("../content/problem-bank/summary.json", import.meta.url);
+  const response = await fetch(file);
+  if (!response.ok) return null;
+  const value = await response.json();
+  return value?.version === 1 && [value.openCount, value.mathematics, value.physics].every(n => Number.isSafeInteger(n) && n >= 0)
+    ? value : null;
+}

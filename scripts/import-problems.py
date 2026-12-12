@@ -31,6 +31,18 @@ def dump(path, obj):
     path.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
+def write_summary(destination, rows):
+    open_catalog = ROOT / "content" / "problem-open" / "catalog.json"
+    open_rows = json.loads(open_catalog.read_text(encoding="utf-8"))["rows"] if open_catalog.is_file() else []
+    local_ids = {row[0] for row in rows}
+    totals = Counter(row[14] for row in rows)
+    totals.update(row[14] for row in open_rows if row[0] not in local_ids)
+    dump(destination / "summary.json", {
+        "version": 1, "openCount": len(open_rows),
+        "mathematics": totals["mathematics"], "physics": totals["physics"],
+    })
+
+
 def xml(book, path):
     return etree.fromstring(book.read(path))
 
@@ -307,6 +319,7 @@ def build(book, dest):
         "version": 1, "size": SHARD_SIZE, "counts": counts, "rows": catalog,
         **{key: list(table) for key, table in vocabularies.items()},
     })
+    write_summary(dest, catalog)
     return counts
 
 

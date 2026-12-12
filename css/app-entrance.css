@@ -1,0 +1,97 @@
+.app-entrance { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-entrance:not([hidden]) {
+    position: fixed;
+    z-index: 18;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    isolation: isolate;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 43%, color-mix(in srgb, var(--crest) 17%, var(--bg)), var(--bg) 57%),
+      var(--bg);
+    animation: app-entrance-clear 820ms ease both;
+  }
+
+  .app-entrance-seal {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    width: min(84vw, 17rem);
+    padding-top: 1.35rem;
+    animation: app-entrance-seal 820ms var(--ease) both;
+  }
+
+  .app-entrance-orbits {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    overflow: visible;
+    animation: app-entrance-orbits 760ms cubic-bezier(.24,.68,.26,1) both;
+  }
+
+  .app-entrance-orbits circle { fill: currentColor; }
+  .app-entrance-orbits ellipse { fill: none; stroke: currentColor; stroke-width: 1.15; opacity: .56; }
+  .app-entrance-orbits .app-entrance-math { color: var(--math); }
+  .app-entrance-orbits .app-entrance-physics { color: var(--physics); }
+  .app-entrance-orbits .app-entrance-program { color: var(--program); }
+  .app-entrance-orbits .app-entrance-cs { color: var(--cs); }
+
+  .app-entrance-mark {
+    width: clamp(4.8rem, 14vw, 6.5rem);
+    color: var(--brand);
+    margin-top: 1.2rem;
+    animation: app-entrance-mark 640ms var(--ease) both;
+  }
+
+  .app-entrance-frame {
+    transform-origin: 19.4px 20px;
+    animation: app-entrance-frame 650ms cubic-bezier(.22,.75,.29,1) both;
+  }
+
+  .app-entrance-word {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    margin-top: 2.25rem;
+    color: var(--ink);
+  }
+
+  .app-entrance-word > span {
+    display: block;
+    animation: app-entrance-word 430ms 105ms var(--ease) both;
+  }
+
+  @keyframes app-entrance-clear {
+    0%, 56% { opacity: 1; }
+    to { opacity: 0; visibility: hidden; }
+  }
+  @keyframes app-entrance-seal {
+    0% { transform: translateY(4px) scale(.96); }
+    59% { transform: translateY(0) scale(1); }
+    to { transform: translateY(-9px) scale(1.06); }
+  }
+  @keyframes app-entrance-orbits {
+    from { opacity: 0; transform: rotate(-30deg) scale(.65); }
+    46% { opacity: .9; }
+    to { opacity: .66; transform: rotate(16deg) scale(1.05); }
+  }
+  @keyframes app-entrance-mark {
+    from { opacity: 0; transform: scale(.64); }
+    50%, to { opacity: 1; }
+  }
+  @keyframes app-entrance-frame {
+    from { transform: rotate(-64deg) scale(.74); }
+    to { transform: rotate(0) scale(1); }
+  }
+  @keyframes app-entrance-word {
+    from { opacity: 0; transform: translateY(90%); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-entrance { display: none; }
+}

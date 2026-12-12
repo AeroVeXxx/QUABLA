@@ -2,7 +2,7 @@
 
 QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming. English is the default on your first visit. Use the language selector in the header to switch languages. Your browser remembers your choice. The interface, 489 topics, 510 articles, glossary, reading paths, and formula labels are available in English, Ukrainian, Russian, Simplified Chinese, Japanese, and Spanish.
 
-- **Interactive introduction.** On your first visit to the homepage, scroll from the orbiting QUABLA emblem through the four disciplines, a pendulum simulation, the topic map, and the open olympiad collection. The counts come from the map and problem catalog. Open `#/welcome` to replay it.
+- **Interactive introduction.** The QUABLA emblem animates whenever the site loads. On your first visit to the homepage, scroll through the four disciplines, a pendulum simulation, the topic map, and the olympiad archive. Open `#/welcome` to replay the full introduction.
 - **Knowledge map and topic tree.** Pan and zoom the map, then hover over or tap a node to see related topics. Select a related label to reveal its connections in the current view.
 - **Olympiad training.** Gold trophies mark Olympiad topics when you zoom in, focus a topic, or use an Olympiad filter. Under **Olympiads**, select **Mathematics**, **Physics**, or both. You can combine these selections with other disciplines and section filters. Lessons with worked solutions cover geometry, algebra, number theory, combinatorics, and all nine physics sections.
 - **Foundations and advanced lessons.** Follow the mechanics and geometry reading paths from motion graphs and right triangles to small oscillations and spherical geometry. In these lessons, change the parameters of a worked example to update the diagram and calculation together. Practice problems include their own diagrams and solutions.
@@ -61,7 +61,7 @@ python -m pip install lxml
 python .\scripts\import-problems.py "C:\path\to\Олимпиадные задачи.xlsx"
 ```
 
-The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, and a searchable index. Keep the generated directory with your local site. It is excluded from Git because the workbook includes material intended for personal study. Open **Problems** in the navigation or follow the direct link. [Open the local problem archive](http://localhost:8080/#/problems)
+The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, a searchable index, and the counts shown in the introduction. Keep the generated directory with your local site. It is excluded from Git because the workbook includes material intended for personal study. **Problems → All problems** lists the workbook and open problem collection together, with overlapping records counted once. [Open the local problem archive](http://localhost:8080/#/problems)
 
 Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate uses a base rating and available round, grade, and problem order. Each card lists its base rating in the details. Training collections show the publication year.
 

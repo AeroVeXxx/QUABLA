@@ -25,7 +25,8 @@
   backdrop-filter: none;
 }
 
-.brand strong {
+.brand strong,
+.app-entrance-word {
   font: 550 20px/1 var(--sans);
   font-synthesis: none;
   letter-spacing: 0;
@@ -34,7 +35,8 @@
 .brand-letter { color: var(--ink); }
 
 @media (max-width: 420px) {
-  .brand strong { font-size: 18px; }
+  .brand strong,
+  .app-entrance-word { font-size: 18px; }
 }
 
 .primary-nav a { gap: 8px; }

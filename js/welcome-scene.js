@@ -3,6 +3,7 @@ import { all, inLevel } from "./graph-layout.js";
 import { translateText } from "./interface-language.js";
 import { pendulumDuration, pendulumTrace } from "./lab-models.js";
 import { topicEdges } from "./topic-network.js";
+import { drawWelcomeTransition } from "./welcome-transitions.js";
 
 export const welcomeTopics = [
   { id: "phase-space", label: "Фазовий простір", x: -.57, y: .13 },
@@ -22,7 +23,6 @@ const orbits = [
   { radius: .79, tilt: -.41, roll: -.55, drift: -.16, speed: -.78 },
 ];
 const turn = Math.PI * 2;
-const samples = 84;
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 const clamp = value => Math.min(1, Math.max(0, value));
 const mix = (from, to, progress) => from + (to - from) * progress;
@@ -55,6 +55,7 @@ function makeNetwork() {
       graphY: anchor?.y ?? centerY + Math.sin(angle) * radius * .44,
       phase: (index + .25) / branch.length,
       angle, delay: (index % 13) * .008,
+      fine: !anchor && index % 3 !== 0,
     };
   }));
   const positions = new Map(nodes.map((node, index) => [node.id, index]));
@@ -140,10 +141,16 @@ export function createWelcomeScene(canvas, frontCanvas) {
   const cycle = pendulumCycle();
   const points = nodes.map(node => ({ ...node }));
   const groupings = disciplines.map((_, field) => points.filter(point => point.field === field));
+  const corePoints = points.filter(point => !point.fine);
+  const coreGroups = groupings.map(group => group.filter(point => !point.fine));
+  const fineGroups = groupings.map(group => group.filter(point => point.fine));
   const highlights = points.filter(point => point.anchor);
   let width = 1, height = 1, palette, fields, captions, inkFont;
   let archive, problemSheets = [];
-  let frontActive = false, painted = false;
+  let frontActive = false, compact = false, visiblePoints = [];
+  let settledGraph = false;
+  let graphPaths, graphEdges;
+  let sphereKey, sphere;
 
   function readStyle() {
     const style = getComputedStyle(canvas);
@@ -153,6 +160,7 @@ export function createWelcomeScene(canvas, frontCanvas) {
     captions = disciplines.map(({ title }) => translateText(title));
     for (const point of highlights) point.label = translateText(point.anchor.label);
     inkFont = style.getPropertyValue("--sans").trim();
+    sphereKey = undefined;
   }
 
   function layoutSheets() {
@@ -163,16 +171,31 @@ export function createWelcomeScene(canvas, frontCanvas) {
       const cell = Math.min(width * .415 / columns, height * .53 / rows, Math.min(width, height) * .035);
       const x = width * (field === 0 ? .265 : .735);
       const y = height * .5;
-      return { count, columns, rows, cell, x, y, field };
+      const sheet = { count, columns, rows, cell, x, y, field };
+      const paths = Array.from({ length: 3 }, () => new Path2D());
+      const rowPaths = Array.from({ length: rows }, () => new Path2D());
+      const side = cell * .68;
+      for (let i = 0; i < count; i++) {
+        const point = sheetPoint(sheet, i);
+        paths[i % paths.length].rect(point.x - side / 2, point.y - side / 2, side, side);
+        rowPaths[Math.floor(i / columns)].rect(point.x - side / 2, point.y - side / 2, side, side);
+      }
+      return { ...sheet, paths, rowPaths };
     });
   }
 
-  function resize(w, h) {
-    const dpr = Math.min(window.devicePixelRatio || 1, w < 500 ? 1.6 : 2);
-    width = Math.max(1, w);
-    height = Math.max(1, h);
+  function resize(w, h, useCompact = w < 500) {
+    const dpr = Math.min(window.devicePixelRatio || 1, useCompact ? 1.25 : 2);
+    const nextWidth = Math.max(1, Math.round(w)), nextHeight = Math.max(1, Math.round(h));
+    const pixelWidth = Math.round(nextWidth * dpr), pixelHeight = Math.round(nextHeight * dpr);
+    if (width === nextWidth && height === nextHeight && compact === useCompact &&
+        canvas.width === pixelWidth && canvas.height === pixelHeight) return;
+    compact = useCompact;
+    width = nextWidth;
+    height = nextHeight;
+    sphereKey = undefined;
+    settledGraph = false;
     for (const [layer, context] of [[canvas, back], [frontCanvas, front]]) {
-      const pixelWidth = Math.round(width * dpr), pixelHeight = Math.round(height * dpr);
       if (layer.width !== pixelWidth || layer.height !== pixelHeight) {
         layer.width = pixelWidth;
         layer.height = pixelHeight;
@@ -216,17 +239,22 @@ export function createWelcomeScene(canvas, frontCanvas) {
     if (opacity < .01) return;
     circle(back, center.x, center.y, radius * .96, palette.quiet, opacity * .20);
     circle(back, center.x, center.y, radius * .925, palette.hair, opacity * .46);
-    const sphere = back.createRadialGradient(center.x - radius * .29, center.y - radius * .30, 0, center.x, center.y, radius * .76);
-    sphere.addColorStop(0, palette["welcome-halo"]);
-    sphere.addColorStop(1, "transparent");
+    const size = Math.round(radius);
+    if (sphereKey !== size) {
+      sphereKey = size;
+      sphere = back.createRadialGradient(center.x - size * .29, center.y - size * .30, 0, center.x, center.y, size * .76);
+      sphere.addColorStop(0, palette["welcome-halo"]);
+      sphere.addColorStop(1, "transparent");
+    }
     dot(back, center.x, center.y, radius * .80, sphere, opacity * .56);
 
     back.strokeStyle = palette.brand;
     back.globalAlpha = opacity * .37;
     back.lineWidth = .8;
     back.beginPath();
-    for (let tick = 0; tick < 66; tick++) {
-      const angle = (tick / 66 + time * .018) * turn;
+    const ticks = compact ? 38 : 66;
+    for (let tick = 0; tick < ticks; tick++) {
+      const angle = (tick / ticks + time * .018) * turn;
       if (tick % 11 > 8) continue;
       const inset = tick % 5 === 0 ? .941 : .951;
       back.moveTo(center.x + radius * inset * Math.cos(angle), center.y + radius * inset * Math.sin(angle));
@@ -235,6 +263,7 @@ export function createWelcomeScene(canvas, frontCanvas) {
     back.stroke();
 
     for (const [field, project] of projections.entries()) {
+      const samples = compact ? 48 : 84;
       const phase = time * orbits[field].speed + field * 1.57;
       const end = Math.max(4, Math.ceil(samples * opening));
       const path = Array.from({ length: end + 1 }, (_, i) => project(i * turn / samples + phase * .12));
@@ -246,7 +275,7 @@ export function createWelcomeScene(canvas, frontCanvas) {
         for (let i = 1; i < path.length; i++) {
           const a = path[i - 1], b = path[i];
           if (((a.depth + b.depth) / 2 > .24) !== near) continue;
-          context.moveTo(a.x, a.y);
+          if (i === 1 || (((path[i - 2].depth + a.depth) / 2 > .24) !== near)) context.moveTo(a.x, a.y);
           context.lineTo(b.x, b.y);
         }
         context.strokeStyle = color;
@@ -259,17 +288,36 @@ export function createWelcomeScene(canvas, frontCanvas) {
         context.lineCap = "round";
       }
 
-      for (let satellite = 0; satellite < 3; satellite++) {
-        const head = phase + satellite * turn / 3;
+      const satellites = compact ? 2 : 3;
+      const trailPoints = compact ? 9 : 15;
+      for (let satellite = 0; satellite < satellites; satellite++) {
+        const head = phase + satellite * turn / satellites;
         const point = project(head);
         const context = point.depth > .24 ? front : back;
         const direction = Math.sign(orbits[field].speed);
-        const streak = Array.from({ length: 15 }, (_, i) => project(head - direction * (14 - i) * .026));
+        const streak = Array.from({ length: trailPoints }, (_, i) => project(head - direction * (1 - i / (trailPoints - 1)) * .364));
         const alpha = opacity * (satellite ? .45 : .94);
         line(context, streak, color, alpha * .24, Math.max(3, radius * .021));
         line(context, streak, color, alpha, satellite ? 1.4 : 2.9);
         dot(context, point.x, point.y, satellite ? 2.4 : 4.1, color, alpha);
       }
+    }
+  }
+
+  function paintOrbitPulse(center, radius, pulse, opacity) {
+    if (pulse <= 0 || opacity < .01) return;
+    for (const [field, color] of fields.entries()) {
+      const progress = ease(1 - pulse, field * .03, .87 + field * .04);
+      const strength = Math.sin(Math.PI * progress);
+      const reach = radius * mix(.29, 1.075, progress);
+      const start = field * turn / fields.length - Math.PI / 2 + progress * .63;
+      const sweep = mix(.80, 1.16, progress);
+      front.strokeStyle = color;
+      front.globalAlpha = opacity * strength * .88;
+      front.lineWidth = mix(2.2, .8, progress);
+      front.beginPath();
+      front.ellipse(center.x, center.y, reach, reach * .82, -.25, start, start + sweep);
+      front.stroke();
     }
   }
 
@@ -279,7 +327,8 @@ export function createWelcomeScene(canvas, frontCanvas) {
       const { x, y, r } = shape;
       const light = selected < 0 || field === selected ? opacity : opacity * .38;
       const color = fields[field];
-      const paths = Array.from({ length: 78 }, (_, i) => fieldPoint(field, i / 77, shape, time));
+      const segments = compact ? 48 : 78;
+      const paths = Array.from({ length: segments }, (_, i) => fieldPoint(field, i / (segments - 1), shape, time));
       circle(back, x, y, r * .93, color, light * .26);
       if (field === 2) {
         const vertices = Array.from({ length: 6 }, (_, i) => fieldPoint(field, i / 6, shape, time));
@@ -345,6 +394,14 @@ export function createWelcomeScene(canvas, frontCanvas) {
     const trace = Array.from({ length }, (_, i) => path2[(step - length + i + path2.length) % path2.length]);
     trace.push(point);
     line(back, trace, fields[0], opacity, 2.7);
+    const angleProjection = { x: point.x, y: plot.y };
+    const speedProjection = { x: plot.x, y: point.y };
+    back.setLineDash([2, 4]);
+    line(back, [angleProjection, point, speedProjection], color, opacity * .65, 1.15);
+    back.setLineDash([]);
+    for (const projection of [angleProjection, speedProjection]) {
+      dot(back, projection.x, projection.y, 2.55, color, opacity * .88);
+    }
     dot(back, point.x, point.y, 9, fields[0], opacity * .18);
     dot(back, point.x, point.y, 4.1, fields[0], opacity);
     back.globalAlpha = opacity;
@@ -354,31 +411,35 @@ export function createWelcomeScene(canvas, frontCanvas) {
     back.fillText("θ", plot.x + plot.rx * 1.13, plot.y - 7);
   }
 
-  function sheetPoint(sheet, index, time) {
+  function sheetPoint(sheet, index) {
     const col = index % sheet.columns, row = Math.floor(index / sheet.columns);
     const sign = sheet.field ? 1 : -1;
     const u = (col - (sheet.columns - 1) / 2) * sheet.cell;
     const v = (row - (sheet.rows - 1) / 2) * sheet.cell;
-    return { x: sheet.x + u + sign * .18 * v, y: sheet.y + v - sign * .16 * u + Math.sin(time * 1.55 + col * .19 + row * .17) * sheet.cell * .18 };
+    return { x: sheet.x + u + sign * .18 * v, y: sheet.y + v - sign * .16 * u };
   }
 
   function paintSheets(time, opacity) {
     if (opacity < .015) return;
     for (const sheet of problemSheets) {
       const color = fields[sheet.field];
-      for (let band = 0; band < 3; band++) {
+      if (!sheet.count) continue;
+      const scale = mix(.81, 1, opacity);
+      back.save();
+      back.translate(sheet.x, sheet.y);
+      back.scale(scale, scale);
+      back.translate(-sheet.x, -sheet.y);
+      for (const [band, path] of sheet.paths.entries()) {
         back.fillStyle = color;
         back.globalAlpha = opacity * (.28 + band * .20);
-        back.beginPath();
-        for (let i = band; i < sheet.count; i += 3) {
-          const { x, y } = sheetPoint(sheet, i, time);
-          const row = Math.floor(i / sheet.columns);
-          const reveal = ease(opacity, fractional(row * .017) * .65, .93);
-          const side = sheet.cell * .68 * reveal;
-          back.rect(x - side / 2, y - side / 2, side, side);
-        }
-        back.fill();
+        back.fill(path);
       }
+      const sweep = fractional(time * .36 + sheet.field * .5) * sheet.rows;
+      for (let row = Math.max(0, Math.floor(sweep) - 1); row <= Math.min(sheet.rows - 1, Math.ceil(sweep) + 1); row++) {
+        back.globalAlpha = opacity * .48 * Math.max(0, 1 - Math.abs(row - sweep) / 2);
+        back.fill(sheet.rowPaths[row]);
+      }
+      back.restore();
       const reach = sheet.rows * sheet.cell * .52 + 20;
       back.globalAlpha = opacity;
       back.fillStyle = palette.ink;
@@ -393,54 +454,99 @@ export function createWelcomeScene(canvas, frontCanvas) {
     return { x: width * (.5 + .465 * node.graphX), y: height * (.49 + .48 * node.graphY) };
   }
 
-  function paintNetwork(opacity, time) {
+  function paintNetwork(opacity, time, topicEmphasis, focus) {
     if (opacity < .01) return;
-    back.globalAlpha = opacity * .26;
+    back.globalAlpha = opacity * mix(.26, .08, focus);
     back.strokeStyle = palette.quiet;
     back.lineWidth = .7;
-    back.beginPath();
-    for (const [a, b] of links) {
-      const start = points[a], end = points[b];
-      back.moveTo(start.x, start.y);
-      back.lineTo(end.x, end.y);
+    if (settledGraph && graphEdges) back.stroke(graphEdges);
+    else {
+      back.beginPath();
+      for (const [a, b] of links) {
+        const start = points[a], end = points[b];
+        back.moveTo(start.x, start.y);
+        back.lineTo(end.x, end.y);
+      }
+      back.stroke();
     }
-    back.stroke();
     for (const [index, [a, b]] of primary.entries()) {
       const start = points[a], end = points[b];
+      const weight = Math.max(topicEmphasis.get(start.anchor.id), topicEmphasis.get(end.anchor.id));
+      const alpha = opacity * (1 - (focus - weight) * .76);
       const bend = (index ? -.14 : .17);
       const length = ease(opacity, .05, .92);
       const path = Array.from({ length: 29 }, (_, i) => ribbonPoint(start, end, length * i / 28, bend));
       const gradient = back.createLinearGradient(start.x, start.y, end.x, end.y);
       gradient.addColorStop(0, fields[start.field]);
       gradient.addColorStop(1, fields[end.field]);
-      line(back, path, gradient, opacity * .19, 6);
-      line(back, path, gradient, opacity, 2.1);
+      line(back, path, gradient, alpha * mix(.19, .29, weight), 6 + weight * 3);
+      line(back, path, gradient, alpha, 2.1 + weight * .85);
       const pulse = ribbonPoint(start, end, fractional(time * .45 + index * .27) * length, bend);
-      dot(back, pulse.x, pulse.y, 5.8, fields[end.field], opacity * .19);
-      dot(back, pulse.x, pulse.y, 2.6, fields[end.field], opacity);
+      dot(back, pulse.x, pulse.y, 5.8 + weight * 2, fields[end.field], alpha * .19);
+      dot(back, pulse.x, pulse.y, 2.6 + weight * 1.2, fields[end.field], alpha);
     }
   }
 
-  function paintLabels(opacity) {
+  function cacheGraphPaths() {
+    graphPaths = groupings.map(group => {
+      const path = new Path2D();
+      const size = (compact ? .86 : 1) * 1.72;
+      for (const point of group) {
+        if (point.anchor) continue;
+        path.moveTo(point.x + size, point.y);
+        path.arc(point.x, point.y, size, 0, turn);
+      }
+      return path;
+    });
+    graphEdges = new Path2D();
+    for (const [a, b] of links) {
+      graphEdges.moveTo(points[a].x, points[a].y);
+      graphEdges.lineTo(points[b].x, points[b].y);
+    }
+  }
+
+  function paintLabels(opacity, topicEmphasis, focus) {
     if (opacity < .03) return;
+    back.font = `650 ${width < 460 ? 11 : 14}px ${inkFont}`;
+    back.textAlign = "center";
     for (const point of highlights) {
       const maxWidth = width * .31;
-      back.font = `650 ${width < 460 ? 11 : 14}px ${inkFont}`;
       const textWidth = Math.min(back.measureText(point.label).width, maxWidth);
       const x = Math.max(textWidth / 2 + 8, Math.min(width - textWidth / 2 - 8, point.x));
       const y = point.y + 25;
-      back.globalAlpha = opacity * .94;
+      const emphasis = topicEmphasis.get(point.anchor.id);
+      const alpha = opacity * (1 - (focus - emphasis) * .34);
+      back.globalAlpha = alpha * .94;
       back.fillStyle = palette["welcome-ground"];
       back.fillRect(x - textWidth / 2 - 8, y - 16, textWidth + 16, 23);
       back.fillStyle = palette.ink;
-      back.globalAlpha = opacity;
-      back.textAlign = "center";
+      back.globalAlpha = alpha;
       back.fillText(point.label, x, y, maxWidth);
-      back.textAlign = "left";
+    }
+    back.textAlign = "left";
+  }
+
+  function paintPoints(groups, alpha, emphasis, graph, opacity = 1) {
+    if (opacity < .01) return;
+    for (const [field, group] of groups.entries()) {
+      for (const near of [false, true]) {
+        if (near && !frontActive) continue;
+        const context = near ? front : back;
+        context.globalAlpha = opacity * clamp(alpha[Number(near)] * (field === emphasis.field ? 1 : emphasis.rest));
+        context.fillStyle = fields[field];
+        context.beginPath();
+        for (const point of group) {
+          if (point.anchor && graph > .12 || (frontActive && point.depth > .24) !== near) continue;
+          const size = (compact ? .86 : 1) * mix(1.23 + Math.max(0, point.depth) * 1.35, 1.72, graph);
+          context.moveTo(point.x + size, point.y);
+          context.arc(point.x, point.y, size, 0, turn);
+        }
+        context.fill();
+      }
     }
   }
 
-  function paint({ position, opening, time, x, y, selected }) {
+  function paint({ position, opening, time, x, y, selected, topicEmphasis, orbitPulse, reduced = false }) {
     const base = Math.min(width, height);
     const center = { x: width * .5, y: height * .49 };
     const upper = Math.min(4, Math.ceil(position));
@@ -451,8 +557,10 @@ export function createWelcomeScene(canvas, frontCanvas) {
     const modelAlpha = ease(position, 1.28, 1.95) * (1 - ease(position, 2.14, 2.96));
     const graph = ease(position, 2.24, 2.97) * (1 - ease(position, 3.11, 3.94));
     const practice = ease(position, 3.18, 4);
-    const radius = Math.max(1, base * .48 * mix(.65, 1, opening));
-    const projections = orbits.map((parameters, i) => orbitProjection(parameters, i, radius, center, time + position * .83, x, y));
+    const recoil = orbitPulse * Math.sin(Math.PI * orbitPulse);
+    const radius = Math.max(1, base * .48 * mix(.65, 1, opening) * (1 + .12 * recoil));
+    const orbitTime = time + recoil * .52;
+    const projections = lower === 0 ? orbits.map((parameters, i) => orbitProjection(parameters, i, radius, center, orbitTime + position * .83, x, y)) : [];
     const shapes = disciplines.map((_, i) => ({ x: width * (i % 2 ? .745 : .255), y: height * (i > 1 ? .70 : .26), r: Math.min(width * .16, height * .16) }));
     const model = {
       pivot: { x: width * .25, y: center.y - base * .241 },
@@ -461,81 +569,86 @@ export function createWelcomeScene(canvas, frontCanvas) {
     };
 
     const targets = [
-      point => projections[point.field](point.angle + time * orbits[point.field].speed, .95 + .09 * Math.cos(point.phase * turn * 3)),
+      point => projections[point.field](point.angle + orbitTime * orbits[point.field].speed, .95 + .09 * Math.cos(point.phase * turn * 3)),
       point => fieldPoint(point.field, fractional(point.phase + time * .014), shapes[point.field], time),
       point => phasePoint(cycle.phase[Math.floor(fractional(point.phase + time * .30) * cycle.phase.length)], model),
       graphPoint,
       point => {
         const sheet = problemSheets[point.field % 2];
-        return sheet?.count ? sheetPoint(sheet, Math.floor(point.phase * sheet.count), time) : graphPoint(point);
+        return sheet?.count ? sheetPoint(sheet, Math.floor(point.phase * sheet.count)) : graphPoint(point);
       },
     ];
 
     back.clearRect(0, 0, width, height);
     if (orbit > .01 || frontActive) front.clearRect(0, 0, width, height);
     frontActive = orbit > .01;
-    paintOrbits(projections, center, radius, opening, orbit, time);
+    drawWelcomeTransition(back, { width, height, position, time, colors: fields, detail: !compact, reduced });
+    paintOrbits(projections, center, radius, opening, orbit, orbitTime);
     paintFields(shapes, time, subjects, selected);
     paintPendulum(model, time * .74 + position * .43, modelAlpha);
     paintSheets(time, practice);
 
-    for (const point of points) {
-      const from = targets[lower](point);
-      const rank = lower === upper ? 0 : ease(split, point.delay, .94 + point.delay * .54);
-      const next = lower === upper ? from : targets[upper](point);
-      const place = ribbonPoint(from, next, rank, (point.field % 2 ? -.22 : .18));
-      point.x = place.x;
-      point.y = place.y;
-      point.depth = place.depth;
-    }
-    painted = true;
-    paintNetwork(graph, time);
-
-    // Draw each discipline as one path, keeping a full 489-point scene inexpensive.
-    for (const [field, group] of groupings.entries()) {
-      const color = fields[field];
-      const compact = width < 460 ? .8 : 1;
-      for (const near of [false, true]) {
-        if (near && !frontActive) continue;
-        const context = near ? front : back;
-        context.globalAlpha = clamp((orbit * (near ? .73 : .34) + subjects * .31 + modelAlpha * .18 + graph * .75 + practice * .18) *
-          (selected < 0 || selected === field ? 1 : 1 - subjects * .72));
-        context.fillStyle = color;
-        context.beginPath();
-        for (const point of group) {
-          if (point.anchor && graph > .12 || (frontActive && point.depth > .24) !== near) continue;
-          const size = compact * mix(1.23 + Math.max(0, point.depth) * 1.35, 1.72, graph);
-          context.moveTo(point.x + size, point.y);
-          context.arc(point.x, point.y, size, 0, turn);
-        }
-        context.fill();
+    const fineOpacity = ease(graph, .4, .91);
+    visiblePoints = !compact || fineOpacity > 0 ? points : corePoints;
+    if (!settledGraph || position !== 3) {
+      const bends = [.31, -.27, .23, -.32];
+      for (const point of visiblePoints) {
+        const from = targets[lower](point);
+        const rank = ease(split, point.delay, .93 + point.delay * .54);
+        const next = lower === upper ? from : targets[upper](point);
+        const place = lower === upper ? from : ribbonPoint(from, next, rank, (bends[lower] ?? 0) * (point.field % 2 ? -1 : 1));
+        point.x = place.x;
+        point.y = place.y;
+        point.depth = place.depth ?? 0;
       }
+    }
+    if (!settledGraph && position === 3) cacheGraphPaths();
+    settledGraph = position === 3;
+    const topicFocus = graph > .03 ? Math.max(...topicEmphasis.values()) : 0;
+    paintNetwork(compact ? graph * fineOpacity : graph, time, topicEmphasis, topicFocus);
+
+    // Keep the moving cloud light on touch devices, then fill in every topic on the map.
+    const layerOpacity = subjects * .31 + modelAlpha * .18 + graph * .75 + practice * .18;
+    const alpha = [orbit * .34 + layerOpacity, orbit * .73 + layerOpacity];
+    const emphasis = { field: selected, rest: selected < 0 ? 1 : 1 - subjects * .72 };
+    if (settledGraph) {
+      back.globalAlpha = alpha[0];
+      for (const [field, path] of graphPaths.entries()) {
+        back.fillStyle = fields[field];
+        back.fill(path);
+      }
+    } else {
+      paintPoints(compact ? coreGroups : groupings, alpha, emphasis, graph);
+      if (compact) paintPoints(fineGroups, alpha, emphasis, graph, fineOpacity);
     }
     if (graph > .12) for (const point of highlights) {
       const color = fields[point.field];
-      dot(back, point.x, point.y, 13, color, graph * .19);
-      circle(back, point.x, point.y, 10, color, graph * .56);
-      dot(back, point.x, point.y, 5.5, color, graph);
+      const weight = topicEmphasis.get(point.anchor.id);
+      const alpha = graph * (1 - (topicFocus - weight) * .47);
+      dot(back, point.x, point.y, 13 + weight * 6, color, alpha * .19);
+      circle(back, point.x, point.y, 10 + weight * 5.5, color, alpha * .56);
+      dot(back, point.x, point.y, 5.5 + weight * 1.4, color, alpha);
     }
-    paintLabels(ease(graph, .59, .99));
+    paintLabels(ease(graph, .59, .99), topicEmphasis, topicFocus);
+    paintOrbitPulse(center, radius, orbitPulse, orbit);
     back.globalAlpha = front.globalAlpha = 1;
   }
 
   return {
     resize, readStyle, paint,
     setArchive(summary) { archive = summary; layoutSheets(); },
-    points: () => painted ? points : [],
+    points: () => visiblePoints,
   };
 }
 
-export function flyIntoMap(origins, colors) {
+export function flyIntoMap(origins, colors, compact) {
   const layer = document.createElement("canvas");
   layer.className = "welcome-flight";
   layer.setAttribute("aria-hidden", "true");
   const context = layer.getContext("2d");
   if (!context) return;
   const subjectOrigins = new Map(disciplines.map(({ id }) => [id, origins.filter(point => point.subject === id)]));
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const ratio = Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 2);
   layer.width = Math.round(innerWidth * ratio);
   layer.height = Math.round(innerHeight * ratio);
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -560,8 +673,9 @@ export function flyIntoMap(origins, colors) {
       const choices = group?.length ? group : origins;
       return { target, from: choices[index % choices.length], delay: (index % 13) * 3.5 };
     });
+    const groups = disciplines.map(({ id }) => [colors.get(id), flights.filter(({ target }) => target.subject === id)]);
     const duration = 470;
-    let started;
+    let started, previousFrame = -Infinity;
     layer.dataset.flying = "";
     clearTimeout(timer);
     timer = setTimeout(() => finish(canvas.isConnected), duration + 120);
@@ -569,15 +683,24 @@ export function flyIntoMap(origins, colors) {
     function draw(now) {
       if (!canvas.isConnected) return finish();
       started ??= now;
+      if (compact && now - previousFrame < 32 && now - started < duration) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      previousFrame = now;
       context.clearRect(0, 0, innerWidth, innerHeight);
-      for (const { from, target, delay } of flights) {
-        const time = clamp((now - started - delay) / (duration - delay));
-        const progress = 1 - (1 - time) ** 2.8;
-        const point = ribbonPoint(from, target, progress, .16 * (subjectIndex.get(target.subject) % 2 ? -1 : 1));
-        context.fillStyle = colors.get(target.subject);
-        context.globalAlpha = mix(.42, .90, progress);
+      context.globalAlpha = mix(.5, .90, clamp((now - started) / duration));
+      for (const [color, group] of groups) {
+        context.fillStyle = color;
         context.beginPath();
-        context.arc(point.x, point.y, mix(1.4, target.radius, progress), 0, turn);
+        for (const { from, target, delay } of group) {
+          const time = clamp((now - started - delay) / (duration - delay));
+          const progress = 1 - (1 - time) ** 2.8;
+          const point = ribbonPoint(from, target, progress, .28 * (subjectIndex.get(target.subject) % 2 ? -1 : 1));
+          const radius = mix(1.4, target.radius, progress);
+          context.moveTo(point.x + radius, point.y);
+          context.arc(point.x, point.y, radius, 0, turn);
+        }
         context.fill();
       }
       if (now - started >= duration) finish(true);

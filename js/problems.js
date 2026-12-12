@@ -455,7 +455,10 @@ function listView(page, bank, filters, language, signal) {
     <div class="problem-heading-inner">
       <div class="problem-heading-title"><div class="problem-heading-context">
         <p class="problem-kicker">${esc(label(bank.demo ? "demo" : bank.bundledOnly ? "openArchive" : "archive"))}</p>
-        ${bank.openCollection ? action(`${label("openCollection")} · ${number.format(bank.openCollection.rows.length)}`, "catalog", 'data-open-collection aria-pressed="false"') : ""}
+        ${bank.openCollection ? `<div class="problem-collection-picker" role="group" aria-label="${esc(label("collectionScope"))}">
+          ${action(`${label("allProblems")} · ${number.format(bank.rows.length)}`, "problems", 'data-problem-collection="all"')}
+          ${action(`${label("openCollection")} · ${number.format(bank.openCollection.rows.length)}`, "catalog", 'data-problem-collection="open" data-open-collection')}
+        </div>` : ""}
       </div>
       <h1 tabindex="-1" data-problem-top>${esc(label("problems"))}</h1>
       ${bank.demo ? `<p class="problem-lead">${esc(label("sampleNote"))}</p>` : ""}</div>
@@ -554,7 +557,7 @@ function listView(page, bank, filters, language, signal) {
   const filterButton = page.querySelector("[data-filters]");
   const filterPanel = page.querySelector(".problem-facets");
   const addedButton = page.querySelector("[data-added]");
-  const collectionButton = page.querySelector("[data-open-collection]");
+  const collectionButtons = page.querySelectorAll("[data-problem-collection]");
   const minimum = page.querySelector("[name=min]");
   const maximum = page.querySelector("[name=max]");
   const levelValue = page.querySelector("[data-level-value]");
@@ -580,7 +583,10 @@ function listView(page, bank, filters, language, signal) {
 
   function drawTopics() {
     const { rows, byScience, tagCount: totalTags } = collection();
-    collectionButton?.setAttribute("aria-pressed", String(openOnly()));
+    const selectedCollection = openOnly() ? "open" : "all";
+    for (const button of collectionButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.problemCollection === selectedCollection));
+    }
     for (const button of page.querySelectorAll("[data-science]")) {
       const subject = button.dataset.science;
       button.setAttribute("aria-pressed", String(subject === (filters.get("subject") || "")));
@@ -791,9 +797,12 @@ function listView(page, bank, filters, language, signal) {
     scrollTo({ top: 0, behavior: motion.matches ? "instant" : "smooth" });
   }, { signal });
   page.addEventListener("click", event => {
-    if (event.target.closest("[data-open-collection]")) {
-      if (openOnly()) filters.delete("collection");
-      else filters.set("collection", "open");
+    const archive = event.target.closest("[data-problem-collection]");
+    if (archive) {
+      const showOpen = archive.dataset.problemCollection === "open";
+      if (showOpen === openOnly()) return;
+      if (showOpen) filters.set("collection", "open");
+      else filters.delete("collection");
       const topic = filters.get("topic");
       const sub = filters.get("sub");
       const tag = normalize(filters.get("tag") || "");

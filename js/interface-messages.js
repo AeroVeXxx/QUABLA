@@ -2,6 +2,7 @@ import { supportMessages } from "./support-messages.js";
 
 export default{...supportMessages,
   "Знайомство": ["Introduction", "Знакомство", "导览", "イントロダクション", "Introducción"],
+  "QUABLA · Знайомство": ["QUABLA · Introduction", "QUABLA · Презентация", "QUABLA · 导览", "QUABLA · イントロダクション", "QUABLA · Introducción"],
   "Ідеї": ["Ideas", "Идеи", "思想", "知識は", "Las ideas"],
   "пов’язані.": ["connect.", "связаны.", "彼此相连。", "つながる。", "se conectan."],
   "Математика, фізика, інформатика й програмування на одній карті.": [
@@ -12,9 +13,15 @@ export default{...supportMessages,
     "Matemáticas, física, informática y programación en un solo mapa."
   ],
   "Побачити зв’язки": ["See the connections", "Посмотреть связи", "查看关联", "つながりを見る", "Ver las conexiones"],
+  "Розділи презентації": ["Presentation chapters", "Главы презентации", "导览章节", "イントロの章", "Secciones de la presentación"],
+  "Вступ": ["Intro", "Начало", "开场", "はじめに", "Inicio"],
+  "Галузі": ["Subjects", "Науки", "学科", "分野", "Áreas"],
+  "Маятник": ["Pendulum", "Маятник", "单摆", "振り子", "Péndulo"],
+  "Створити хвилю на орбітах": ["Send a wave through the orbits", "Пустить волну по орбитам", "激起轨道波纹", "軌道に波を起こす", "Enviar una onda por las órbitas"],
   "QUABLA у цифрах": ["QUABLA in numbers", "QUABLA в цифрах", "QUABLA 数据一览", "数字で見る QUABLA", "QUABLA en cifras"],
   "Теми на карті": ["Topics on the map", "Темы на карте", "地图主题", "マップ上のテーマ", "Temas del mapa"],
   "Задачі у відкритій добірці": ["Open collection problems", "Задачи в открытой подборке", "开放题集题目", "公開問題集の問題", "Problemas de la colección abierta"],
+  "Задачі в усьому архіві": ["Problems in the full archive", "Задачи во всём архиве", "完整题库题目", "全アーカイブの問題", "Problemas del archivo completo"],
   "Чотири дисципліни.": ["Four disciplines.", "Четыре дисциплины.", "四个学科。", "四つの分野。", "Cuatro disciplinas."],
   "Теми за дисциплінами": ["Topics by discipline", "Темы по дисциплинам", "按学科划分的主题", "分野別のテーマ", "Temas por disciplina"],
   "Рух стає моделлю.": ["Motion becomes a model.", "Движение становится моделью.", "从运动到模型。", "運動をモデルに。", "Del movimiento al modelo."],

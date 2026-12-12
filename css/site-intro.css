@@ -27,6 +27,7 @@
 }
 
 .welcome-step {
+  position: relative;
   display: grid;
   align-content: center;
   min-block-size: var(--welcome-height);
@@ -34,6 +35,19 @@
 }
 
 .welcome-step + .welcome-step { border-top: 1px solid var(--welcome-rule); }
+.welcome-step:nth-child(2) { --welcome-chapter-accent: var(--math); }
+.welcome-step:nth-child(3) { --welcome-chapter-accent: var(--physics); }
+.welcome-step:nth-child(4) { --welcome-chapter-accent: var(--cs); }
+.welcome-step:nth-child(5) { --welcome-chapter-accent: var(--program); }
+.welcome-step + .welcome-step::before {
+  content: "";
+  position: absolute;
+  inset: -1px auto auto 0;
+  inline-size: clamp(58px, 23%, 134px);
+  block-size: 1px;
+  background: linear-gradient(90deg, var(--welcome-chapter-accent), transparent);
+  transform-origin: left center;
+}
 .welcome-step-inner { min-inline-size: 0; }
 
 .welcome h1, .welcome h2 {
@@ -82,7 +96,24 @@
   transition: background-color .2s var(--ease), color .2s var(--ease), translate .24s var(--ease), scale .2s var(--ease);
 }
 
-.welcome-primary { padding: 9px 15px; background: var(--button); color: var(--dark-text); }
+.welcome-primary {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding: 9px 15px;
+  background: var(--button);
+  color: var(--dark-text);
+}
+.welcome-primary::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 -45%;
+  inline-size: 38%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--dark-text) 18%, transparent), transparent);
+  transform: translateX(0) skewX(-24deg);
+  pointer-events: none;
+}
 .welcome-next { padding: 9px 2px; background: transparent; color: var(--welcome-copy); }
 .welcome-primary:hover { background: var(--button-hover); translate: 0 -2px; }
 .welcome-next:hover { color: var(--brand); }
@@ -137,10 +168,24 @@
   transition: color .2s var(--ease);
 }
 
-.welcome-topics a:hover { color: var(--subject); }
+.welcome-topics a:is(:hover, :focus-visible) { color: var(--subject); }
 .welcome-topics .icon { width: 16px; height: 16px; color: var(--subject); transition: transform .22s var(--ease); }
-.welcome-topics a:hover .icon { transform: translateX(3px); }
+.welcome-topics a:is(:hover, :focus-visible) .icon { transform: translateX(3px); }
 .welcome-topics i, .welcome-caption i { width: 7px; height: 7px; border-radius: 50%; background: var(--subject); }
+.welcome-topics [data-welcome-topic] { position: relative; isolation: isolate; }
+.welcome-topics [data-welcome-topic]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px -7px;
+  border-radius: var(--radius-control);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--subject) 14%, transparent), transparent 94%);
+  opacity: 0;
+  scale: .55 1;
+  transform-origin: left;
+}
+.welcome-topics [data-welcome-topic]:is(:hover, :focus-visible)::before { opacity: 1; scale: 1; }
+.welcome-topics [data-welcome-topic]:is(:hover, :focus-visible) i { scale: 1.26; }
 .welcome-subjects a { grid-template-columns: 10px minmax(0, 1fr) max-content 18px; }
 .welcome-subjects b { color: var(--subject); font-size: 1.05rem; font-weight: 660; font-variant-numeric: tabular-nums; }
 
@@ -168,6 +213,7 @@
 
 .welcome-visual {
   --welcome-scroll: 0;
+  --welcome-chapter-accent: var(--brand);
   position: sticky;
   top: var(--header);
   align-self: start;
@@ -178,8 +224,13 @@
   padding-block: 0 clamp(12px, 3svh, 28px);
   min-inline-size: 0;
 }
+.welcome-visual[data-chapter="1"] { --welcome-chapter-accent: var(--math); }
+.welcome-visual[data-chapter="2"] { --welcome-chapter-accent: var(--physics); }
+.welcome-visual[data-chapter="3"] { --welcome-chapter-accent: var(--cs); }
+.welcome-visual[data-chapter="4"] { --welcome-chapter-accent: var(--program); }
 
 .welcome-plate {
+  --welcome-mark-size: clamp(112px, 32%, 245px);
   isolation: isolate;
   position: relative;
   display: grid;
@@ -194,7 +245,9 @@
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--welcome-halo) 76%, transparent), transparent 68%);
+  background:
+    radial-gradient(ellipse at 56% 49%, color-mix(in srgb, var(--welcome-chapter-accent) 10%, transparent), transparent 57%),
+    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--welcome-halo) 76%, transparent), transparent 70%);
   translate: var(--welcome-light-x, 0) var(--welcome-light-y, 0);
 }
 
@@ -205,41 +258,148 @@
   position: relative;
   z-index: 1;
   display: block;
-  width: clamp(112px, 32%, 245px);
+  width: var(--welcome-mark-size);
   overflow: visible;
   color: var(--brand);
-  filter: drop-shadow(0 8px 15px color-mix(in srgb, var(--brand) 17%, transparent));
 }
 .welcome-mark-frame { transform-origin: 19.4px 20px; }
 .welcome-mark-letter { color: var(--welcome-ink); }
 .welcome-mark :is(.welcome-mark-outline, .welcome-mark-folds) { stroke-dasharray: 1; }
 .welcome-mark-faces { opacity: .78; }
+.welcome-orbit-trigger {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  margin: auto;
+  inline-size: var(--welcome-mark-size);
+  block-size: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.welcome-orbit-trigger::after {
+  content: "";
+  position: absolute;
+  inset: 2%;
+  border: 1px solid var(--brand);
+  border-radius: inherit;
+  opacity: 0;
+  scale: .87;
+}
+.welcome-orbit-trigger:focus-visible::after { opacity: .48; scale: 1; }
+@media (hover: hover) {
+  .welcome-orbit-trigger:hover::after { opacity: .36; scale: 1; }
+}
+.welcome-orbit-trigger:active::after { opacity: .58; scale: .94; }
 
 .welcome-caption {
-  position: relative;
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "chapters play" "legend legend";
   align-items: center;
-  gap: clamp(10px, 2vw, 23px);
+  gap: 4px clamp(9px, 1.6vw, 18px);
+  inline-size: min(100%, 32rem);
   margin-inline: auto;
-  max-inline-size: 100%;
-  padding: 7px 0 0;
   color: var(--welcome-copy);
 }
 
-.welcome-caption::before, .welcome-caption::after {
+.welcome-chapters { grid-area: chapters; }
+.welcome-chapters ol {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.welcome-chapters ol::before, .welcome-chapters ol::after {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
+  z-index: -1;
+  inset: 10px 10% auto;
   block-size: 1px;
 }
-
-.welcome-caption::before { background: var(--welcome-rule); }
-.welcome-caption::after { background: var(--brand); transform: scaleX(var(--welcome-scroll)); transform-origin: left; }
-.welcome-caption ul { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px clamp(12px, 1.6vw, 22px); margin: 0; padding: 0; list-style: none; }
-.welcome-caption li { display: inline-flex; align-items: center; gap: 6px; font-size: clamp(.68rem, .93vw, .83rem); line-height: 1.3; }
+.welcome-chapters ol::before { background: var(--welcome-rule); }
+.welcome-chapters ol::after {
+  background: linear-gradient(to right, var(--brand), var(--welcome-chapter-accent));
+  transform: scaleX(var(--welcome-scroll));
+  transform-origin: left;
+}
+.welcome-chapters button {
+  display: grid;
+  grid-template-rows: 21px auto;
+  justify-items: center;
+  align-content: start;
+  inline-size: 100%;
+  min-block-size: 37px;
+  padding: 0 2px 2px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--welcome-copy);
+  font: 630 clamp(.68rem, 1vw, .8rem)/1.22 var(--sans);
+  overflow-wrap: anywhere;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.welcome-chapters button::before, .welcome-chapters button::after {
+  content: "";
+  grid-area: 1 / 1;
+  align-self: center;
+  border-radius: 50%;
+}
+.welcome-chapters button::before {
+  box-sizing: border-box;
+  inline-size: 8px;
+  block-size: 8px;
+  border: 1px solid currentColor;
+  background: var(--welcome-ground);
+}
+.welcome-chapters button::after {
+  box-sizing: border-box;
+  inline-size: 15px;
+  block-size: 15px;
+  border: 1px solid var(--welcome-chapter-accent);
+  opacity: 0;
+}
+.welcome-chapters button span { grid-area: 2 / 1; }
+.welcome-chapters button:is([aria-current], :focus-visible) { color: var(--welcome-ink); }
+.welcome-chapters button[aria-current]::before {
+  border-color: var(--welcome-chapter-accent);
+  background: var(--welcome-chapter-accent);
+  scale: 1.34;
+}
+@media (hover: hover) {
+  .welcome-chapters button:hover { color: var(--welcome-ink); }
+  .welcome-chapters button:hover::before { scale: 1.34; }
+}
+.welcome-caption ul {
+  grid-area: legend;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px clamp(12px, 1.6vw, 22px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.welcome-caption ul li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(.68rem, .93vw, .83rem);
+  line-height: 1.3;
+}
 .welcome-caption i { width: 6px; height: 6px; flex: none; }
 .welcome-play {
+  grid-area: play;
   min-width: 38px;
   min-height: 38px;
   padding: 0;
@@ -261,6 +421,11 @@
 .welcome-flight { position: fixed; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 :root:has(.welcome-flight[data-flying]) #map-graph { visibility: hidden; }
 
+@media (max-width: 780px), (pointer: coarse) {
+  .welcome-plate { contain: paint; }
+  .welcome-plate::before { translate: none; }
+}
+
 @media (max-width: 780px) {
   .welcome {
     --welcome-visual-height: clamp(215px, 44svh, 405px);
@@ -280,15 +445,17 @@
     align-content: start;
     padding: calc(var(--welcome-visual-height) + clamp(15px, 3.2svh, 29px)) var(--gutter) clamp(22px, 4svh, 37px);
   }
+  .welcome-step + .welcome-step::before { inset-inline-start: var(--gutter); }
   .welcome h1 { font-size: clamp(2.8rem, 10vw, 5.2rem); }
   .welcome h2 { font-size: clamp(2.15rem, 8vw, 4.2rem); }
   .welcome :is(h2, a, button) { scroll-margin-block-start: calc(var(--header) + var(--welcome-visual-height) + 10px); }
   .welcome-step p { margin-top: 13px; }
   .welcome-actions { margin-top: 17px; gap: 6px 13px; }
   .welcome-primary, .welcome-next { min-block-size: 44px; }
-  .welcome-mark { width: clamp(89px, 32%, 167px); }
-  .welcome-caption { gap: 7px; padding-top: 4px; }
+  .welcome-plate { --welcome-mark-size: clamp(82px, 29%, 167px); }
+  .welcome-caption { gap: 0 7px; }
   .welcome-caption ul { gap: 3px 11px; }
+  .welcome-chapters button { min-block-size: 44px; }
   .welcome-play { min-width: 44px; min-height: 44px; }
   .welcome-topics { margin-top: 14px; }
   .welcome-metrics { margin-top: 16px; padding-top: 10px; }
@@ -300,7 +467,8 @@
 
 @media (max-width: 420px) {
   .welcome-caption ul { gap: 3px 9px; }
-  .welcome-caption li { gap: 4px; }
+  .welcome-caption ul li { gap: 4px; }
+  .welcome-chapters button { padding-inline: 1px; font-size: .64rem; }
   .welcome-caption i { width: 5px; height: 5px; }
   .welcome-primary, .welcome-next { gap: 7px; font-size: .88rem; }
   .welcome-primary { padding-inline: 12px; }
@@ -331,22 +499,51 @@
   .welcome-mark-frame { animation: welcome-frame 1250ms var(--ease) both; }
   .welcome-mark :is(.welcome-mark-outline, .welcome-mark-folds) { animation: welcome-trace 960ms 70ms var(--ease) both; }
   .welcome-mark-faces { animation: welcome-in 650ms 260ms var(--ease) both; }
+  .welcome-primary:is(:hover, :focus-visible)::before { animation: welcome-sweep 540ms var(--ease) both; }
+  .welcome-orbit-trigger::after, .welcome-topics [data-welcome-topic]::before {
+    transition: opacity 230ms var(--ease), scale 360ms var(--ease);
+  }
+  .welcome-topics [data-welcome-topic] i { transition: scale 270ms var(--ease); }
+  .welcome-chapters button { transition: color 170ms var(--ease); }
+  .welcome-chapters button::before {
+    transition: scale 280ms var(--ease), background-color 200ms var(--ease), border-color 200ms var(--ease);
+  }
+  .welcome-chapters button[aria-current]::after { animation: welcome-chapter-signal 590ms var(--ease) both; }
 
   @supports (animation-timeline: view()) {
     .welcome-step:not(.welcome-hero) .welcome-step-inner {
-      animation: welcome-in linear both;
+      animation: welcome-chapter linear both;
       animation-timeline: view(block);
-      animation-range: entry 1% entry 72%;
+      animation-range: entry 3% entry 66%;
+    }
+    .welcome-step + .welcome-step::before {
+      animation: welcome-rule linear both;
+      animation-timeline: view(block);
+      animation-range: entry 5% cover 30%;
     }
     .welcome-step:not(.welcome-hero) .welcome-step-inner:focus-within { animation: none; }
   }
 }
 
+@media (max-width: 780px) and (prefers-reduced-motion: no-preference), (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .welcome-mark :is(.welcome-mark-outline, .welcome-mark-folds, .welcome-mark-faces) { animation: none; }
+  .welcome-mark-frame { animation: none; }
+  .welcome-mark { animation: welcome-mark-enter 560ms var(--ease) both; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .welcome-play { display: none; }
+  .welcome-play, .welcome-orbit-trigger { display: none; }
 }
 
 @keyframes welcome-rise { from { translate: 0 105%; opacity: .2; } }
 @keyframes welcome-in { from { opacity: .18; translate: 0 16px; } }
+@keyframes welcome-chapter { from { opacity: .64; translate: 0 13px; } }
+@keyframes welcome-chapter-signal {
+  from { opacity: .72; scale: .55; }
+  to { opacity: 0; scale: 1.65; }
+}
+@keyframes welcome-rule { from { opacity: .18; transform: scaleX(.1); } }
+@keyframes welcome-sweep { to { transform: translateX(415%) skewX(-24deg); } }
+@keyframes welcome-mark-enter { from { scale: .68; rotate: -11deg; } }
 @keyframes welcome-frame { from { rotate: -78deg; scale: .66; } }
 @keyframes welcome-trace { from { stroke-dashoffset: 1; opacity: .12; } to { stroke-dashoffset: 0; opacity: 1; } }
