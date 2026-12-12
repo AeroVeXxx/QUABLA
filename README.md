@@ -3,7 +3,7 @@
 QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming. English is the default on your first visit. Use the language selector in the header to switch languages. Your browser remembers your choice. The interface, 489 topics, 510 articles, glossary, reading paths, and formula labels are available in English, Ukrainian, Russian, Simplified Chinese, Japanese, and Spanish.
 
 - **Interactive introduction.** The QUABLA emblem animates whenever the site loads. On your first visit to the homepage, scroll through the four disciplines, a pendulum simulation, the topic map, and the olympiad archive. Open `#/welcome` to replay the full introduction.
-- **Knowledge map and topic tree.** Pan and zoom the map, then hover over or tap a node to see related topics. Select a related label to reveal its connections in the current view.
+- **Knowledge map and topic tree.** Pan and zoom the map, then hover over or tap a node to see a pulse follow its strongest links. Select a related label to explore its connections in the current view.
 - **Olympiad training.** Gold trophies mark Olympiad topics when you zoom in, focus a topic, or use an Olympiad filter. Under **Olympiads**, select **Mathematics**, **Physics**, or both. You can combine these selections with other disciplines and section filters. Lessons with worked solutions cover geometry, algebra, number theory, combinatorics, and all nine physics sections.
 - **Foundations and advanced lessons.** Follow the mechanics and geometry reading paths from motion graphs and right triangles to small oscillations and spherical geometry. In these lessons, change the parameters of a worked example to update the diagram and calculation together. Practice problems include their own diagrams and solutions.
 - **Articles and reference material.** Explore KaTeX formulas, illustrations, a glossary, cross-disciplinary reading paths, further reading, and practice problems.
@@ -61,7 +61,7 @@ python -m pip install lxml
 python .\scripts\import-problems.py "C:\path\to\Олимпиадные задачи.xlsx"
 ```
 
-The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, a searchable index, and the counts shown in the introduction. Keep the generated directory with your local site. It is excluded from Git because the workbook includes material intended for personal study. **Problems → All problems** lists the workbook and open problem collection together, with overlapping records counted once. [Open the local problem archive](http://localhost:8080/#/problems)
+The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, a searchable index, and the counts shown in the introduction. Git excludes the generated directory. The GitHub Pages workflow takes the exported archive from a separate release asset. **Problems → All problems** lists the workbook and open problem collection together, with overlapping records counted once. [Open the local problem archive](http://localhost:8080/#/problems)
 
 Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate uses a base rating and available round, grade, and problem order. Each card lists its base rating in the details. Training collections show the publication year.
 
@@ -76,12 +76,21 @@ The site previews these original pages locally. For entries with linked original
 
 ## GitHub Pages
 
-1. Open **Settings → Pages** in the repository.
-2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
-3. Select the `main` branch and the `/(root)` folder containing `index.html`, then click **Save**.
-4. After deployment, open the site URL shown on the **Pages** settings page.
+The GitHub Actions workflow publishes the full problem archive alongside the website. A deployment from `main` alone contains the 1,000 problems in `content/problem-open/`.
 
-GitHub Pages serves the static files from the repository. Use `serve.ps1` for local development on Windows. Fonts and KaTeX are bundled, and `#/` routes work under the repository’s URL path. [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+1. Use the exported `quabla-problem-bank.tar.gz` file, or create it from your existing `content/problem-bank/` directory. Run this from the repository root on Windows.
+
+   ```powershell
+   New-Item -ItemType Directory -Force .\outputs\olympiad-bank | Out-Null
+   tar.exe -czf .\outputs\olympiad-bank\quabla-problem-bank.tar.gz -C content problem-bank
+   ```
+
+2. In **Releases**, create and publish a release tagged `problem-archive`. Attach `quabla-problem-bank.tar.gz` with that exact filename.
+3. Push the project with `.github/workflows/pages.yml`. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
+4. Under **Actions → Publish QUABLA**, select **Run workflow** on `main`. Later pushes to `main` run the workflow automatically.
+5. Open the deployed **Problems** page and select **All problems**. For the current archive, the total is **42,919**.
+
+The build checks the problem index, solution files and referenced figures before deployment. To update the archive, replace the release asset and run **Publish QUABLA** again. [GitHub Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 ## Support service
 

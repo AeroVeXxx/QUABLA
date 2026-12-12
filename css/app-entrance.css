@@ -2,96 +2,297 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .app-entrance:not([hidden]) {
+    --entrance-span: min(87vw, 55svh, 28.5rem);
+    --emblem-size: calc(var(--entrance-span) * .47);
+    --emblem-depth: calc(var(--emblem-size) * .166);
+    --seal-face: #263b5b;
+    --seal-shade: #122239;
+    --seal-rim: #83aee4;
+    --seal-edge: #4d74a6;
+    --seal-shadow: #182a43;
+    --seal-ink: #b9d6ff;
     position: fixed;
     z-index: 18;
     inset: 0;
     display: grid;
     place-items: center;
     isolation: isolate;
+    overflow: clip;
     pointer-events: none;
-    background:
-      radial-gradient(ellipse at 50% 43%, color-mix(in srgb, var(--crest) 17%, var(--bg)), var(--bg) 57%),
-      var(--bg);
-    animation: app-entrance-clear 820ms ease both;
+    background-color: var(--bg);
+    background-image: radial-gradient(ellipse 62% 55% at 50% 46%,
+      color-mix(in srgb, var(--crest) 17%, var(--bg)), transparent 76%);
+    animation: app-entrance-clear 1160ms linear both;
+  }
+
+  :root[data-theme="light"] .app-entrance {
+    --seal-face: #f5f9ff;
+    --seal-shade: #c7d9f6;
+    --seal-rim: #829fd3;
+    --seal-edge: #acbfe4;
+    --seal-shadow: #5876ac;
+    --seal-ink: #3a5f9e;
   }
 
   .app-entrance-seal {
     position: relative;
     display: grid;
     justify-items: center;
-    width: min(84vw, 17rem);
-    padding-top: 1.35rem;
-    animation: app-entrance-seal 820ms var(--ease) both;
+    inline-size: var(--entrance-span);
   }
 
-  .app-entrance-orbits {
+  .app-entrance-seal::before {
+    content: "";
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    overflow: visible;
-    animation: app-entrance-orbits 760ms cubic-bezier(.24,.68,.26,1) both;
+    z-index: -1;
+    inset: 60% 11% auto;
+    block-size: calc(var(--entrance-span) * .20);
+    background: radial-gradient(ellipse, color-mix(in srgb, var(--crest) 21%, transparent), transparent 68%);
+    animation: app-entrance-reflection 960ms var(--ease) both;
   }
 
-  .app-entrance-orbits circle { fill: currentColor; }
-  .app-entrance-orbits ellipse { fill: none; stroke: currentColor; stroke-width: 1.15; opacity: .56; }
-  .app-entrance-orbits .app-entrance-math { color: var(--math); }
-  .app-entrance-orbits .app-entrance-physics { color: var(--physics); }
-  .app-entrance-orbits .app-entrance-program { color: var(--program); }
-  .app-entrance-orbits .app-entrance-cs { color: var(--cs); }
+  .app-entrance-stage {
+    position: relative;
+    inline-size: 100%;
+    aspect-ratio: 1.22;
+    perspective: calc(var(--entrance-span) * 1.78);
+  }
+
+  .app-entrance-space {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    animation: app-entrance-camera 1160ms var(--ease) both;
+  }
+
+  .app-entrance-emblem, .app-entrance-orbit, .app-entrance-edge {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+  }
+
+  .app-entrance-emblem {
+    --seal-shape: polygon(50% 7%, 87.24% 28.5%, 87.24% 71.5%, 50% 93%, 12.76% 71.5%, 12.76% 28.5%);
+    inline-size: var(--emblem-size);
+    aspect-ratio: 1;
+    transform-style: preserve-3d;
+    animation: app-entrance-turn 1100ms cubic-bezier(.25,.68,.27,1) both;
+  }
+
+  .app-entrance-plate {
+    position: absolute;
+    inset: 0;
+    clip-path: var(--seal-shape);
+    backface-visibility: hidden;
+  }
+
+  .app-entrance-front {
+    display: grid;
+    place-items: center;
+    transform: translateZ(calc(var(--emblem-depth) * .5));
+    background: linear-gradient(142deg, var(--ink), var(--seal-rim) 46%, var(--seal-shadow));
+  }
+
+  .app-entrance-front::before, .app-entrance-front::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .app-entrance-front::before {
+    inset: 1.15%;
+    clip-path: var(--seal-shape);
+    background: linear-gradient(145deg, var(--seal-face), var(--seal-shade) 91%);
+  }
+
+  .app-entrance-front::after {
+    inset: 0 auto 0 -34%;
+    inline-size: 27%;
+    background: linear-gradient(100deg, transparent,
+      color-mix(in srgb, white 24%, transparent), transparent);
+    animation: app-entrance-glint 570ms 230ms var(--ease) both;
+  }
 
   .app-entrance-mark {
-    width: clamp(4.8rem, 14vw, 6.5rem);
-    color: var(--brand);
-    margin-top: 1.2rem;
-    animation: app-entrance-mark 640ms var(--ease) both;
+    position: relative;
+    inline-size: 78%;
+    color: var(--seal-ink);
   }
 
-  .app-entrance-frame {
-    transform-origin: 19.4px 20px;
-    animation: app-entrance-frame 650ms cubic-bezier(.22,.75,.29,1) both;
+  .app-entrance-letter { color: var(--ink); }
+
+  .app-entrance-back {
+    transform: translateZ(calc(var(--emblem-depth) * -.5)) rotateY(180deg);
+    background: var(--seal-shadow);
   }
+
+  .app-entrance-edge {
+    inline-size: calc(var(--emblem-size) * .431);
+    block-size: var(--emblem-depth);
+    backface-visibility: hidden;
+    transform: rotateZ(var(--edge-angle)) translateY(calc(var(--emblem-size) * -.3724)) rotateX(90deg);
+    background: linear-gradient(var(--seal-shadow),
+      color-mix(in srgb, var(--seal-edge) var(--edge-light), var(--seal-shadow)));
+  }
+
+  .app-entrance-orbit {
+    inline-size: calc(var(--entrance-span) * var(--orbit-span));
+    aspect-ratio: 1;
+    color: var(--orbit-color);
+    transform-style: preserve-3d;
+    animation: app-entrance-plane 1120ms var(--ease) both;
+  }
+
+  .app-entrance-math {
+    --orbit-color: var(--math);
+    --orbit-span: .96;
+    --orbit-heading: -28deg;
+    --orbit-tilt: 63deg;
+    --orbit-phase: -64deg;
+    --orbit-travel: 175deg;
+  }
+
+  .app-entrance-physics {
+    --orbit-color: var(--physics);
+    --orbit-span: .88;
+    --orbit-heading: 38deg;
+    --orbit-tilt: 55deg;
+    --orbit-phase: 115deg;
+    --orbit-travel: -185deg;
+    --orbit-tail: -1;
+  }
+
+  .app-entrance-program {
+    --orbit-color: var(--program);
+    --orbit-span: .76;
+    --orbit-heading: 95deg;
+    --orbit-tilt: 69deg;
+    --orbit-phase: -134deg;
+    --orbit-travel: 155deg;
+  }
+
+  .app-entrance-cs {
+    --orbit-color: var(--cs);
+    --orbit-span: 1;
+    --orbit-heading: 7deg;
+    --orbit-tilt: 77deg;
+    --orbit-phase: 48deg;
+    --orbit-travel: -149deg;
+    --orbit-tail: -1;
+  }
+
+  .app-entrance-orbit::before, .app-entrance-travel, .app-entrance-travel::before {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+  }
+
+  .app-entrance-orbit::before {
+    content: "";
+    border: 1px solid currentColor;
+    opacity: .49;
+  }
+
+  .app-entrance-travel {
+    transform-style: preserve-3d;
+    animation: app-entrance-travel 1120ms linear both;
+  }
+
+  @supports (mask-image: radial-gradient(black, transparent)) {
+    .app-entrance-travel::before {
+      content: "";
+      background: conic-gradient(transparent 0deg 307deg, currentColor 360deg);
+      mask-image: radial-gradient(farthest-side, transparent calc(100% - 2.4px), #000 calc(100% - 1.15px), transparent 100%);
+      scale: var(--orbit-tail, 1) 1;
+    }
+  }
+
+  .app-entrance-bead {
+    position: absolute;
+    top: .65px;
+    left: 50%;
+    translate: -50% -50%;
+    inline-size: clamp(5px, 1.38vw, 7px);
+    aspect-ratio: 1;
+    transform-style: preserve-3d;
+    box-shadow: 0 0 6px currentColor;
+  }
+
+  .app-entrance-bead, .app-entrance-bead::before, .app-entrance-bead::after {
+    border-radius: 50%;
+    background: radial-gradient(circle at 31% 27%, color-mix(in srgb, white 75%, currentColor), currentColor 69%);
+  }
+
+  .app-entrance-bead::before, .app-entrance-bead::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .app-entrance-bead::before { transform: rotateX(90deg); }
+  .app-entrance-bead::after { transform: rotateY(90deg); }
 
   .app-entrance-word {
-    position: relative;
     display: block;
-    overflow: hidden;
-    margin-top: 2.25rem;
+    overflow: clip;
+    padding: .1em .18em .16em;
+    margin-top: clamp(8px, 2.1vh, 18px);
     color: var(--ink);
   }
 
   .app-entrance-word > span {
     display: block;
-    animation: app-entrance-word 430ms 105ms var(--ease) both;
+    animation: app-entrance-word 400ms 345ms var(--ease) both;
   }
 
   @keyframes app-entrance-clear {
-    0%, 56% { opacity: 1; }
+    0%, 73% { opacity: 1; }
+    99% { opacity: 0; }
     to { opacity: 0; visibility: hidden; }
   }
-  @keyframes app-entrance-seal {
-    0% { transform: translateY(4px) scale(.96); }
-    59% { transform: translateY(0) scale(1); }
-    to { transform: translateY(-9px) scale(1.06); }
-  }
-  @keyframes app-entrance-orbits {
-    from { opacity: 0; transform: rotate(-30deg) scale(.65); }
-    46% { opacity: .9; }
-    to { opacity: .66; transform: rotate(16deg) scale(1.05); }
-  }
-  @keyframes app-entrance-mark {
-    from { opacity: 0; transform: scale(.64); }
-    50%, to { opacity: 1; }
-  }
-  @keyframes app-entrance-frame {
-    from { transform: rotate(-64deg) scale(.74); }
-    to { transform: rotate(0) scale(1); }
-  }
-  @keyframes app-entrance-word {
-    from { opacity: 0; transform: translateY(90%); }
-  }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .app-entrance { display: none; }
+  @keyframes app-entrance-camera {
+    from { transform: translate3d(0, 12px, -110px) rotateX(21deg) rotateY(-24deg) rotateZ(-18deg); }
+    53% { transform: translateZ(0) rotateX(-8deg) rotateY(9deg) rotateZ(3deg); }
+    to { transform: translateZ(28px) rotateX(0) rotateY(0) rotateZ(0); }
+  }
+
+  @keyframes app-entrance-turn {
+    from { transform: rotateX(-5deg) rotateY(-42deg) rotateZ(8deg) scale(.79); }
+    46% { transform: rotateX(13deg) rotateY(23deg) rotateZ(-7deg) scale(1); }
+    77% { transform: rotateX(-2deg) rotateY(-7deg) rotateZ(0) scale(1); }
+    to { transform: rotateX(0) rotateY(0) rotateZ(0) scale(1); }
+  }
+
+  @keyframes app-entrance-plane {
+    from {
+      transform: rotateZ(calc(var(--orbit-heading) - 22deg)) rotateX(calc(var(--orbit-tilt) + 12deg)) scale(.68);
+    }
+    59% {
+      transform: rotateZ(var(--orbit-heading)) rotateX(var(--orbit-tilt)) scale(1.03);
+    }
+    to {
+      transform: rotateZ(calc(var(--orbit-heading) + 12deg)) rotateX(calc(var(--orbit-tilt) - 10deg)) scale(1);
+    }
+  }
+
+  @keyframes app-entrance-travel {
+    from { transform: rotate(var(--orbit-phase)); }
+    to { transform: rotate(calc(var(--orbit-phase) + var(--orbit-travel))); }
+  }
+
+  @keyframes app-entrance-glint {
+    from { transform: translateX(0) skewX(-16deg); opacity: 0; }
+    19%, 64% { opacity: .78; }
+    to { transform: translateX(570%) skewX(-16deg); opacity: 0; }
+  }
+
+  @keyframes app-entrance-word {
+    from { opacity: 0; translate: 0 .93em; }
+  }
+
+  @keyframes app-entrance-reflection {
+    from { opacity: .18; scale: .67; }
+    65%, to { opacity: .9; scale: 1; }
+  }
 }

@@ -1,9 +1,9 @@
 .welcome {
-  --welcome-ground: #0e172d;
-  --welcome-halo: #233d76;
-  --welcome-ink: #f1f4ff;
-  --welcome-copy: #c0cce9;
-  --welcome-rule: #344362;
+  --welcome-ground: var(--bg);
+  --welcome-halo: var(--map-night-halo);
+  --welcome-ink: var(--ink);
+  --welcome-copy: var(--muted);
+  --welcome-rule: var(--hair);
   --welcome-height: max(510px, calc(100svh - var(--header) - var(--dock-space)));
   background: var(--welcome-ground);
   color: var(--welcome-ink);

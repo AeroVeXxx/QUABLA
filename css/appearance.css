@@ -96,6 +96,28 @@
   --floating-line: color-mix(in srgb, var(--hair) 80%, var(--crest));
 }
 
+.map-atmosphere {
+  background:
+    radial-gradient(ellipse 88% 108% at 62% 0%, var(--map-night-halo), transparent 72%),
+    var(--map-night);
+}
+
+:root:not([data-theme="light"]) .map-header {
+  background: var(--alt);
+}
+
+:root:not([data-theme="light"]) .map-page :is(.map-tools, .minimap, .map-panel, .topic-remaining, .map-canvas-tools) {
+  --floating-surface: color-mix(in srgb, var(--surface) 94%, var(--map-night));
+  backdrop-filter: none;
+}
+
+:root:not([data-theme="light"]) .map-topic-label-text {
+  color: var(--ink);
+  text-shadow: 0 1px 1px var(--map-night), 0 0 6px var(--map-night);
+}
+
+:root:not([data-theme="light"]) .map-topic-label[data-secondary] .map-topic-label-text { color: var(--muted); }
+
 .knowledge-lane {
   --branch-line: color-mix(in srgb, var(--accent, var(--crest)) 32%, var(--hair));
 }

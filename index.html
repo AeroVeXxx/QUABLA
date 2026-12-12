@@ -1,28 +1,29 @@
 <!doctype html> <html lang=en> <head> <meta charset=utf-8> <meta name=viewport content="width=device-width,initial-scale=1"> <meta name=description content="QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming."> <meta name="quabla-support-api" content="https://worthy-trust-production-4cea7f10.up.railway.app/api/support/"><title>QUABLA</title> <script>try{const{theme:theme,language:language}=JSON.parse(localStorage.getItem("fractal.library.v1"))?.prefs??{};const root=document.documentElement;root.dataset.theme=theme==="dark"||theme==="system"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(["uk","en","ru","zh-Hans","ja","es"].includes(language))root.lang=language}catch{document.documentElement.dataset.theme="light"}</script> <link id=favicon rel=icon type=image/svg+xml href=assets/branding/mark-paper.svg> <link rel=preload href=assets/fonts/manrope-latin-dIRggexSg.woff2 as=font type=font/woff2 crossorigin> <link rel=stylesheet href=vendor/katex/katex.min.css> <link rel=stylesheet href=css/fonts.css> <link rel=stylesheet href=css/base.css> <link rel=stylesheet href=css/pages.css> <link rel=stylesheet href=css/reader.css> <link rel=stylesheet href=css/explore.css> <link rel=stylesheet href=css/labs.css> <link rel=stylesheet href=css/index.css> <link rel=stylesheet href=css/tree.css> <link rel=stylesheet href=css/reading.css> <link rel=stylesheet href=css/icon-motion.css> <link rel=stylesheet href=css/problems.css> <link rel=stylesheet href=css/appearance.css><link rel=stylesheet href=css/support.css> <link rel="stylesheet" href="css/site-intro.css"> <link rel="stylesheet" href="css/app-entrance.css"> <script defer=defer src=vendor/katex/katex.min.js></script> <script type=module src=js/app.js></script> </head> <body> <a class=skip href=#main id=skip hidden>Перейти до вмісту</a> <div id=shell> <aside id=sidebar class=sidebar role=dialog aria-modal=true aria-label="Меню QUABLA" aria-hidden=true inert></aside> <button type=button class=scrim aria-label="Закрити меню" data-action=nav tabindex=-1></button> <div class=workspace> <header id=topbar class=topbar></header> <main id=main tabindex=-1><div class=initial role=status><p>Opening QUABLA…</p></div></main> <nav id=mobile-nav class=mobile-nav aria-label="Головні розділи"></nav> </div> </div>
 <div class="app-entrance" aria-hidden="true" hidden>
   <div class="app-entrance-seal">
-    <svg class="app-entrance-orbits" viewBox="0 0 240 186" focusable="false">
-      <g class="app-entrance-math" transform="rotate(-32 120 93)">
-        <ellipse cx="120" cy="93" rx="101" ry="35"/>
-        <circle cx="221" cy="93" r="2.8"/>
-      </g>
-      <g class="app-entrance-physics" transform="rotate(31 120 93)">
-        <ellipse cx="120" cy="93" rx="94" ry="36"/>
-        <circle cx="26" cy="93" r="2.6"/>
-      </g>
-      <g class="app-entrance-program" transform="rotate(84 120 93)">
-        <ellipse cx="120" cy="93" rx="86" ry="33"/>
-        <circle cx="206" cy="93" r="2.7"/>
-      </g>
-      <g class="app-entrance-cs" transform="rotate(3 120 93)">
-        <ellipse cx="120" cy="93" rx="108" ry="23"/>
-        <circle cx="12" cy="93" r="2.4"/>
-      </g>
-    </svg>
-    <svg class="app-entrance-mark" viewBox="0 0 40 40" focusable="false">
-      <use class="app-entrance-frame" href="assets/branding/mark.svg#quabla-frame"/>
-      <use href="assets/branding/mark.svg#quabla-letter"/>
-    </svg>
+    <div class="app-entrance-stage">
+      <div class="app-entrance-space">
+        <div class="app-entrance-orbit app-entrance-math"><span class="app-entrance-travel"><i class="app-entrance-bead"></i></span></div>
+        <div class="app-entrance-orbit app-entrance-physics"><span class="app-entrance-travel"><i class="app-entrance-bead"></i></span></div>
+        <div class="app-entrance-orbit app-entrance-program"><span class="app-entrance-travel"><i class="app-entrance-bead"></i></span></div>
+        <div class="app-entrance-orbit app-entrance-cs"><span class="app-entrance-travel"><i class="app-entrance-bead"></i></span></div>
+        <div class="app-entrance-emblem">
+          <span class="app-entrance-edge" style="--edge-angle:30deg;--edge-light:85%"></span>
+          <span class="app-entrance-edge" style="--edge-angle:90deg;--edge-light:55%"></span>
+          <span class="app-entrance-edge" style="--edge-angle:150deg;--edge-light:25%"></span>
+          <span class="app-entrance-edge" style="--edge-angle:210deg;--edge-light:34%"></span>
+          <span class="app-entrance-edge" style="--edge-angle:270deg;--edge-light:63%"></span>
+          <span class="app-entrance-edge" style="--edge-angle:330deg;--edge-light:100%"></span>
+          <span class="app-entrance-plate app-entrance-back"></span>
+          <span class="app-entrance-plate app-entrance-front">
+            <svg class="app-entrance-mark" viewBox="0 0 40 40" focusable="false">
+              <use href="assets/branding/mark.svg#quabla-frame"/>
+              <use class="app-entrance-letter" href="assets/branding/mark.svg#quabla-letter"/>
+            </svg>
+          </span>
+        </div>
+      </div>
+    </div>
     <strong class="app-entrance-word"><span>QUABLA</span></strong>
   </div>
 </div>
@@ -50,7 +51,7 @@
     const listeners = new AbortController();
     const immediate = { capture: true, passive: true, signal: listeners.signal };
     entrance.hidden = false;
-    const fallback = setTimeout(dismiss, 1100);
+    const fallback = setTimeout(dismiss, 1450);
     function dismiss() {
       clearTimeout(fallback);
       listeners.abort();

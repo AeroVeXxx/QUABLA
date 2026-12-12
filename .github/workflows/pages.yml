@@ -1,0 +1,49 @@
+name: Publish QUABLA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: read
+
+concurrency:
+  group: quabla-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Download the full problem bank
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download problem-archive --repo "$GITHUB_REPOSITORY" \
+            --pattern quabla-problem-bank.tar.gz --dir "$RUNNER_TEMP"
+      - name: Build and verify the site
+        run: |
+          python scripts/build-pages.py "$RUNNER_TEMP/quabla-problem-bank.tar.gz" "$RUNNER_TEMP/quabla-pages"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/quabla-pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
