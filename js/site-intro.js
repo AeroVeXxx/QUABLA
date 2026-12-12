@@ -1,255 +1,293 @@
-(() => {
-  const turn = 2 * Math.PI;
-  const flightDuration = 340;
-  const orbits = [
-    { subject: "math", radius: 1, tilt: .82, roll: -.19, speed: 3.7 },
-    { subject: "physics", radius: .87, tilt: 1.6, roll: .64, speed: -3.9 },
-    { subject: "cs", radius: .95, tilt: .2, roll: .09, speed: 3.15 },
-    { subject: "program", radius: .8, tilt: -.66, roll: -.46, speed: -3.45 },
-  ];
-  const clamp = value => Math.min(1, Math.max(0, value));
-  const mix = (from, to, fraction) => from + (to - from) * fraction;
+import { byId, disciplines } from "./data.js";
+import { footer } from "./home.js";
+import { getInterfaceLanguage } from "./interface-language.js";
+import { labLink } from "./lab-links.js";
+import { loadOpenProblemCatalog } from "./open-problem-catalog.js";
+import { articleLink, equation, escape, icon } from "./ui.js";
+import { createWelcomeScene, flyIntoMap, welcomeDisciplineCounts, welcomeTopics } from "./welcome-scene.js";
 
-  function makeOrbitScene(intro) {
-    const below = intro.querySelector(".site-intro-orbits");
-    const above = intro.querySelector(".site-intro-points");
-    const emblem = intro.querySelector(".site-intro-emblem");
-    const back = below.getContext("2d");
-    const front = above.getContext("2d");
-    if (!front || !back) return null;
-    let center, size, started, frame, flight, finished;
-    const ringSteps = 64;
-    const unitCircle = Array.from({ length: ringSteps + 1 }, (_, index) => {
-      const angle = index / ringSteps * turn;
-      return [Math.cos(angle), Math.sin(angle)];
-    });
-    const style = getComputedStyle(intro);
-    const rings = new Map(orbits.map(orbit => [orbit.subject, {
-      ...orbit,
-      color: style.getPropertyValue(`--${orbit.subject}`).trim(),
-    }]));
+const mapLink = () => `<a class="welcome-primary" href="#/map">Відкрити карту${icon("arrow")}</a>`;
+const collectionLink = "#/problems?collection=open";
+const downArrow = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-5-5 5 5 5-5"/></svg>';
+const limit = value => Math.max(0, Math.min(1, value));
+const numberSlot = name => `<span data-welcome-number="${name}" data-original-language>—</span>`;
+const pendulumEquation = String.raw`\frac{\mathrm{d}^{2}\theta}{\mathrm{d}t^{2}}+\frac{g}{\ell}\sin\theta=0`;
 
-    function fit() {
-      const rect = intro.getBoundingClientRect();
-      const bounds = emblem.getBoundingClientRect();
-      const resolution = Math.min(devicePixelRatio || 1, 2);
-      center = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
-      size = bounds.width * .365;
-      for (const canvas of [below, above]) {
-        canvas.width = Math.round(rect.width * resolution);
-        canvas.height = Math.round(rect.height * resolution);
-        canvas.getContext("2d").setTransform(resolution, 0, 0, resolution, 0, 0);
-      }
-    }
+function welcomeMarkup() {
+  const key = disciplines.map(({ id, title }) =>
+    `<li style="--subject:var(--${id})"><i aria-hidden="true"></i><span>${escape(title)}</span></li>`).join("");
+  const subjects = disciplines.map(({ id, title }, index) =>
+    `<li><a style="--subject:var(--${id})" data-welcome-field="${index}" href="#/discipline/${id}"><i aria-hidden="true"></i><span>${escape(title)}</span><b>${numberSlot(id)}</b>${icon("arrow")}</a></li>`).join("");
+  const topics = welcomeTopics.map(({ id, label }) =>
+    `<li><a style="--subject:var(--${byId[id].discipline})" href="${articleLink(id)}"><i aria-hidden="true"></i><span>${escape(label)}</span>${icon("arrow")}</a></li>`).join("");
 
-    function project(ring, elapsed) {
-      const opening = 1 - (1 - clamp(elapsed / 930)) ** 2;
-      const tilt = ring.tilt + opening * .42;
-      const yaw = -1.12 + opening * 2.42;
-      const roll = ring.roll - .22 + opening * .44;
-      const sinTilt = Math.sin(tilt), cosTilt = Math.cos(tilt);
-      const sinYaw = Math.sin(yaw), cosYaw = Math.cos(yaw);
-      const sinRoll = Math.sin(roll), cosRoll = Math.cos(roll);
-      const radius = size * ring.radius * mix(.74, 1, opening);
-      return (cos, sin) => {
-        const x = radius * cos;
-        const y = radius * sin * cosTilt;
-        const z = radius * sin * sinTilt;
-        const yawX = x * cosYaw + z * sinYaw;
-        const depth = z * cosYaw - x * sinYaw;
-        const scale = 1 / (1 - depth / (size * 4.8));
-        return {
-          x: center.x + (yawX * cosRoll - y * sinRoll) * scale,
-          y: center.y + (yawX * sinRoll + y * cosRoll) * scale,
-          depth,
-          scale,
-        };
-      };
-    }
+  return `<div class="welcome">
+    <div class="welcome-story">
+      <div class="welcome-copy">
+        <section class="welcome-step welcome-hero" aria-labelledby="welcome-title">
+          <div class="welcome-step-inner">
+            <h1 id="welcome-title"><span><span>Ідеї</span></span> <span><span>пов’язані.</span></span></h1>
+            <p>Математика, фізика, інформатика й програмування на одній карті.</p>
+            <div class="welcome-actions">
+              ${mapLink()}
+              <button class="welcome-next" type="button" aria-controls="welcome-disciplines">${downArrow}<span>Побачити зв’язки</span></button>
+            </div>
+            <dl class="welcome-metrics" aria-label="QUABLA у цифрах">
+              <div><dt>Теми на карті</dt><dd>${numberSlot("topics")}</dd></div>
+              <div><dt>Дисципліни</dt><dd>${numberSlot("disciplines")}</dd></div>
+              <div><dt>Задачі у відкритій добірці</dt><dd>${numberSlot("problems")}</dd></div>
+            </dl>
+          </div>
+        </section>
+        <section class="welcome-step" id="welcome-disciplines" aria-labelledby="welcome-disciplines-title">
+          <div class="welcome-step-inner">
+            <h2 id="welcome-disciplines-title" tabindex="-1">Чотири дисципліни.</h2>
+            <p>Теми за дисциплінами</p>
+            <ul class="welcome-topics welcome-subjects">${subjects}</ul>
+          </div>
+        </section>
+        <section class="welcome-step" id="welcome-pendulum" aria-labelledby="welcome-pendulum-title">
+          <div class="welcome-step-inner">
+            <h2 id="welcome-pendulum-title">Рух стає моделлю.</h2>
+            <p>Кут і кутова швидкість описують стан маятника. Рівняння передбачає його рух, а числовий метод відтворює цей рух у браузері.</p>
+            <figure class="welcome-formula">
+              <figcaption>Маятник без тертя</figcaption>
+              ${equation(pendulumEquation, true)}
+              <dl class="welcome-symbols">
+                <div><dt>${equation("\\theta")}</dt><dd>Кут від вертикалі</dd></div>
+                <div><dt>${equation("\\omega=\\dot{\\theta}")}</dt><dd>Кутова швидкість</dd></div>
+                <div><dt>${equation("\\ell")}</dt><dd>Довжина маятника</dd></div>
+                <div><dt>${equation("g")}</dt><dd>Прискорення вільного падіння</dd></div>
+              </dl>
+            </figure>
+            <div class="welcome-actions"><a class="welcome-primary" href="${labLink("pendulum")}">Дослідити маятник${icon("arrow")}</a></div>
+          </div>
+        </section>
+        <section class="welcome-step" aria-labelledby="welcome-map-title">
+          <div class="welcome-step-inner">
+            <h2 id="welcome-map-title">Одна тема веде до іншої.</h2>
+            <p>Кожна точка на схемі відповідає темі з карти. Виділений маршрут поєднує фазовий простір, маятник та інтегратор Верле.</p>
+            <ul class="welcome-topics">${topics}</ul>
+            <div class="welcome-actions">${mapLink()}</div>
+          </div>
+        </section>
+        <section class="welcome-step welcome-final" aria-labelledby="welcome-problems-title">
+          <div class="welcome-step-inner">
+            <h2 id="welcome-problems-title">Від теорії до задач.</h2>
+            <p>Обирайте олімпіадні задачі за темою, роком і складністю. У картках є джерела, умови й доступні розв’язки.</p>
+            <ul class="welcome-topics welcome-subjects">
+              <li><a style="--subject:var(--math)" href="${collectionLink}&amp;subject=mathematics"><i aria-hidden="true"></i><span>Математика</span><b>${numberSlot("mathProblems")}</b>${icon("arrow")}</a></li>
+              <li><a style="--subject:var(--physics)" href="${collectionLink}&amp;subject=physics"><i aria-hidden="true"></i><span>Фізика</span><b>${numberSlot("physicsProblems")}</b>${icon("arrow")}</a></li>
+            </ul>
+            <div class="welcome-actions"><a class="welcome-primary" href="${collectionLink}">Відкрити задачі${icon("arrow")}</a></div>
+          </div>
+        </section>
+      </div>
+      <figure class="welcome-visual">
+        <div class="welcome-plate" aria-hidden="true">
+          <canvas class="welcome-canvas"></canvas>
+          <svg class="welcome-mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <g class="welcome-mark-frame">
+              <use class="welcome-mark-faces" href="assets/branding/mark.svg#quabla-faces"/>
+              <use class="welcome-mark-outline" href="assets/branding/mark.svg#quabla-outline"/>
+              <use class="welcome-mark-folds" href="assets/branding/mark.svg#quabla-folds"/>
+            </g>
+            <g class="welcome-mark-letter">
+              <use class="welcome-mark-outline" href="assets/branding/mark.svg#quabla-q-ring"/>
+              <use class="welcome-mark-outline" href="assets/branding/mark.svg#quabla-q-tail"/>
+            </g>
+          </svg>
+          <canvas class="welcome-canvas welcome-front"></canvas>
+        </div>
+        <figcaption class="welcome-caption">
+          <ul>${key}</ul>
+          <button class="welcome-play" type="button" aria-label="Автоматичний рух" aria-pressed="true" title="Автоматичний рух">${icon("pause")}</button>
+        </figcaption>
+      </figure>
+    </div>
+    <div class="welcome-footer">${footer()}</div>
+  </div>`;
+}
 
-    function dot(context, x, y, radius, color, opacity) {
-      context.globalAlpha = opacity;
-      context.fillStyle = color;
-      context.beginPath();
-      context.arc(x, y, radius, 0, turn);
-      context.fill();
-    }
-
-    function paintOrbits(elapsed, opacity) {
-      const reveal = clamp(elapsed / 340);
-      for (const [index, ring] of [...rings.values()].entries()) {
-        const pointAt = project(ring, elapsed);
-        const phase = index * 1.65 + elapsed / 1000 * ring.speed;
-        const path = unitCircle.map(([cos, sin]) => pointAt(cos, sin));
-        for (let i = 0; i < ringSteps; i++) {
-          const from = path[i], to = path[i + 1];
-          const near = (from.depth + to.depth) / 2 > 0;
-          const ctx = near ? front : back;
-          const wave = (Math.cos(i / ringSteps * turn - phase) + 1) / 2;
-          ctx.strokeStyle = ring.color;
-          ctx.lineWidth = (near ? 1.1 : .8) + wave ** 5 * from.scale * 1.65;
-          ctx.globalAlpha = (near ? .32 + wave ** 4 * .54 : .16 + wave ** 4 * .4) * reveal * opacity;
-          ctx.beginPath();
-          ctx.moveTo(from.x, from.y);
-          ctx.lineTo(to.x, to.y);
-          ctx.stroke();
-        }
-        for (let bead = 0; bead < 11; bead++) {
-          const angle = phase + (bead - 3) * turn / 11;
-          const point = pointAt(Math.cos(angle), Math.sin(angle));
-          const lead = bead === 3;
-          const ctx = point.depth > 0 ? front : back;
-          if (lead) dot(ctx, point.x, point.y, 6.5 * point.scale, ring.color, .13 * reveal * opacity);
-          dot(ctx, point.x, point.y, (lead ? 3.2 : 1.35) * point.scale, ring.color,
-            (point.depth > 0 ? .97 : .56) * reveal * opacity);
-        }
-      }
-    }
-
-    function paintFlight(elapsed) {
-      front.globalAlpha = mix(.22, .93, 1 - (1 - clamp(elapsed / flightDuration)) ** 2.6);
-      for (const [color, points] of flight.points) {
-        front.fillStyle = color;
-        front.beginPath();
-        for (const { from, target, curvature, delay } of points) {
-          const fraction = clamp((elapsed - delay) / (flightDuration - delay));
-          const eased = 1 - (1 - fraction) ** 2.2;
-          const curl = Math.sin(Math.PI * fraction) * curvature;
-          const x = mix(from.x, target.x, eased) - (from.y - center.y) * curl;
-          const y = mix(from.y, target.y, eased) + (from.x - center.x) * curl;
-          const radius = mix(1.15 * from.scale, target.radius, eased);
-          front.moveTo(x + radius, y);
-          front.arc(x, y, radius, 0, turn);
-        }
-        front.fill();
-      }
-    }
-
-    function draw(now) {
-      back.clearRect(0, 0, innerWidth, innerHeight);
-      front.clearRect(0, 0, innerWidth, innerHeight);
-      const elapsed = now - started;
-      if (flight) {
-        const moving = now - flight.started;
-        const remaining = 1 - clamp(moving / 145);
-        if (remaining) paintOrbits(flight.started - started, remaining);
-        paintFlight(moving);
-        if (moving >= flightDuration) {
-          finished();
-          return;
-        }
-      } else {
-        paintOrbits(elapsed, 1);
-      }
-      frame = requestAnimationFrame(draw);
-    }
-
-    return {
-      start() {
-        fit();
-        started = performance.now();
-        frame = requestAnimationFrame(draw);
-      },
-      fit,
-      fly(targets, onFinish) {
-        const now = performance.now();
-        const projections = new Map([...rings].map(([key, ring]) => [key, project(ring, now - started)]));
-        const points = new Map([...rings.values()].map(ring => [ring.color, []]));
-        for (const target of targets) {
-          const ring = rings.get(target.subject);
-          const angle = Math.atan2(target.y - center.y, target.x - center.x);
-          const from = projections.get(target.subject)(Math.cos(angle), Math.sin(angle));
-          points.get(ring.color).push({
-            from, target, curvature: Math.sign(ring.speed) * .31,
-            delay: Math.min(55, Math.hypot(target.x - center.x, target.y - center.y) * .105),
-          });
-        }
-        flight = { points, started: now };
-        finished = onFinish;
-      },
-      stop() {
-        cancelAnimationFrame(frame);
-        below.width = above.width = 0;
-        below.height = above.height = 0;
-      },
-    };
-  }
-
-  const loading = {
-    uk: "Відкриваємо QUABLA…",
-    en: "Opening QUABLA…",
-    ru: "Открываем QUABLA…",
-    "zh-Hans": "正在打开 QUABLA…",
-    ja: "QUABLA を開いています…",
-    es: "Abriendo QUABLA…",
-  };
-  const viaFile = location.protocol === "file:";
-  document.querySelector(".initial p").textContent = viaFile
-    ? "Serve QUABLA over HTTP. See README.md for instructions."
-    : loading[document.documentElement.lang] ?? loading.en;
-
-  const motion = matchMedia("(prefers-reduced-motion: no-preference)");
-  if (viaFile || !motion.matches || document.hidden) return;
-
-  const intro = document.querySelector(".site-intro");
+export function renderWelcome(main) {
+  main.innerHTML = welcomeMarkup();
+  const story = main.querySelector(".welcome-story");
+  const visual = story.querySelector(".welcome-visual");
+  const plate = visual.querySelector(".welcome-plate");
+  const mark = plate.querySelector(".welcome-mark");
+  const play = visual.querySelector(".welcome-play");
+  const steps = [...story.querySelectorAll(".welcome-step")];
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
-  const earliestReveal = performance.now() + 850;
-  let timer = setTimeout(reveal, 1250);
-  let map, released = false;
-  intro.hidden = false;
-  const scene = makeOrbitScene(intro);
-  scene?.start();
+  const scene = createWelcomeScene(plate.querySelector("canvas"), plate.querySelector(".welcome-front"));
+  const started = performance.now();
+  const pointer = { x: 0, y: 0 };
+  const totals = Object.fromEntries(disciplines.map(({ id }, index) => [id, welcomeDisciplineCounts[index]]));
+  totals.topics = welcomeDisciplineCounts.reduce((sum, count) => sum + count, 0);
+  totals.disciplines = disciplines.length;
+  let geometry, needsLayout = true, frame = 0, last = started;
+  let position, x = 0, y = 0, time = 0;
+  let visible = true, playing = true, selected = -1;
 
-  function releaseMap(landed) {
-    if (released) return;
-    released = true;
-    intro.dispatchEvent(new CustomEvent("quabla:reveal", { detail: { landed } }));
-  }
-
-  function reveal() {
-    if (intro.hasAttribute("data-leaving")) return;
-    const canFly = scene && map?.canvas.isConnected && map.points.length;
-    if (canFly) {
-      intro.setAttribute("data-map-flight", "");
-      intro.style.setProperty("--intro-exit", `${flightDuration}ms`);
-    }
-    intro.setAttribute("data-leaving", "");
-    if (canFly) {
-      scene.fly(map.points, () => dismiss(true));
-      timer = setTimeout(() => dismiss(map.canvas.isConnected), flightDuration + 100);
-    } else {
-      releaseMap(false);
-      timer = setTimeout(dismiss, 300);
+  function updateNumbers() {
+    const number = new Intl.NumberFormat(getInterfaceLanguage());
+    for (const element of story.querySelectorAll("[data-welcome-number]")) {
+      const value = totals[element.dataset.welcomeNumber];
+      if (value !== undefined) element.textContent = number.format(value);
     }
   }
 
-  function dismiss(landed = false) {
-    if (intro.hidden) return;
-    clearTimeout(timer);
-    releaseMap(landed === true);
-    intro.hidden = true;
-    scene?.stop();
-    listeners.abort();
+  function schedule() {
+    if (!frame && visible && !document.hidden) frame = requestAnimationFrame(paint);
   }
 
-  document.addEventListener("quabla:ready", () => {
-    if (intro.hasAttribute("data-leaving")) return;
-    clearTimeout(timer);
-    timer = setTimeout(reveal, Math.max(0, earliestReveal - performance.now()));
-  }, { ...options, once: true });
+  function layout() {
+    const bounds = story.getBoundingClientRect();
+    geometry = {
+      top: window.scrollY + bounds.top,
+      pin: parseFloat(getComputedStyle(visual).top) || 0,
+      stops: steps.map(step => step.getBoundingClientRect().top - bounds.top),
+    };
+    const box = plate.getBoundingClientRect();
+    scene?.resize(box.width, box.height);
+    needsLayout = false;
+  }
 
-  intro.addEventListener("quabla:map-points", event => { map = event.detail; }, options);
-  window.addEventListener("resize", () => {
-    if (intro.hasAttribute("data-leaving")) dismiss();
-    else scene?.fit();
+  function scrollPosition() {
+    const { top, pin, stops } = geometry;
+    const offset = window.scrollY + pin - top;
+    const next = stops.findIndex(stop => stop > offset);
+    if (next < 0) return stops.length - 1;
+    if (next === 0) return 0;
+    return next - 1 + limit((offset - stops[next - 1]) / (stops[next] - stops[next - 1]));
+  }
+
+  function paint(now) {
+    frame = 0;
+    if (needsLayout) layout();
+    const target = scrollPosition();
+    const reduced = motion.matches;
+    const elapsed = now - started;
+    const step = Math.max(0, Math.min(48, now - last));
+    const easing = 1 - Math.exp(-Math.max(16, step) / 82);
+    last = now;
+    if (!reduced && playing) time += step / 1000;
+    const distance = target - (position ?? target);
+    if (reduced) position = Math.round(target);
+    else if (position === undefined || Math.abs(distance) < .002) position = target;
+    else position += distance * easing;
+    x += (pointer.x - x) * easing;
+    y += (pointer.y - y) * easing;
+
+    const opening = reduced ? 1 : 1 - (1 - limit(elapsed / 1400)) ** 2.6;
+    const emblem = 1 - limit((position - .17) / .71);
+    mark.style.opacity = scene ? String(emblem ** 1.55) : "1";
+    mark.style.transform = scene && !reduced ? `rotateY(${x * 14 + position * 33}deg) rotateX(${-y * 12}deg) scale(${.79 + .21 * emblem})` : "";
+    plate.style.setProperty("--welcome-light-x", `${x * 27}px`);
+    plate.style.setProperty("--welcome-light-y", `${y * 23}px`);
+    visual.style.setProperty("--welcome-scroll", position / (steps.length - 1));
+    scene?.paint({ position, opening, time, x, y, selected });
+
+    if (!reduced && scene && (playing || elapsed < 1400 || Math.abs(distance) >= .002 ||
+        Math.abs(pointer.x - x) + Math.abs(pointer.y - y) > .002)) schedule();
+  }
+
+  function refit() {
+    needsLayout = true;
+    schedule();
+  }
+
+  function refreshColors() {
+    scene?.readStyle();
+    schedule();
+  }
+
+  const sizes = new ResizeObserver(refit);
+  for (const section of [plate, ...steps]) sizes.observe(section);
+  const view = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) refit();
+    else {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+  });
+  view.observe(visual);
+  const theme = new MutationObserver(refreshColors);
+  theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  document.addEventListener("interfacechange", () => { updateNumbers(); refreshColors(); }, options);
+  document.fonts?.addEventListener("loadingdone", refreshColors, options);
+  window.addEventListener("scroll", schedule, { ...options, passive: true });
+  motion.addEventListener("change", () => {
+    pointer.x = pointer.y = x = y = time = 0;
+    position = undefined;
+    schedule();
   }, options);
-  motion.addEventListener("change", dismiss, options);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) dismiss();
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    } else refit();
   }, options);
-  window.addEventListener("pointerdown", dismiss, { ...options, capture: true, passive: true });
-  window.addEventListener("wheel", dismiss, { ...options, capture: true, passive: true });
-  window.addEventListener("keydown", dismiss, { ...options, capture: true });
-  window.addEventListener("pagehide", dismiss, options);
-})();
+
+  plate.addEventListener("pointermove", event => {
+    if (event.pointerType === "touch" || motion.matches) return;
+    pointer.x = 2 * event.offsetX / Math.max(1, plate.clientWidth) - 1;
+    pointer.y = 2 * event.offsetY / Math.max(1, plate.clientHeight) - 1;
+    schedule();
+  }, { ...options, passive: true });
+  plate.addEventListener("pointerleave", () => { pointer.x = pointer.y = 0; schedule(); }, options);
+  for (const link of story.querySelectorAll("[data-welcome-field]")) {
+    const highlight = () => { selected = Number(link.dataset.welcomeField); schedule(); };
+    const reset = () => { selected = -1; schedule(); };
+    link.addEventListener("pointerenter", highlight, options);
+    link.addEventListener("focus", highlight, options);
+    link.addEventListener("pointerleave", reset, options);
+    link.addEventListener("blur", reset, options);
+  }
+  story.querySelector(".welcome-next").addEventListener("click", () => {
+    if (needsLayout) layout();
+    steps[1].querySelector("h2").focus({ preventScroll: true });
+    const top = window.scrollY + steps[1].getBoundingClientRect().top - geometry.pin;
+    window.scrollTo({ top, behavior: motion.matches ? "instant" : "smooth" });
+  }, options);
+  play.hidden = !scene;
+  play.addEventListener("click", () => {
+    playing = !playing;
+    play.setAttribute("aria-pressed", String(playing));
+    play.innerHTML = icon(playing ? "pause" : "play");
+    schedule();
+  }, options);
+
+  updateNumbers();
+  refreshColors();
+  void loadOpenProblemCatalog().then(catalog => {
+    if (listeners.signal.aborted || catalog?.version !== 1 || !Array.isArray(catalog.rows)) return;
+    const summary = { mathematics: 0, physics: 0 };
+    for (const row of catalog.rows) if (Object.hasOwn(summary, row[14])) summary[row[14]]++;
+    totals.problems = catalog.rows.length;
+    totals.mathProblems = summary.mathematics;
+    totals.physicsProblems = summary.physics;
+    updateNumbers();
+    scene?.setArchive(summary);
+    schedule();
+  }).catch(() => { /* The introduction remains usable without an available archive. */ });
+
+  return next => {
+    if (next?.name === "map" && !next.params.size && scene && !motion.matches && !document.hidden) {
+      const { left, top, bottom } = plate.getBoundingClientRect();
+      if (top < innerHeight && bottom > 0 && scene.points().length) {
+        const coordinates = scene.points().map(point => ({ ...point, x: point.x + left, y: point.y + top }));
+        const style = getComputedStyle(story);
+        const colors = new Map(disciplines.map(({ id }) => [id, style.getPropertyValue(`--${id}`).trim()]));
+        flyIntoMap(coordinates, colors);
+      }
+    }
+    listeners.abort();
+    sizes.disconnect();
+    view.disconnect();
+    theme.disconnect();
+    cancelAnimationFrame(frame);
+  };
+}

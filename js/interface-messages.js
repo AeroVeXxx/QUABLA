@@ -1,6 +1,56 @@
 import { supportMessages } from "./support-messages.js";
 
 export default{...supportMessages,
+  "Знайомство": ["Introduction", "Знакомство", "导览", "イントロダクション", "Introducción"],
+  "Ідеї": ["Ideas", "Идеи", "思想", "知識は", "Las ideas"],
+  "пов’язані.": ["connect.", "связаны.", "彼此相连。", "つながる。", "se conectan."],
+  "Математика, фізика, інформатика й програмування на одній карті.": [
+    "Mathematics, physics, computer science, and programming on one map.",
+    "Математика, физика, информатика и программирование на одной карте.",
+    "在一张地图上探索数学、物理、计算机科学与编程。",
+    "数学、物理学、計算機科学、プログラミングを一枚の地図で探る。",
+    "Matemáticas, física, informática y programación en un solo mapa."
+  ],
+  "Побачити зв’язки": ["See the connections", "Посмотреть связи", "查看关联", "つながりを見る", "Ver las conexiones"],
+  "QUABLA у цифрах": ["QUABLA in numbers", "QUABLA в цифрах", "QUABLA 数据一览", "数字で見る QUABLA", "QUABLA en cifras"],
+  "Теми на карті": ["Topics on the map", "Темы на карте", "地图主题", "マップ上のテーマ", "Temas del mapa"],
+  "Задачі у відкритій добірці": ["Open collection problems", "Задачи в открытой подборке", "开放题集题目", "公開問題集の問題", "Problemas de la colección abierta"],
+  "Чотири дисципліни.": ["Four disciplines.", "Четыре дисциплины.", "四个学科。", "四つの分野。", "Cuatro disciplinas."],
+  "Теми за дисциплінами": ["Topics by discipline", "Темы по дисциплинам", "按学科划分的主题", "分野別のテーマ", "Temas por disciplina"],
+  "Рух стає моделлю.": ["Motion becomes a model.", "Движение становится моделью.", "从运动到模型。", "運動をモデルに。", "Del movimiento al modelo."],
+  "Кут і кутова швидкість описують стан маятника. Рівняння передбачає його рух, а числовий метод відтворює цей рух у браузері.": [
+    "Angle and angular velocity define the pendulum’s state. An equation predicts its motion, and a numerical method reproduces it in the browser.",
+    "Угол и угловая скорость задают состояние маятника. Уравнение предсказывает его движение, а численный метод воспроизводит его в браузере.",
+    "角度和角速度描述单摆的状态。方程预测它的运动，数值方法在浏览器中重现这个过程。",
+    "振り子の状態は角度と角速度で決まります。方程式で運動を予測し、数値計算でブラウザー上に再現します。",
+    "El ángulo y la velocidad angular definen el estado del péndulo. Una ecuación predice su movimiento y un método numérico lo reproduce en el navegador."
+  ],
+  "Дослідити маятник": ["Explore the pendulum", "Исследовать маятник", "探索单摆", "振り子を試す", "Explorar el péndulo"],
+  "Маятник без тертя": ["Pendulum without damping", "Маятник без затухания", "无阻尼单摆", "減衰のない振り子", "Péndulo sin amortiguamiento"],
+  "Кут від вертикалі": ["Angle from the vertical", "Угол отклонения от вертикали", "偏离竖直方向的角度", "鉛直方向からの角度", "Ángulo respecto de la vertical"],
+  "Кутова швидкість": ["Angular velocity", "Угловая скорость", "角速度", "角速度", "Velocidad angular"],
+  "Довжина маятника": ["Pendulum length", "Длина маятника", "摆长", "振り子の長さ", "Longitud del péndulo"],
+  "Прискорення вільного падіння": ["Gravitational acceleration", "Ускорение свободного падения", "重力加速度", "重力加速度", "Aceleración de la gravedad"],
+  "Одна тема веде до іншої.": ["One topic leads to another.", "Одна тема ведёт к другой.", "一个主题引出另一个。", "一つのテーマから次のテーマへ。", "Un tema lleva a otro."],
+  "Кожна точка на схемі відповідає темі з карти. Виділений маршрут поєднує фазовий простір, маятник та інтегратор Верле.": [
+    "Each dot represents a topic on the map. The highlighted route connects phase space, the pendulum, and Verlet integration.",
+    "Каждая точка соответствует теме на карте. Выделенный маршрут соединяет фазовое пространство, маятник и интегратор Верле.",
+    "图中的每个点都对应知识地图上的一个主题。高亮路线连接相空间、单摆和韦尔莱积分法。",
+    "点はそれぞれマップ上のテーマを表します。強調された経路は、位相空間、振り子、ベルレ積分法を結びます。",
+    "Cada punto representa un tema del mapa. El recorrido destacado conecta el espacio de fases, el péndulo y la integración de Verlet."
+  ],
+  "Від теорії до задач.": ["From theory to practice.", "От теории к задачам.", "从理论到解题。", "理論から問題演習へ。", "De la teoría a la práctica."],
+  "Обирайте олімпіадні задачі за темою, роком і складністю. У картках є джерела, умови й доступні розв’язки.": [
+    "Choose olympiad problems by topic, year, and difficulty. Each card includes the source, the statement, and any available solution.",
+    "Выбирай олимпиадные задачи по теме, году и сложности. В карточках есть источники, условия и доступные решения.",
+    "按主题、年份和难度选择竞赛题。题卡包含来源、题目，以及可用的解答。",
+    "分野、年度、難易度でオリンピック問題を選べます。各カードに出典、問題文、公開されている解答を掲載しています。",
+    "Elige problemas de olimpiada por tema, año y dificultad. Cada ficha incluye la fuente, el enunciado y la solución si está disponible."
+  ],
+  "Відкрити задачі": ["Open problems", "Открыть задачи", "打开题库", "問題集を開く", "Abrir problemas"],
+  "Автоматичний рух": ["Play animation automatically", "Автоматическая анимация", "自动播放动画", "アニメーションを自動再生", "Reproducir la animación automáticamente"],
+  "Фазовий простір": ["Phase space", "Фазовое пространство", "相空间", "位相空間", "Espacio de fases"],
+  "Інтегратор Верле": ["Verlet integrator", "Интегратор Верле", "韦尔莱积分器", "ベルレ積分法", "Integrador de Verlet"],
   "Закладки, нотатки, виділення, позиції читання й налаштування зберігаються у вашому браузері.": [
     "Bookmarks, notes, highlights, reading positions, and settings are stored in your browser.",
     "Закладки, заметки, выделения, позиции чтения и настройки сохраняются в вашем браузере.",

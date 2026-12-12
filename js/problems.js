@@ -6,9 +6,9 @@ import { difficultyLevels, difficultyRange, rateProblems } from "./problem-diffi
 import { sourceEdition } from "./problem-source.js";
 import { capitalizeHeading } from "./heading-case.js";
 import { problemTopicIcon } from "./problem-topic-icons.js";
+import { loadOpenProblemCatalog, openProblemDirectory as openDirectory } from "./open-problem-catalog.js";
 
 const directory = new URL("../content/problem-bank/", import.meta.url);
-const openDirectory = new URL("../content/problem-open/", import.meta.url);
 const demoAssets = new URL("../assets/", import.meta.url);
 const url = "#/problems";
 const perPage = 24;
@@ -127,7 +127,7 @@ function summarizeSciences(rows) {
 }
 
 function loadCatalog() {
-  return catalog ??= Promise.all([json("catalog.json"), json("catalog.json", openDirectory)])
+  return catalog ??= Promise.all([json("catalog.json"), loadOpenProblemCatalog()])
     .then(([local, open]) => combineCatalogs(local, open)).then(bank => {
     if (!Array.isArray(bank.rows) || (!bank.demo && bank.version !== 1)) throw new Error("Invalid problem catalog");
     bank.positions = new Map(bank.rows.map((row, index) => [row[0], index]));

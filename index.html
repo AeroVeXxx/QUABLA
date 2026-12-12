@@ -1,19 +1,15 @@
-<!doctype html> <html lang=en> <head> <meta charset=utf-8> <meta name=viewport content="width=device-width,initial-scale=1"> <meta name=description content="QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming."> <meta name="quabla-support-api" content="https://worthy-trust-production-4cea7f10.up.railway.app/api/support/"><title>QUABLA</title> <script>try{const{theme:theme,language:language}=JSON.parse(localStorage.getItem("fractal.library.v1"))?.prefs??{};const root=document.documentElement;root.dataset.theme=theme==="dark"||theme==="system"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(["uk","en","ru","zh-Hans","ja","es"].includes(language))root.lang=language}catch{document.documentElement.dataset.theme="light"}</script> <link id=favicon rel=icon type=image/svg+xml href=assets/branding/mark-paper.svg> <link rel=preload href=assets/fonts/manrope-latin-dIRggexSg.woff2 as=font type=font/woff2 crossorigin> <link rel=stylesheet href=vendor/katex/katex.min.css> <link rel=stylesheet href=css/fonts.css> <link rel=stylesheet href=css/base.css> <link rel=stylesheet href=css/pages.css> <link rel=stylesheet href=css/reader.css> <link rel=stylesheet href=css/explore.css> <link rel=stylesheet href=css/labs.css> <link rel=stylesheet href=css/index.css> <link rel=stylesheet href=css/tree.css> <link rel=stylesheet href=css/reading.css> <link rel=stylesheet href=css/icon-motion.css> <link rel=stylesheet href=css/problems.css> <link rel=stylesheet href=css/appearance.css><link rel=stylesheet href=css/support.css> <link rel="stylesheet" href="css/site-intro.css"> <script defer=defer src=vendor/katex/katex.min.js></script> <script type=module src=js/app.js></script> </head> <body> <div class="site-intro" aria-hidden="true" hidden>
-  <canvas class="site-intro-orbits" aria-hidden="true"></canvas>
-  <div class="site-intro-lockup">
-    <div class="site-intro-emblem">
-    <svg class="site-intro-mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-      <g class="site-intro-frame">
-        <use class="site-intro-faces" href="assets/branding/mark.svg#quabla-faces"/>
-        <use class="site-intro-outline" href="assets/branding/mark.svg#quabla-outline"/>
-        <use class="site-intro-folds" href="assets/branding/mark.svg#quabla-folds"/>
-      </g>
-      <use class="site-intro-q" href="assets/branding/mark.svg#quabla-q-ring"/>
-      <use class="site-intro-tail" href="assets/branding/mark.svg#quabla-q-tail"/>
-    </svg>
-    </div>
-    <strong class="site-intro-name"><span class="site-intro-letter" style="--letter:0"><span>Q</span></span><span class="site-intro-letter" style="--letter:1"><span>U</span></span><span class="site-intro-letter" style="--letter:2"><span>A</span></span><span class="site-intro-letter" style="--letter:3"><span>B</span></span><span class="site-intro-letter" style="--letter:4"><span>L</span></span><span class="site-intro-letter" style="--letter:5"><span>A</span></span></strong>
-  </div>
-  <canvas class="site-intro-points" aria-hidden="true"></canvas>
-</div>
-<a class=skip href=#main id=skip hidden>Перейти до вмісту</a> <div id=shell> <aside id=sidebar class=sidebar role=dialog aria-modal=true aria-label="Меню QUABLA" aria-hidden=true inert></aside> <button type=button class=scrim aria-label="Закрити меню" data-action=nav tabindex=-1></button> <div class=workspace> <header id=topbar class=topbar></header> <main id=main tabindex=-1><div class=initial role=status><p></p></div></main> <nav id=mobile-nav class=mobile-nav aria-label="Головні розділи"></nav> </div> </div> <dialog id=palette aria-labelledby=palette-title></dialog> <div id=toast role=status></div> <noscript>Enable JavaScript to use QUABLA.</noscript> <script src="js/site-intro.js"></script> </body> </html>
+<!doctype html> <html lang=en> <head> <meta charset=utf-8> <meta name=viewport content="width=device-width,initial-scale=1"> <meta name=description content="QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming."> <meta name="quabla-support-api" content="https://worthy-trust-production-4cea7f10.up.railway.app/api/support/"><title>QUABLA</title> <script>try{const{theme:theme,language:language}=JSON.parse(localStorage.getItem("fractal.library.v1"))?.prefs??{};const root=document.documentElement;root.dataset.theme=theme==="dark"||theme==="system"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(["uk","en","ru","zh-Hans","ja","es"].includes(language))root.lang=language}catch{document.documentElement.dataset.theme="light"}</script> <link id=favicon rel=icon type=image/svg+xml href=assets/branding/mark-paper.svg> <link rel=preload href=assets/fonts/manrope-latin-dIRggexSg.woff2 as=font type=font/woff2 crossorigin> <link rel=stylesheet href=vendor/katex/katex.min.css> <link rel=stylesheet href=css/fonts.css> <link rel=stylesheet href=css/base.css> <link rel=stylesheet href=css/pages.css> <link rel=stylesheet href=css/reader.css> <link rel=stylesheet href=css/explore.css> <link rel=stylesheet href=css/labs.css> <link rel=stylesheet href=css/index.css> <link rel=stylesheet href=css/tree.css> <link rel=stylesheet href=css/reading.css> <link rel=stylesheet href=css/icon-motion.css> <link rel=stylesheet href=css/problems.css> <link rel=stylesheet href=css/appearance.css><link rel=stylesheet href=css/support.css> <link rel="stylesheet" href="css/site-intro.css"> <script defer=defer src=vendor/katex/katex.min.js></script> <script type=module src=js/app.js></script> </head> <body> <a class=skip href=#main id=skip hidden>Перейти до вмісту</a> <div id=shell> <aside id=sidebar class=sidebar role=dialog aria-modal=true aria-label="Меню QUABLA" aria-hidden=true inert></aside> <button type=button class=scrim aria-label="Закрити меню" data-action=nav tabindex=-1></button> <div class=workspace> <header id=topbar class=topbar></header> <main id=main tabindex=-1><div class=initial role=status><p>Opening QUABLA…</p></div></main> <nav id=mobile-nav class=mobile-nav aria-label="Головні розділи"></nav> </div> </div> <dialog id=palette aria-labelledby=palette-title></dialog> <div id=toast role=status></div> <noscript>Enable JavaScript to use QUABLA.</noscript> <script>
+  (() => {
+    const opening = {
+      uk: "Відкриваємо QUABLA…",
+      en: "Opening QUABLA…",
+      ru: "Открываем QUABLA…",
+      "zh-Hans": "正在打开 QUABLA…",
+      ja: "QUABLA を開いています…",
+      es: "Abriendo QUABLA…",
+    };
+    document.querySelector(".initial p").textContent = location.protocol === "file:"
+      ? "Serve QUABLA over HTTP. See README.md for instructions."
+      : opening[document.documentElement.lang] ?? opening.en;
+  })();
+</script> </body> </html>
