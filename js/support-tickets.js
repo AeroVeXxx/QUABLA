@@ -1,12 +1,8 @@
 import { getInterfaceLanguage, translateText } from "./interface-language.js";
+import { supportStatuses as labels } from "./support-labels.js";
 import { copy, escape, icon } from "./ui.js";
 
 const savedTickets = "quabla.support.tickets";
-const labels = {
-  received: "Отримано",
-  "in-progress": "У роботі",
-  resolved: "Вирішено",
-};
 const errors = {
   "file-too-large": "Розмір скриншота перевищує 5 МБ.",
   "invalid-screenshot": "Виберіть скриншот у форматі PNG, JPEG або WebP.",
@@ -21,7 +17,8 @@ export const supportError = code => errors[code] ?? "Служба підтрим
 const validId = id => typeof id === "string" && /^[a-f0-9-]{36}$/.test(id);
 
 export async function requestTicket(key, { id = "", data, signal } = {}) {
-  const configuredApi = document.querySelector('meta[name="quabla-support-api"]')?.content.trim();
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const configuredApi = local ? "" : document.querySelector('meta[name="quabla-support-api"]')?.content.trim();
   const base = new URL(configuredApi || "api/support/", document.baseURI);
   const url = new URL(id ? `tickets/${encodeURIComponent(id)}` : "tickets", base);
   const response = await fetch(url, {
@@ -98,18 +95,18 @@ export function setupTicketHistory(root, params, signal) {
       </div>`;
   }
 
-  function remember(ticket, key, { show = false } = {}) {
+  function remember(ticket, key, { show = false, updateUrl = true } = {}) {
     active = { id: ticket.id, key, title: ticket.title };
     currentTicket = ticket;
     tickets = [active, ...tickets.filter(item => item.id !== ticket.id)];
     try { localStorage.setItem(savedTickets, JSON.stringify(tickets)); } catch { /* The tracking link is still available. */ }
     renderList();
     renderDetails(ticket);
-    history.replaceState(history.state, "", trackingUrl(active));
+    if (updateUrl) history.replaceState(history.state, "", trackingUrl(active));
     if (show) section.querySelector("h2").focus();
   }
 
-  async function lookup(entry, { show = false, announce = false } = {}) {
+  async function lookup(entry, { show = false, announce = false, updateUrl = true } = {}) {
     const run = ++sequence;
     active = entry;
     currentTicket = null;
@@ -119,7 +116,7 @@ export function setupTicketHistory(root, params, signal) {
     try {
       const { ticket } = await requestTicket(entry.key, { id: entry.id, signal });
       if (run !== sequence || signal.aborted) return;
-      remember(ticket, entry.key, { show });
+      remember(ticket, entry.key, { show, updateUrl });
       status.textContent = announce ? "Статус звернення оновлено." : "";
     } catch (error) {
       if (run !== sequence || signal.aborted) return;
@@ -147,11 +144,11 @@ export function setupTicketHistory(root, params, signal) {
   const id = params?.get("ticket");
   const key = params?.get("key");
   if (validId(id) && validTrackingKey(key)) void lookup({ id, key }, { show: true });
-  else if (tickets.length) void lookup(tickets[0]);
+  else if (tickets.length) void lookup(tickets[0], { updateUrl: false });
 
-  return (ticket, trackingKey) => {
+  return (ticket, trackingKey, { show = true, notice = "" } = {}) => {
     sequence++;
-    status.textContent = "";
-    remember(ticket, trackingKey, { show: true });
+    status.textContent = notice;
+    remember(ticket, trackingKey, { show });
   };
 }

@@ -48,12 +48,13 @@
 .site-intro-mark { width: 27.5%; color: var(--intro-mark); overflow: visible; }
 .site-intro-frame {
   opacity: .77;
-  transform-origin: 19.2px 20px;
+  transform-origin: 19.4px 20px;
   animation: intro-frame 520ms 115ms var(--ease) both;
 }
 .site-intro-mark use { stroke-dasharray: 1; }
 .site-intro-outline { animation: intro-trace 420ms 120ms var(--ease) both; }
-.site-intro-satellite { animation: intro-satellite 380ms 265ms var(--ease) both; }
+.site-intro-faces { animation: intro-facets 380ms 240ms var(--ease) both; }
+.site-intro-folds { animation: intro-trace 330ms 215ms var(--ease) both; }
 .site-intro-q { color: var(--intro-ink); animation: intro-trace 360ms 210ms var(--ease) both; }
 .site-intro-tail { color: var(--intro-ink); animation: intro-trace 320ms 315ms var(--ease) both; }
 
@@ -96,7 +97,7 @@
   from { rotate: -34deg; scale: .84; }
   to { rotate: 0deg; scale: 1; }
 }
-@keyframes intro-satellite {
+@keyframes intro-facets {
   from { opacity: 0; }
   to { opacity: 1; }
 }

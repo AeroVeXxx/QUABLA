@@ -1,20 +1,21 @@
 import { footer, heading } from "./home.js";
 import { getInterfaceLanguage, translateText } from "./interface-language.js";
+import { supportCategories as categories } from "./support-labels.js";
 import { createTrackingKey, requestTicket, setupTicketHistory, supportError, validTrackingKey } from "./support-tickets.js";
 import { copy, escape, icon } from "./ui.js";
 
 const draftKey = "quabla.support.draft";
-const categories = {
-  bug: "Помилка на сайті",
-  content: "Виправлення матеріалу",
-  suggestion: "Пропозиція",
-};
+const panels = [
+  ["faq", "Довідка", "help"],
+  ["report", "Нове звернення", "notes"],
+  ["tickets", "Мої звернення", "problems"],
+];
 const questions = [
-  ["Як знайти тему на карті?", "Відкрийте фільтри карти та введіть назву теми або статті. Наведіть курсор на вузол або торкніться його, щоб побачити пов’язані теми.", "#/map", "Карта знань"],
-  ["Як підібрати задачі?", "Виберіть науку, тему й підтему. У фільтрах можна задати складність від 1 до 10, рік або олімпіаду.", "#/problems", "Задачі"],
-  ["Де знайти рисунок, підказку чи розв’язання?", "Відкрийте відповідну кнопку в картці задачі. Якщо рисунка чи розв’язання немає в картці, перевірте матеріали за посиланням на джерело.", "#/problems", "Задачі"],
-  ["Як перенести бібліотеку в інший браузер?", "Експортуйте резервну копію JSON у налаштуваннях та імпортуйте її в іншому браузері. Це перенесе закладки, історію і читацькі позначки.", "#/settings", "Налаштування"],
-  ["Де змінити мову або тему оформлення?", "Відкрийте меню зі значком глобуса у верхній панелі для зміни мови. Кнопка поруч перемикає світлу й темну тему."],
+  ["map", "Як знайти тему на карті?", "Відкрийте фільтри карти та введіть назву теми або статті. Наведіть курсор на вузол або торкніться його, щоб побачити пов’язані теми.", "#/map", "Карта знань"],
+  ["problems", "Як підібрати задачі?", "Виберіть науку, тему й підтему. У фільтрах можна задати складність від 1 до 10, рік або олімпіаду.", "#/problems", "Задачі"],
+  ["image", "Де знайти рисунок, підказку чи розв’язання?", "Відкрийте відповідну кнопку в картці задачі. Якщо рисунка чи розв’язання немає в картці, перевірте матеріали за посиланням на джерело.", "#/problems", "Задачі"],
+  ["globe", "Де змінити мову або тему оформлення?", "Відкрийте меню зі значком глобуса у верхній панелі для зміни мови. Кнопка поруч перемикає світлу й темну тему."],
+  ["help", "Де побачити відповідь підтримки?", "Відкрийте «Мої звернення» та виберіть потрібне повідомлення. За посиланням на звернення можна перевірити його статус і в іншому браузері.", "tickets", "Мої звернення"],
 ];
 
 const searchKey = text => text.normalize("NFD").replace(/\p{Mark}/gu, "").toLocaleLowerCase(getInterfaceLanguage());
@@ -28,42 +29,65 @@ function loadDraft() {
 }
 
 export function renderSupport(root, params) {
+  const requested = params?.get("view");
+  const startingPanel = params?.has("ticket") ? "tickets" : panels.some(([id]) => id === requested) ? requested : "faq";
   root.innerHTML = `<div class="page support-page">
-    ${heading("Допомога", "Знайдіть відповідь на запитання або повідомте про проблему в QUABLA.")}
-    <div class="support-grid">
-      <section class="support-faq" aria-labelledby="support-faq-title">
-        <h2 id="support-faq-title">Часті запитання</h2>
-        <label class="support-search">
-          ${icon("search")}
-          <span class="sr-only">Пошук у довідці</span>
-          <input type="search" placeholder="Пошук у довідці" aria-controls="support-answers">
-        </label>
+    <header class="support-header">${heading("Допомога", "Знайдіть відповідь на запитання або повідомте про проблему в QUABLA.")}</header>
+    <div class="support-tabs" role="tablist" aria-label="Розділи допомоги">
+      ${panels.map(([id, label, symbol]) => `<button type="button" role="tab" id="support-tab-${id}"
+        aria-controls="support-panel-${id}" aria-selected="${id === startingPanel}" tabindex="${id === startingPanel ? 0 : -1}">${icon(symbol)}<span>${label}</span></button>`).join("")}
+    </div>
+    <div class="support-panels">
+      <section class="support-panel support-faq" role="tabpanel" id="support-panel-faq" aria-labelledby="support-tab-faq"${startingPanel === "faq" ? "" : " hidden"}>
+        <header class="support-panel-header">
+          <h2 id="support-faq-title">Часті запитання</h2>
+          <label class="support-search">
+            ${icon("search")}
+            <span class="sr-only">Пошук у довідці</span>
+            <input type="search" placeholder="Пошук у довідці" aria-controls="support-answers">
+          </label>
+        </header>
         <div id="support-answers" class="support-answers">
-          ${questions.map(([question, answer, href, label]) => `<details>
-            <summary><span>${escape(question)}</span>${icon("chevron")}</summary>
-            <p>${escape(answer)}</p>
-            ${href ? `<a class="support-answer-link" href="${href}">${escape(label)}${icon("arrow")}</a>` : ""}
+          ${questions.map(([symbol, question, answer, href, label]) => `<details>
+            <summary><span class="support-question-icon">${icon(symbol)}</span><span>${escape(question)}</span>${icon("chevron")}</summary>
+            <div class="support-answer-content">
+              <p>${escape(answer)}</p>
+              ${href === "tickets" ? `<button type="button" class="support-answer-link" data-support-jump="tickets">${escape(label)}${icon("arrow")}</button>` :
+                href ? `<a class="support-answer-link" href="${href}">${escape(label)}${icon("arrow")}</a>` : ""}
+            </div>
           </details>`).join("")}
         </div>
         <p class="muted support-no-results" role="status" hidden>За цим запитом немає відповідей.</p>
       </section>
-      <section class="support-report" aria-labelledby="support-report-title">
-        <h2 id="support-report-title">Написати в підтримку</h2>
-        <p class="support-report-intro">Опишіть помилку, запропонуйте виправлення чи поділіться ідеєю.</p>
+      <section class="support-panel support-report" role="tabpanel" id="support-panel-report" aria-labelledby="support-tab-report"${startingPanel === "report" ? "" : " hidden"}>
+        <header class="support-panel-header support-report-header">
+          <h2 id="support-report-title">Написати в підтримку</h2>
+          <p class="support-report-intro">Опишіть помилку, запропонуйте виправлення чи поділіться ідеєю.</p>
+        </header>
         <form method="post">
-          <label for="support-category">Тип звернення</label>
-          <select id="support-category">
-            ${Object.entries(categories).map(([key, label]) => `<option value="${key}">${escape(label)}</option>`).join("")}
-          </select>
-          <label for="support-title">Заголовок звернення</label>
-          <input id="support-title" name="title" maxlength="100" required>
+          <div class="support-form-pair">
+            <div class="support-field">
+              <label for="support-category">Тип звернення</label>
+              <select id="support-category">
+                ${Object.entries(categories).map(([key, label]) => `<option value="${key}">${escape(label)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="support-field">
+              <label for="support-title">Заголовок звернення</label>
+              <input id="support-title" name="title" maxlength="100" required>
+            </div>
+          </div>
           <label for="support-location">Посилання або номер задачі (необов’язково)</label>
           <input id="support-location" maxlength="200">
           <label for="support-description">Опис звернення</label>
           <textarea id="support-description" rows="5" maxlength="2000" placeholder="Що сталося і як це повторити?" required></textarea>
-          <label for="support-screenshot">Скриншот (необов’язково)</label>
-          <input id="support-screenshot" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="support-file-hint">
-          <p id="support-file-hint" class="muted support-file-hint">PNG, JPEG або WebP до 5 МБ.</p>
+          <div class="support-upload">
+            <div class="support-field">
+              <label for="support-screenshot">${icon("image")}Скриншот (необов’язково)</label>
+              <p id="support-file-hint" class="muted support-file-hint">PNG, JPEG або WebP до 5 МБ.</p>
+            </div>
+            <input id="support-screenshot" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" aria-describedby="support-file-hint">
+          </div>
           <div class="support-preview" hidden>
             <img alt="">
             <button type="button" class="btn small" data-support-remove-image>${icon("close")}Прибрати скриншот</button>
@@ -79,18 +103,39 @@ export function renderSupport(root, params) {
           </div>
         </form>
       </section>
+      <section class="support-panel support-tickets support-report" role="tabpanel" id="support-panel-tickets" aria-labelledby="support-tab-tickets"${startingPanel === "tickets" ? "" : " hidden"}>
+        <header class="support-panel-header"><h2 id="support-ticket-title" tabindex="-1">Статус звернень</h2></header>
+        <ul class="support-ticket-list"></ul>
+        <p class="support-ticket-status muted" role="status"></p>
+        <div class="support-ticket-details"></div>
+      </section>
     </div>
-    <section class="support-tickets support-report" aria-labelledby="support-ticket-title">
-      <h2 id="support-ticket-title" tabindex="-1">Мої звернення</h2>
-      <ul class="support-ticket-list"></ul>
-      <p class="support-ticket-status muted" role="status"></p>
-      <div class="support-ticket-details"></div>
-    </section>
     ${footer()}
   </div>`;
 
   const controller = new AbortController();
   const { signal } = controller;
+  const tabs = panels.map(([id]) => ({ id, button: root.querySelector(`#support-tab-${id}`), panel: root.querySelector(`#support-panel-${id}`) }));
+  function selectPanel(id, focus = false) {
+    for (const tab of tabs) {
+      const selected = tab.id === id;
+      tab.button.setAttribute("aria-selected", String(selected));
+      tab.button.tabIndex = selected ? 0 : -1;
+      tab.panel.hidden = !selected;
+      if (selected && focus) tab.button.focus();
+    }
+  }
+
+  for (const [index, tab] of tabs.entries()) {
+    tab.button.addEventListener("click", () => selectPanel(tab.id), { signal });
+    tab.button.addEventListener("keydown", event => {
+      const next = { ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      selectPanel(tabs[next].id, true);
+    }, { signal });
+  }
+  root.querySelector('[data-support-jump="tickets"]').addEventListener("click", () => selectPanel("tickets", true), { signal });
   const addTicket = setupTicketHistory(root, params, signal);
   const search = root.querySelector(".support-search input");
   const answers = [...root.querySelectorAll(".support-answers details")];
@@ -99,7 +144,7 @@ export function renderSupport(root, params) {
   function filterQuestions() {
     const terms = searchKey(search.value).split(/\s+/).filter(Boolean);
     answers.forEach((answer, index) => {
-      const [question, details] = questions[index];
+      const [, question, details] = questions[index];
       const text = searchKey(`${translateText(question)} ${translateText(details)}`);
       answer.hidden = !terms.every(term => text.includes(term));
     });
@@ -215,8 +260,13 @@ export function renderSupport(root, params) {
       if (!error) form.reset();
       updatePreview();
       storeDraft();
-      sendStatus.textContent = error ? "Попереднє звернення вже надійшло. Зміни збережено в чернетці." : "Звернення надіслано.";
-      addTicket(ticket, key);
+      if (error) {
+        sendStatus.textContent = "Попереднє звернення вже надійшло. Зміни збережено в чернетці.";
+        addTicket(ticket, key, { show: false });
+      } else {
+        selectPanel("tickets");
+        addTicket(ticket, key, { notice: "Звернення надіслано." });
+      }
     } catch (error) {
       if (!signal.aborted) sendStatus.textContent = supportError(error.message);
     } finally {

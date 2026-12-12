@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Панель підтримки · QUABLA</title>
+  <link rel="icon" href="/assets/branding/mark-paper.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/support.css">
+  <link rel="stylesheet" href="/css/support-admin.css">
+  <script type="module" src="/js/support-admin.js"></script>
+</head>
+<body>
+  <header class="admin-topbar">
+    <a href="/" class="brand admin-brand" aria-label="QUABLA · Карта знань">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <use class="brand-mark-frame" href="/assets/branding/mark.svg#quabla-frame"/>
+        <use class="admin-brand-letter" href="/assets/branding/mark.svg#quabla-letter"/>
+      </svg>QUABLA
+    </a>
+    <div class="support-actions">
+      <a href="/#/support" class="btn small">Допомога</a>
+      <button type="button" class="btn small" id="admin-logout" hidden>Вийти</button>
+    </div>
+  </header>
+  <main class="admin-main">
+    <h1>Панель підтримки</h1>
+    <p id="admin-notice" class="muted" role="status">Перевіряємо доступ…</p>
+    <section class="support-report admin-login" id="admin-login" aria-labelledby="admin-login-title" hidden>
+      <h2 id="admin-login-title">Вхід для власника</h2>
+      <form id="admin-login-form" method="post">
+        <label for="admin-owner-key">Ключ власника</label>
+        <input id="admin-owner-key" type="password" autocomplete="current-password" required maxlength="100">
+        <button class="btn primary" type="submit">Увійти</button>
+      </form>
+    </section>
+    <div id="admin-workspace" class="admin-grid" hidden>
+      <section class="admin-inbox" aria-labelledby="admin-inbox-title">
+        <h2 id="admin-inbox-title">Вхідні звернення</h2>
+        <form id="admin-filter" class="admin-filter" role="search">
+          <label for="admin-search" class="sr-only">Пошук звернень</label>
+          <input id="admin-search" type="search" placeholder="Назва, текст або номер" maxlength="120">
+          <label for="admin-status-filter" class="sr-only">Статус</label>
+          <select id="admin-status-filter"></select>
+          <button type="submit" class="btn">Знайти</button>
+        </form>
+        <p id="admin-list-notice" class="muted" role="status"></p>
+        <ul id="admin-tickets" class="support-ticket-list"></ul>
+        <div id="admin-pagination" class="admin-pagination" hidden>
+          <button type="button" class="btn small" id="admin-prev">Попередня</button>
+          <span id="admin-page-number" aria-label="Сторінка" aria-live="polite"></span>
+          <button type="button" class="btn small" id="admin-next">Наступна</button>
+        </div>
+      </section>
+      <section class="support-report admin-detail" id="admin-details" aria-label="Звернення" tabindex="-1">
+        <p class="muted">Виберіть звернення зі списку.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

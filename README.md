@@ -8,7 +8,7 @@ QUABLA is an interactive knowledge map for mathematics, physics, computer scienc
 - **Articles and reference material.** Explore KaTeX formulas, illustrations, a glossary, cross-disciplinary reading paths, further reading, and practice problems.
 - **Interactive labs.** Adjust the parameters for a pendulum, heat conduction, resonance, wave interference, or an RC circuit and see the results on the graphs.
 - **Problems.** Browse physics and mathematics by topic, subtopic, or the original tags from the archive. The card header shows the contest, year, round, and problem number. Read the original statement or open the original paper in the same card. Choose a difficulty from 1 to 10 or a range, and filter by year, contest, or country.
-- **Library.** Track your reading, save bookmarks, write notes, and organize collections. Export a JSON backup or switch between light and dark themes.
+- **Library.** Track your reading, save bookmarks, write notes, and organize collections.
 
 ## Run locally
 
@@ -86,17 +86,19 @@ GitHub Pages serves the static files from the repository. Use `serve.ps1` for lo
 
 Use **Help** to send a report and attach one PNG, JPEG, or WebP screenshot up to 5 MB. The report appears under **My reports**. Its tracking link can also be opened in another browser. Anyone with that link can read the status and reply, so share it only with the intended recipient.
 
-Reports and screenshots are saved in SQLite at `~/.quabla-support/support.sqlite` by default. Set `QUABLA_SUPPORT_DATA` to a private, persistent directory to use another location. Run these commands on the server with the same data directory to manage reports.
+Reports and screenshots are saved in SQLite at `~/.quabla-support/support.sqlite` by default. Set `QUABLA_SUPPORT_DATA` to a dedicated, private, persistent directory to use another location.
 
-```text
-node scripts/support-server.mjs list
-node scripts/support-server.mjs show <ticket-id>
-node scripts/support-server.mjs status <ticket-id> in-progress "Checking the diagram."
-node scripts/support-server.mjs status <ticket-id> resolved "The diagram is available now."
-node scripts/support-server.mjs screenshot <ticket-id> <output-path-without-extension>
-```
+Open [the owner inbox](http://localhost:8080/support-admin/) to view all reports and screenshots, write replies, and change statuses. On first start, the server creates `owner-key.txt` in the private support data directory. Enter its key in the sign-in form. Keep this file in the private directory. Signing out revokes that browser session.
 
-For deployment, run `node scripts/serve.mjs --host 127.0.0.1 --port 8080` behind an HTTPS reverse proxy and keep the support data directory across restarts. If the frontend stays on GitHub Pages, point the `quabla-support-api` meta tag in `index.html` to the HTTPS API base URL ending in `/api/support/`. Set `QUABLA_SUPPORT_ORIGINS` on the API server to the frontend origin, such as `https://aerovexxx.github.io`. Multiple allowed origins are comma-separated. [GitHub Pages hosting limits](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site#static-site-generators).
+### Public support
+
+Visitors can file and track reports on GitHub Pages. The owner signs into the Railway inbox with the deployment's owner key. [Help and reports](https://aerovexxx.github.io/QUABLA/#/support) · [Owner inbox](https://worthy-trust-production-4cea7f10.up.railway.app/support-admin/).
+
+The repository's `Dockerfile` packages the API and owner inbox. The Railway service uses a volume at `/data`, a public HTTPS domain, and a health check at `/healthz`. Store `QUABLA_SUPPORT_ADMIN_KEY` in Railway service variables as a newly generated 32-byte base64url value. The server takes its port, inbox origin, and data directory from Railway. Deploy server changes with `railway up` against the existing service. [Railway CLI](https://docs.railway.com/cli/up) · [Persistent volumes](https://docs.railway.com/volumes).
+
+For another Docker host, supply `QUABLA_SUPPORT_DATA` on a persistent volume and `QUABLA_SUPPORT_ADMIN_ORIGIN` as the public HTTPS origin. Keep the original `Host` header at the proxy. The default frontend is `https://aerovexxx.github.io/QUABLA/`. To change it, set `QUABLA_PUBLIC_SITE_URL` and, if needed, `QUABLA_SUPPORT_ORIGINS` to a comma-separated list of permitted frontend origins.
+
+If the support domain changes, verify `/healthz` on the new domain, update the `quabla-support-api` meta tag in `index.html` with the new HTTPS API base ending in `/api/support/`, and publish the frontend on GitHub Pages. Local development on `localhost` or a loopback address uses the local support server.
 
 ## Navigation
 
@@ -122,7 +124,7 @@ Move the menu to the left or right from the navigation panel or under **Settings
 
 Select a related label to explore that topic’s connections in place. **More** lists related topics whose labels need extra room. Tap an empty area or use the close button to clear the selection. **Topic articles** opens the full list, and the progress ring opens the unread articles. **In progress** shows topics you have started that still have unread articles. In the topic tree, **All articles** expands the branches and **Collapse all** folds them back up.
 
-Settings and library data live in your browser. If you move from localhost to GitHub Pages or change ports, export a JSON backup from **Settings** and import it at the new address.
+Settings and library data live in your browser. You can restore an existing backup from **Settings**.
 
 Use **Help** in the sidebar to search the FAQ, send a report, or check an existing report. The form saves the text draft in your browser.
 

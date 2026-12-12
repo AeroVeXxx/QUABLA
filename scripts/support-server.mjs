@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createAdminApi } from "./support-admin.mjs";
 
 const statuses = new Set(["received", "in-progress", "resolved"]);
 const categories = new Set(["bug", "content", "suggestion"]);
@@ -11,10 +13,23 @@ const maxImage = 5 * 1024 * 1024;
 const maxRequest = maxImage + 24 * 1024;
 const ticketRoute = /^\/api\/support\/tickets(?:\/([0-9a-f-]{36}))?$/;
 const mimeExtensions = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+const directory = resolve(process.env.QUABLA_SUPPORT_DATA || join(homedir(), ".quabla-support"));
+const privateFiles = ["owner-key.txt", "support.sqlite", "support.sqlite-wal", "support.sqlite-shm", "support.sqlite-journal"];
 
 function openDatabase() {
-  const directory = resolve(process.env.QUABLA_SUPPORT_DATA || join(homedir(), ".quabla-support"));
   mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const files = readdirSync(directory, { withFileTypes: true });
+  if (lstatSync(directory).isSymbolicLink() || files.some(file => !file.isFile() || !privateFiles.includes(file.name))) {
+    throw new Error("Use a dedicated support data directory containing only the owner key and SQLite files.");
+  }
+  if (process.platform === "win32") {
+    const script = fileURLToPath(new URL("./protect-support-data.ps1", import.meta.url));
+    execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script,
+      "-Directory", directory], { windowsHide: true });
+  } else {
+    chmodSync(directory, 0o700);
+    for (const file of files) chmodSync(join(directory, file.name), 0o600);
+  }
   const db = new DatabaseSync(join(directory, "support.sqlite"));
   db.exec(`
     PRAGMA busy_timeout = 5000;
@@ -110,8 +125,9 @@ async function readSubmission(request, response) {
   return { category, title, reference, description, type, screenshot, requestHash: requestHash.digest("hex") };
 }
 
-export function createSupportApi() {
+export function createSupportApi({ requestHost, requestAddress }) {
   const db = openDatabase();
+  const admin = createAdminApi(db, { directory, publicColumns, statuses, mimeExtensions, json, requestHost, requestAddress });
   const insert = db.prepare(`
     INSERT INTO tickets (id, key_hash, request_hash, category, title, reference, description,
       screenshot_type, screenshot, created_at, updated_at)
@@ -128,11 +144,12 @@ export function createSupportApi() {
   }, timeWindow);
   cleanup.unref();
 
-  return async (request, response, pathname) => {
-    const path = pathname.match(ticketRoute);
+  return async (request, response, url) => {
+    if (url.pathname.startsWith("/api/support/admin/")) return admin(request, response, url);
+    const path = url.pathname.match(ticketRoute);
     if (!path) return json(response, 404, { error: "not-found" });
     const origin = request.headers.origin;
-    const host = request.headers.host;
+    const host = requestHost(request);
     if (origin) {
       if (!hosts.has(origin) && origin !== `http://${host}` && origin !== `https://${host}`) {
         return json(response, 403, { error: "origin-denied" });
@@ -157,7 +174,7 @@ export function createSupportApi() {
       return ticket ? json(response, 200, { ticket }) : json(response, 404, { error: "not-found" });
     }
     if (request.method !== "POST" || id) return json(response, 405, { error: "method-not-allowed" });
-    const address = request.socket.remoteAddress;
+    const address = requestAddress(request);
     const timestamp = Date.now();
     let limit = attempts.get(address);
     if (!limit || limit.expires <= timestamp) {
