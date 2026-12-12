@@ -46,7 +46,7 @@ const requestAddress = request => {
 const { createSupportApi } = await import("./support-server.mjs");
 const root = await realpath(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 const publicPaths = new Set(["support-admin.html", "assets", "css", "js"]);
-if (!publicSupport) for (const path of ["index.html", "content", "vendor"]) publicPaths.add(path);
+if (!publicSupport) for (const path of ["index.html", "google562257c8fdf64900.html", "content", "vendor"]) publicPaths.add(path);
 const mime = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",

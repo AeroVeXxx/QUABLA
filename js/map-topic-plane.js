@@ -1,4 +1,85 @@
-import{disciplines as t}from"./data.js";import{inLevel as o}from"./graph-layout.js";import{topicEdges as n}from"./topic-network.js";import{topicInProgress as e}from"./topic-progress.js";import{matchesMapNode as s}from"./map-scope.js";import{trophyPath as c}from"./ui.js";export const mapTopics=o(2);const a=new Map(mapTopics.map(t=>[t,0]));for(const{source:l,topic:h}of n){a.set(l,a.get(l)+1);a.set(h,a.get(h)+1)}const clamp=(t,o,n)=>Math.min(n,Math.max(o,t));const i=[[-84,-46],[64,-78],[-64,70],[80,54]];function* networkPositions(){const o=new Map(t.map(({id:t},o)=>[t,i[o]]));const e=Math.PI*(3-Math.sqrt(5));const s=mapTopics.map((t,n)=>{const s=n*e,c=24*Math.sqrt(n+1);const[a,i]=o.get(t.d);return{n:t,x:c*Math.cos(s),y:c*Math.sin(s),ax:a,ay:i,dx:0,dy:0}});const c=new Map(s.map(t=>[t.n,t]));const r=n.map(({source:t,topic:o,evidence:n})=>({a:c.get(t),b:c.get(o),strength:(.082+.012*Math.min(4,n.length))/Math.sqrt(Math.min(a.get(t),a.get(o)))}));for(let t=0;t<190;t++){for(const t of s){t.dx=.009*(t.ax-t.x)-.006*t.x;t.dy=.009*(t.ay-t.y)-.006*t.y}for(let t=0;t<s.length;t++){const o=s[t];for(let n=t+1;n<s.length;n++){const t=s[n],e=t.x-o.x,c=t.y-o.y;const a=e*e+c*c+180,i=480/(a*Math.sqrt(a));o.dx-=e*i;o.dy-=c*i;t.dx+=e*i;t.dy+=c*i}}for(const{a:t,b:o,strength:n}of r){const e=o.x-t.x,s=o.y-t.y,c=Math.hypot(e,s)||1;const a=(c-49)/c*n;t.dx+=e*a;t.dy+=s*a;o.dx-=e*a;o.dy-=s*a}const o=1-.73*t/190;for(const t of s){t.x+=clamp(t.dx,-18,18)*o;t.y+=clamp(t.dy,-18,18)*o}yield}return s}
+import{disciplines as t}from"./data.js";import{inLevel as o}from"./graph-layout.js";import{topicEdges as n}from"./topic-network.js";import{topicInProgress as e}from"./topic-progress.js";import{matchesMapNode as s}from"./map-scope.js";import{trophyPath as c}from"./ui.js";export const mapTopics=o(2);const a=new Map(mapTopics.map(t=>[t,0]));for(const{source:l,topic:h}of n){a.set(l,a.get(l)+1);a.set(h,a.get(h)+1)}const clamp=(t,o,n)=>Math.min(n,Math.max(o,t));const i=[[-84,-46],[64,-78],[-64,70],[80,54]];
+function nearbyPairs(points, radius, visit) {
+  const grid = new Map();
+  const rowStride = 65536;
+  const neighbors = [1, rowStride - 1, rowStride, rowStride + 1];
+  for (const point of points) {
+    const cell = Math.floor(point.x / radius) + Math.floor(point.y / radius) * rowStride;
+    const bucket = grid.get(cell);
+    if (bucket) bucket.push(point);
+    else grid.set(cell, [point]);
+  }
+  const cutoff = radius * radius;
+  for (const [cell, bucket] of grid) {
+    for (let index = 0; index < bucket.length; index++) {
+      const point = bucket[index];
+      for (let next = index + 1; next < bucket.length; next++) {
+        compare(point, bucket[next]);
+      }
+      for (const offset of neighbors) {
+        const adjacent = grid.get(cell + offset);
+        if (adjacent) for (const other of adjacent) compare(point, other);
+      }
+    }
+  }
+
+  function compare(first, second) {
+    const dx = second.x - first.x;
+    const dy = second.y - first.y;
+    const squared = dx * dx + dy * dy;
+    if (squared < cutoff) visit(first, second, dx, dy, squared);
+  }
+}
+
+function* networkPositions() {
+  const centers = new Map(t.map(({ id }, index) => [id, i[index]]));
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const points = mapTopics.map((node, index) => {
+    const angle = index * goldenAngle;
+    const radius = 14 * Math.sqrt(index + 1);
+    const [ax, ay] = centers.get(node.d);
+    return { n: node, x: radius * Math.cos(angle), y: radius * Math.sin(angle), ax, ay, dx: 0, dy: 0 };
+  });
+  const byNode = new Map(points.map(point => [point.n, point]));
+  const links = n.map(({ source, topic, evidence }) => ({
+    from: byNode.get(source),
+    to: byNode.get(topic),
+    strength: (.076 + .011 * Math.min(4, evidence.length)) /
+      (Math.sqrt(Math.min(a.get(source), a.get(topic))) * Math.max(a.get(source), a.get(topic)) ** .16),
+  }));
+  const iterations = 60;
+  for (let step = 0; step < iterations; step++) {
+    for (const point of points) {
+      point.dx = .009 * (point.ax - point.x) - .004 * point.x;
+      point.dy = .009 * (point.ay - point.y) - .004 * point.y;
+    }
+    nearbyPairs(points, 74, (first, second, dx, dy, squared) => {
+      const softened = squared + 170;
+      const repulsion = 390 * (1 - squared / (74 * 74)) / (softened * Math.sqrt(softened));
+      first.dx -= dx * repulsion;
+      first.dy -= dy * repulsion;
+      second.dx += dx * repulsion;
+      second.dy += dy * repulsion;
+    });
+    for (const { from, to, strength } of links) {
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+      const pull = (distance - 43) / distance * strength;
+      from.dx += dx * pull;
+      from.dy += dy * pull;
+      to.dx -= dx * pull;
+      to.dy -= dy * pull;
+    }
+    const damping = 1 - .7 * step / iterations;
+    for (const point of points) {
+      point.x += clamp(point.dx, -18, 18) * damping;
+      point.y += clamp(point.dy, -18, 18) * damping;
+    }
+    yield;
+  }
+  return points;
+}
 let p;
 let pendingLayout;
 
@@ -36,7 +117,41 @@ function calculateTopicPositions() {
   return step.value;
 }
 
-export function layoutTopicPlane(t,o){p??=calculateTopicPositions();const n=Math.min(1480,t*.96),e=Math.min(830,Math.max(107,o*.94));const s=p.map(t=>t.x),c=p.map(t=>t.y);const a=Math.min(...s),i=Math.max(...s),r=Math.min(...c),l=Math.max(...c);const h=p.map(({n:t,x:o,y:s})=>({n:t,x:n*((o-a)/(i-a)-.5),y:e*((s-r)/(l-r)-.5)}));const f=clamp(Math.sqrt(n*e/h.length)*.7,8,24);const d=f*f;for(let t=0;t<24;t++)for(let t=0;t<h.length;t++){const o=h[t];for(let s=t+1;s<h.length;s++){const t=h[s],c=t.x-o.x,a=t.y-o.y,i=c*c+a*a;if(i>=d)continue;const r=Math.sqrt(i);const p=(f-r)/2,l=r?c/r:1,m=r?a/r:0;o.x=clamp(o.x-l*p,-n/2,n/2);o.y=clamp(o.y-m*p,-e/2,e/2);t.x=clamp(t.x+l*p,-n/2,n/2);t.y=clamp(t.y+m*p,-e/2,e/2)}}const m=new Map(h.map(({n:t,x:o,y:n})=>[t,{x:o,y:n}]));return{points:m,gap:f,bounds:[-n/2,-e/2,n/2,e/2]}}export function matchesTopic(t,o,n){return s(t,o)&&(!n||e(t))}
+
+export function layoutTopicPlane(width, height) {
+  p ??= calculateTopicPositions();
+  const halfWidth = Math.min(1480, width * .96) / 2;
+  const halfHeight = Math.min(830, Math.max(107, height * .94)) / 2;
+  const xValues = p.map(point => point.x);
+  const yValues = p.map(point => point.y);
+  const minX = Math.min(...xValues), rangeX = Math.max(...xValues) - minX || 1;
+  const minY = Math.min(...yValues), rangeY = Math.max(...yValues) - minY || 1;
+  const points = p.map(({ n, x, y }) => ({
+    n,
+    x: halfWidth * (2 * (x - minX) / rangeX - 1),
+    y: halfHeight * (2 * (y - minY) / rangeY - 1),
+  }));
+  const gap = clamp(Math.sqrt(4 * halfWidth * halfHeight / points.length) * .79, 4, 24);
+  for (let pass = 0; pass < 20; pass++) {
+    nearbyPairs(points, gap, (first, second, dx, dy, squared) => {
+      const distance = Math.sqrt(squared);
+      const slip = (gap - distance) / 2;
+      const ux = distance ? dx / distance : 1;
+      const uy = distance ? dy / distance : 0;
+      first.x = clamp(first.x - ux * slip, -halfWidth, halfWidth);
+      first.y = clamp(first.y - uy * slip, -halfHeight, halfHeight);
+      second.x = clamp(second.x + ux * slip, -halfWidth, halfWidth);
+      second.y = clamp(second.y + uy * slip, -halfHeight, halfHeight);
+    });
+  }
+  return {
+    points: new Map(points.map(({ n, x, y }) => [n, { x, y }])),
+    gap,
+    bounds: [-halfWidth, -halfHeight, halfWidth, halfHeight],
+  };
+}
+
+export function matchesTopic(t,o,n){return s(t,o)&&(!n||e(t))}
 
 const waveDuration = 950;
 const originDuration = 605;
@@ -52,12 +167,12 @@ export function createTopicMotion() {
   const signals = new Map();
   const arrivals = new Map();
 
-  return (focus, view, labels, now, reduced, activation, handoff) => {
+  return (focus, view, labels, now, reduced, activation) => {
     const { visible, connections, secondary, positions } = view;
     const delta = clamp(now - (lastFrame ?? now), 8, 40);
     const easing = reduced ? 1 : 1 - Math.exp(-delta / 64);
     lastFrame = now;
-    if (!handoff) entranceStarted ??= now;
+    entranceStarted ??= now;
     if (reduced || focus) entranceStarted = -Infinity;
     const entrance = entranceStarted === undefined ? 0 : clamp((now - entranceStarted) / 540, 0, 1);
 
@@ -84,7 +199,7 @@ export function createTopicMotion() {
         if (arrival >= 0 && arrival < 1) arrivals.set(neighbor, arrival);
       }
     }
-    let running = (!handoff && entrance < 1) || Boolean(pulse);
+    let running = entrance < 1 || Boolean(pulse);
 
     function approach(value, target) {
       const next = value + (target - value) * easing;
@@ -133,7 +248,7 @@ export function createTopicMotion() {
   };
 }
 
-export function projectTopicPlane({screen:t,width:o,height:e,zoom:s,scope:c,started:i,type:r,over:p,expanded:l,layout:h}){const f=new Set(mapTopics.filter(t=>matchesTopic(t,c,i)));const d=c.sections.size>1;const m=c.disciplines.size>1;const u=[],g=[];if(d||m||f.has(p))for(const t of n){const{source:o,topic:n,evidence:e}=t,s=o.d!==n.d;if(!f.has(o)||!f.has(n))continue;if(r==="cross"&&!s)continue;const c=!r||r==="all"||r==="cross"?e.length:e.filter(t=>t.type===r).length;if(!c)continue;const a=c+2*Number(!!t.note);if(m?s:d&&o.parent!==n.parent)g.push(t);if(o===p||n===p){const e=o===p?n:o;u.push({edge:t,neighbor:e,score:a,cross:s})}}u.sort((t,o)=>o.score-t.score||Number(o.cross)-Number(t.cross)||t.neighbor.title.localeCompare(o.neighbor.title,"uk"));const y=o<560?4:6;const x=Math.max(0,u.length-y);const M=l?u:u.slice(0,y);const b=M.map(({edge:t})=>t),w=new Set(b.slice(y));const T=new Map,v=[],P=[];const k=clamp(Math.min(h.gap*.21,4.7)*s**.38,2.65,7.35);for(const n of mapTopics){const{x:s,y:c}=h.points.get(n);const[i,r]=t(s,c),p=14;const l=k*(.67+.32*Math.min(1,Math.sqrt(a.get(n)/10)));const d={n:n,x:i-p,y:r-p,w:p*2,h:p*2,cx:i,cy:r,r:l};T.set(n,d);if(i>=-p&&i<=o+p&&r>=-p&&r<=e+p){v.push(d);if(f.has(n))P.push(d)}}const S=M.map(({edge:t,neighbor:o})=>({...T.get(o),secondary:w.has(t)}));return{positions:T,onscreen:v,related:S,hits:P,connections:b,secondary:w,remaining:x,scopeLinks:g,visible:f,radius:k,showTrophies:c.olympiads.size>0||s>=(o<620?1.75:1.28),empty:!f.size}}
+export function projectTopicPlane({screen:t,width:o,height:e,zoom:s,scope:c,started:i,type:r,over:p,expanded:l,layout:h}){const f=new Set(mapTopics.filter(t=>matchesTopic(t,c,i)));const d=c.sections.size>1;const m=c.disciplines.size>1;const u=[],g=[];if(d||m||f.has(p))for(const t of n){const{source:o,topic:n,evidence:e}=t,s=o.d!==n.d;if(!f.has(o)||!f.has(n))continue;if(r==="cross"&&!s)continue;const c=!r||r==="all"||r==="cross"?e.length:e.filter(t=>t.type===r).length;if(!c)continue;const a=c+2*Number(!!t.note);if(m?s:d&&o.parent!==n.parent)g.push(t);if(o===p||n===p){const e=o===p?n:o;u.push({edge:t,neighbor:e,score:a,cross:s})}}u.sort((t,o)=>o.score-t.score||Number(o.cross)-Number(t.cross)||t.neighbor.title.localeCompare(o.neighbor.title,"uk"));const y=o<560?4:6;const x=Math.max(0,u.length-y);const M=l?u:u.slice(0,y);const b=M.map(({edge:t})=>t),w=new Set(b.slice(y));const T=new Map,v=[],P=[];const k=clamp(Math.min(h.gap*.21,4.7)*s**.44,1.55,7.35);for(const n of mapTopics){const{x:s,y:c}=h.points.get(n);const[i,r]=t(s,c),p=Math.min(14,8+k);const l=k*(.67+.32*Math.min(1,Math.sqrt(a.get(n)/10)));const d={n:n,x:i-p,y:r-p,w:p*2,h:p*2,cx:i,cy:r,r:l};T.set(n,d);if(i>=-p&&i<=o+p&&r>=-p&&r<=e+p){v.push(d);if(f.has(n))P.push(d)}}const S=M.map(({edge:t,neighbor:o})=>({...T.get(o),secondary:w.has(t)}));return{positions:T,onscreen:v,related:S,hits:P,connections:b,secondary:w,remaining:x,scopeLinks:g,visible:f,radius:k,showTrophies:c.olympiads.size>0||s>=(o<620?1.75:1.28),empty:!f.size}}
 
 let trophyShape;
 

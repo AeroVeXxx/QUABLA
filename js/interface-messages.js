@@ -1,10 +1,52 @@
 import { supportMessages } from "./support-messages.js";
+import { topicTagMessages } from "../content/topic-tags.js";
 
-export default{...supportMessages,
+export default{...topicTagMessages,...supportMessages,
+"Теорія та умови застосування":["Theory and assumptions","Теория и условия применимости","理论与适用条件","理論と適用条件","Teoría y condiciones de aplicación"],
+"Розібраний приклад":["Worked example","Разобранный пример","例题解析","例題と解説","Ejemplo resuelto"],
+"Задача для самостійного розв’язання":["Practice problem","Задача для самостоятельного решения","独立练习","練習問題","Problema de práctica"],
+"Критерій Рауса — Гурвіца перевіряє затухання за коефіцієнтами характеристичного многочлена.":["The Routh–Hurwitz criterion checks for decay using the coefficients of the characteristic polynomial.","Критерий Рауса — Гурвица проверяет затухание по коэффициентам характеристического многочлена.","劳斯–赫尔维茨判据根据特征多项式的系数判断扰动是否衰减。","ラウス・フルビッツの判別法は特性多項式の係数から減衰を判定します。","El criterio de Routh–Hurwitz determina si hay decaimiento a partir de los coeficientes del polinomio característico."],
+"Рівняння Матьє показує, як періодична зміна жорсткості впливає на стійкість коливань.":["The Mathieu equation shows how periodically varying stiffness affects oscillation stability.","Уравнение Матьё показывает, как периодическое изменение жёсткости влияет на устойчивость колебаний.","马丢方程描述刚度的周期性变化如何影响振荡稳定性。","マチュー方程式は剛性の周期的な変化が振動の安定性にどう影響するかを示します。","La ecuación de Mathieu muestra cómo la variación periódica de la rigidez afecta a la estabilidad de las oscilaciones."],
+"Кроки Верле дають змогу чисельно перевірити зростання амплітуди за параметричного резонансу.":["Verlet integration can test numerically whether the amplitude grows under parametric resonance.","Интегрирование по Верле позволяет численно проверить рост амплитуды при параметрическом резонансе.","韦尔莱积分法可用于数值检验参数共振下的振幅增长。","ベルレ積分法でパラメトリック共振による振幅の増加を数値的に検証できます。","La integración de Verlet permite comprobar numéricamente el crecimiento de la amplitud en resonancia paramétrica."],
+"Для симетричної додатно визначеної тридіагональної системи можна зіставити прямий метод і метод спряжених градієнтів.":["Compare a direct method with conjugate gradients on a symmetric positive definite tridiagonal system.","Для симметричной положительно определённой трёхдиагональной системы можно сравнить прямой метод и метод сопряжённых градиентов.","可以在对称正定三对角系统上比较直接法和共轭梯度法。","対称正定値の三重対角系で直接法と共役勾配法を比較できます。","Compara un método directo con el método de gradientes conjugados en un sistema tridiagonal simétrico definido positivo."],
+"Олімпіадна та сферична геометрія":["Olympiad and spherical geometry","Олимпиадная и сферическая геометрия","竞赛几何与球面几何","オリンピック幾何と球面幾何","Geometría olímpica y esférica"],
+"Пройдіть від олімпіадних конфігурацій на площині до векторних і сферичних методів.":["Explore olympiad configurations in the plane, then move on to vector and spherical methods.","Разберите олимпиадные конфигурации на плоскости и перейдите к векторным и сферическим методам.","从平面竞赛几何构型出发，再学习向量法和球面几何方法。","平面の競技幾何の配置から、ベクトルと球面幾何の手法へ進みます。","Explora configuraciones de olimpiada en el plano y continúa con métodos vectoriales y esféricos."],
+"Знайти тему або тег":["Find a topic or tag","Найти тему или тег","查找主题或标签","トピックまたはタグを検索","Buscar un tema o una etiqueta"],
+"Теги":["Tags","Теги","标签","タグ","Etiquetas"],
+"Теми відповідають усім вибраним тегам.":["Topics match all selected tags.","Темы соответствуют всем выбранным тегам.","主题须匹配所有选定标签。","選択したすべてのタグに一致するトピックを表示します。","Los temas coinciden con todas las etiquetas seleccionadas."],
+"Скинути теги":["Clear tags","Сбросить теги","清除标签","タグをクリア","Quitar etiquetas"],
+"Усі теги":["All tags","Все теги","全部标签","すべてのタグ","Todas las etiquetas"],
+"Пошук тегів":["Search tags","Поиск тегов","搜索标签","タグを検索","Buscar etiquetas"],
+"Знайти тег":["Find a tag","Найти тег","查找标签","タグを探す","Buscar una etiqueta"],
+"Тегів не знайдено.":["No matching tags.","Теги не найдены.","未找到匹配的标签。","一致するタグがありません。","No se encontraron etiquetas."],
+"Теги теми":["Topic tags","Теги темы","主题标签","トピックのタグ","Etiquetas del tema"],
   "Знайомство": ["Introduction", "Знакомство", "导览", "イントロダクション", "Introducción"],
   "QUABLA · Знайомство": ["QUABLA · Introduction", "QUABLA · Презентация", "QUABLA · 导览", "QUABLA · イントロダクション", "QUABLA · Introducción"],
   "Ідеї": ["Ideas", "Идеи", "思想", "知識は", "Las ideas"],
   "пов’язані.": ["connect.", "связаны.", "彼此相连。", "つながる。", "se conectan."],
+  "Далі": ["Next", "Дальше", "下一章", "次へ", "Siguiente"],
+  "Рух маятника.": ["Pendulum motion.", "Движение маятника.", "单摆运动。", "振り子の運動。", "El péndulo en movimiento."],
+  "Точка показує кут і кутову швидкість маятника.": [
+    "The dot tracks the pendulum’s angle and angular velocity.",
+    "Точка показывает угол и угловую скорость маятника.",
+    "图上的点表示单摆的摆角和角速度。",
+    "点は振り子の角度と角速度を表します。",
+    "El punto representa el ángulo y la velocidad angular del péndulo."
+  ],
+  "Олімпіадні задачі з умовами й розв’язками. Фільтруйте за темою, роком і складністю.": [
+    "Find olympiad problems and available solutions by topic, year, and difficulty.",
+    "Ищите олимпиадные задачи и решения по теме, году и сложности.",
+    "按主题、年份和难度查找竞赛题及解答。",
+    "分野、年度、難易度で競技問題と解答を探せます。",
+    "Busca problemas de olimpiada y sus soluciones por tema, año y dificultad."
+  ],
+  "Від фазового простору через маятник до числового інтегратора.": [
+    "From phase space to the pendulum and the numerical integrator that simulates it.",
+    "От фазового пространства через маятник к численному интегратору.",
+    "从相空间到单摆，再到模拟它的数值积分器。",
+    "位相空間から振り子へ、そしてその運動を再現する数値積分へ。",
+    "Del espacio de fases al péndulo y al integrador numérico que simula su movimiento."
+  ],
   "Математика, фізика, інформатика й програмування на одній карті.": [
     "Mathematics, physics, computer science, and programming on one map.",
     "Математика, физика, информатика и программирование на одной карте.",

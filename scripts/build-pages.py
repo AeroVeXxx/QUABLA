@@ -76,7 +76,8 @@ def build_site(archive, output):
     with tempfile.TemporaryDirectory(prefix=".quabla-pages-", dir=output.parent) as temporary:
         stage = Path(temporary) / "site"
         stage.mkdir()
-        shutil.copy2(ROOT / "index.html", stage)
+        for filename in ("index.html", "google562257c8fdf64900.html"):
+            shutil.copy2(ROOT / filename, stage)
         for directory in ("assets", "content", "css", "js", "vendor"):
             ignore = shutil.ignore_patterns("problem-bank", ".problem-bank-*") if directory == "content" else None
             shutil.copytree(ROOT / directory, stage / directory, ignore=ignore)

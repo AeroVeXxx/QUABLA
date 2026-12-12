@@ -1,30 +1,74 @@
 <!doctype html> <html lang=en> <head> <meta charset=utf-8> <meta name=viewport content="width=device-width,initial-scale=1"> <meta name=description content="QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming."> <meta name="quabla-support-api" content="https://worthy-trust-production-4cea7f10.up.railway.app/api/support/"><title>QUABLA</title> <script>try{const{theme:theme,language:language}=JSON.parse(localStorage.getItem("fractal.library.v1"))?.prefs??{};const root=document.documentElement;root.dataset.theme=theme==="dark"||theme==="system"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(["uk","en","ru","zh-Hans","ja","es"].includes(language))root.lang=language}catch{document.documentElement.dataset.theme="light"}</script> <link id=favicon rel=icon type=image/svg+xml href=assets/branding/mark-paper.svg> <link rel=preload href=assets/fonts/manrope-latin-dIRggexSg.woff2 as=font type=font/woff2 crossorigin> <link rel=stylesheet href=vendor/katex/katex.min.css> <link rel=stylesheet href=css/fonts.css> <link rel=stylesheet href=css/base.css> <link rel=stylesheet href=css/pages.css> <link rel=stylesheet href=css/reader.css> <link rel=stylesheet href=css/explore.css> <link rel=stylesheet href=css/labs.css> <link rel=stylesheet href=css/index.css> <link rel=stylesheet href=css/tree.css> <link rel=stylesheet href=css/reading.css> <link rel=stylesheet href=css/icon-motion.css> <link rel=stylesheet href=css/problems.css> <link rel=stylesheet href=css/appearance.css><link rel=stylesheet href=css/support.css> <link rel="stylesheet" href="css/site-intro.css"> <link rel="stylesheet" href="css/app-entrance.css"> <script defer=defer src=vendor/katex/katex.min.js></script> <script type=module src=js/app.js></script> </head> <body> <a class=skip href=#main id=skip hidden>Перейти до вмісту</a> <div id=shell> <aside id=sidebar class=sidebar role=dialog aria-modal=true aria-label="Меню QUABLA" aria-hidden=true inert></aside> <button type=button class=scrim aria-label="Закрити меню" data-action=nav tabindex=-1></button> <div class=workspace> <header id=topbar class=topbar></header> <main id=main tabindex=-1><div class=initial role=status><p>Opening QUABLA…</p></div></main> <nav id=mobile-nav class=mobile-nav aria-label="Головні розділи"></nav> </div> </div>
 <div class="app-entrance" aria-hidden="true" hidden>
-  <div class="app-entrance-seal">
-    <div class="app-entrance-stage">
-      <div class="app-entrance-space">
-        <div class="app-entrance-orbit app-entrance-math"><span class="app-entrance-travel"><i class="app-entrance-bead"></i></span></div>
-        <div class="app-entrance-orbit app-entrance-physics"><span class="app-entrance-travel"><i class="app-entrance-bead"></i></span></div>
-        <div class="app-entrance-orbit app-entrance-program"><span class="app-entrance-travel"><i class="app-entrance-bead"></i></span></div>
-        <div class="app-entrance-orbit app-entrance-cs"><span class="app-entrance-travel"><i class="app-entrance-bead"></i></span></div>
-        <div class="app-entrance-emblem">
-          <span class="app-entrance-edge" style="--edge-angle:30deg;--edge-light:85%"></span>
-          <span class="app-entrance-edge" style="--edge-angle:90deg;--edge-light:55%"></span>
-          <span class="app-entrance-edge" style="--edge-angle:150deg;--edge-light:25%"></span>
-          <span class="app-entrance-edge" style="--edge-angle:210deg;--edge-light:34%"></span>
-          <span class="app-entrance-edge" style="--edge-angle:270deg;--edge-light:63%"></span>
-          <span class="app-entrance-edge" style="--edge-angle:330deg;--edge-light:100%"></span>
-          <span class="app-entrance-plate app-entrance-back"></span>
-          <span class="app-entrance-plate app-entrance-front">
-            <svg class="app-entrance-mark" viewBox="0 0 40 40" focusable="false">
-              <use href="assets/branding/mark.svg#quabla-frame"/>
-              <use class="app-entrance-letter" href="assets/branding/mark.svg#quabla-letter"/>
-            </svg>
-          </span>
-        </div>
+  <div class="app-entrance-board">
+    <div class="app-entrance-writing">
+      <div class="app-entrance-emblem">
+        <div class="app-entrance-orbits"><i></i><i></i></div>
+        <svg class="app-entrance-mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+          <use href="assets/branding/mark.svg#quabla-outline"/>
+          <use href="assets/branding/mark.svg#quabla-folds"/>
+          <use class="app-entrance-letter" href="assets/branding/mark.svg#quabla-q-ring"/>
+          <use class="app-entrance-letter" href="assets/branding/mark.svg#quabla-q-tail"/>
+        </svg>
       </div>
+      <svg class="app-entrance-word" viewBox="0 0 246 62" fill="none" focusable="false">
+        <defs>
+          <pattern id="quabla-chalk-grain" width="12" height="9" patternUnits="userSpaceOnUse">
+            <rect width="12" height="9" fill="white"/>
+            <circle cx="2" cy="3" r=".7" fill="black" opacity=".35"/>
+            <path d="m7 1 1.5 .6m1.7 5.3 1.5-.4m-7.4.7 1.2.4" stroke="black" stroke-width=".7" opacity=".38"/>
+          </pattern>
+          <mask id="quabla-chalk-texture" x="0" y="0" width="246" height="62" maskUnits="userSpaceOnUse">
+            <rect width="246" height="62" fill="url(#quabla-chalk-grain)"/>
+          </mask>
+          <clipPath id="quabla-chalk-wipe">
+            <rect width="246" height="62" data-clean-edge=""/>
+          </clipPath>
+        </defs>
+        <g clip-path="url(#quabla-chalk-wipe)">
+          <g class="app-entrance-ink" mask="url(#quabla-chalk-texture)">
+            <g>
+              <path pathLength="1" d="M37 30.6C37.1 17.3 31.3 10.2 22.2 10.1 12.5 10 7.2 18.1 7.1 31.2 7 43.9 12.3 51.1 22.4 51 32.1 51 37.2 42.6 37 30.6Z"/>
+              <path pathLength="1" d="M26 39.7q5.6 6.9 13.4 12.5"/>
+            </g>
+            <g><path pathLength="1" d="M49.1 10.2 49 35.4C49 46 53.9 51 63.6 51 73 51 78 45.3 78 35.1l.3-24.9"/></g>
+            <g>
+              <path pathLength="1" d="M88.6 50.5q8.3-21.2 17-40.2l16.9 40.5"/>
+              <path pathLength="1" d="M94.9 36.8q10.5-.2 21.4.3"/>
+            </g>
+            <g>
+              <path pathLength="1" d="M133.8 50.6l.3-40.3h13.2c8.9 0 13.3 3.8 13.2 10 0 6.4-4.9 10-13.1 10.2l-12.4.1"/>
+              <path pathLength="1" d="M147.1 30.5c10.2 0 15.6 3.5 15.6 10.3 0 6.9-5.5 10.1-14.9 10.1l-14-.3"/>
+            </g>
+            <g><path pathLength="1" d="M174.3 10.1q-.1 20.2-.3 40.5l23.1.2"/></g>
+            <g>
+              <path pathLength="1" d="M204.5 50.6q7.7-19.9 17.2-40.2l18 40.2"/>
+              <path pathLength="1" d="M210.2 37.4q11.2-.5 23.5-.3"/>
+            </g>
+          </g>
+        </g>
+        <g class="app-entrance-chalk">
+          <path d="M0-2.2 11-2.8 13-1v3.2L1 2.4-.8.7Z" fill="#f5f5f4"/>
+          <path d="M1 2.4 13 2.2 11 3.6 1.2 3.4Z" fill="#acbdd6"/>
+          <circle cx="-2.4" cy="4.5" r=".7" fill="currentColor" opacity=".55"/>
+          <circle cx="-4.7" cy="2" r=".65" fill="currentColor" opacity=".36"/>
+        </g>
+        <g class="app-entrance-eraser">
+          <g class="app-entrance-dust" fill="currentColor">
+            <path d="M-46-13q17-2 35 1v25q-17 1-33-1Z" opacity=".065"/>
+            <circle cx="-18" cy="-16" r="1.1" opacity=".59"/>
+            <circle cx="-23" cy="14" r=".8" opacity=".67"/>
+            <circle cx="-26" cy="-4" r=".8" opacity=".56"/>
+            <circle cx="-35" cy="7" r=".8" opacity=".44"/>
+            <circle cx="-45" cy="-9" r=".7" opacity=".39"/>
+          </g>
+          <rect x="-10" y="-26" width="23" height="57" rx="4" fill="#131f34" opacity=".52"/>
+          <rect x="-13" y="-27" width="25" height="55" rx="3.6" fill="#6b7c9a"/>
+          <path d="M-8-27h14a5 5 0 0 1 5 5v44a5 5 0 0 1-5 5H-8Z" fill="#9caecb"/>
+          <path d="M-5-24h11m-11 48h11M-9-24v48" stroke="#d5e1f2" stroke-width=".9" opacity=".8"/>
+        </g>
+      </svg>
     </div>
-    <strong class="app-entrance-word"><span>QUABLA</span></strong>
   </div>
 </div>
 <dialog id=palette aria-labelledby=palette-title></dialog> <div id=toast role=status></div> <noscript>Enable JavaScript to use QUABLA.</noscript> <script>
@@ -51,11 +95,68 @@
     const listeners = new AbortController();
     const immediate = { capture: true, passive: true, signal: listeners.signal };
     entrance.hidden = false;
-    const fallback = setTimeout(dismiss, 1450);
+    const word = entrance.querySelector(".app-entrance-word");
+    const chalk = word.querySelector(".app-entrance-chalk");
+    const eraser = word.querySelector(".app-entrance-eraser");
+    const dust = word.querySelector(".app-entrance-dust");
+    const edge = word.querySelector("[data-clean-edge]");
+    const width = word.viewBox.baseVal.width;
+    let penTime = 120;
+    const strokes = Array.from(word.querySelectorAll(".app-entrance-ink path"), path => {
+      const length = path.getTotalLength();
+      const duration = 17 + .68 * length;
+      const stroke = { path, length, start: penTime, duration };
+      penTime += duration + (path.nextElementSibling ? 13 : 22);
+      return stroke;
+    });
+    const wipeStart = penTime + 120;
+    const wipeDuration = 490;
+    const total = wipeStart + wipeDuration + 170;
+    const clamp = fraction => Math.max(0, Math.min(1, fraction));
+    let frame = 0, current = 0;
+    entrance.style.setProperty("--entrance-duration", total + "ms");
+    const started = performance.now();
+    frame = requestAnimationFrame(animate);
+    const fallback = setTimeout(dismiss, total + 180);
+
+    function animate(now) {
+      const elapsed = now - started;
+      while (current < strokes.length && elapsed >= strokes[current].start + strokes[current].duration) {
+        const { path } = strokes[current++];
+        path.style.strokeDashoffset = 0;
+        path.style.opacity = 1;
+      }
+      const stroke = strokes[current];
+      if (stroke && elapsed >= stroke.start) {
+        const progress = clamp((elapsed - stroke.start) / stroke.duration);
+        const distance = progress + Math.sin(progress * Math.PI * 2) * .026;
+        const tip = stroke.path.getPointAtLength(distance * stroke.length);
+        stroke.path.style.strokeDashoffset = 1 - distance;
+        stroke.path.style.opacity = 1;
+        chalk.setAttribute("transform", `translate(${tip.x} ${tip.y}) rotate(${-37 + 6 * Math.sin(elapsed / 42)})`);
+        chalk.style.opacity = Math.min(1, progress * 9);
+      } else chalk.style.opacity = 0;
+
+      if (elapsed >= wipeStart) {
+        const progress = clamp((elapsed - wipeStart) / wipeDuration);
+        const move = progress * progress * (3 - 2 * progress);
+        const x = -22 + (width + 47) * move;
+        const clean = clamp((x - 11) / width) * width;
+        edge.setAttribute("x", clean);
+        edge.setAttribute("width", width - clean);
+        eraser.setAttribute("transform", `translate(${x} ${31 + 1.9 * Math.sin(progress * Math.PI)}) rotate(${-7 + 10 * move})`);
+        eraser.style.opacity = Math.min(1, progress * 13, (1 - progress) * 14);
+        dust.setAttribute("transform", `translate(${-9 * Math.sin(progress * Math.PI)} ${3 * move})`);
+      }
+      if (elapsed < wipeStart + wipeDuration) frame = requestAnimationFrame(animate);
+    }
+
     function dismiss() {
       clearTimeout(fallback);
+      cancelAnimationFrame(frame);
       listeners.abort();
       entrance.remove();
+      document.dispatchEvent(new Event("quabla:entrance-end"));
     }
 
     for (const event of ["pointerdown", "keydown", "wheel", "hashchange", "pagehide"]) {
@@ -64,7 +165,7 @@
     reduced.addEventListener("change", dismiss, { signal: listeners.signal });
     document.addEventListener("visibilitychange", () => { if (document.hidden) dismiss(); }, { signal: listeners.signal });
     entrance.addEventListener("animationend", event => {
-      if (event.target === entrance && event.animationName === "app-entrance-clear") dismiss();
+      if (event.target === entrance && event.animationName === "entrance-dismiss") dismiss();
     }, { signal: listeners.signal });
   })();
 </script> </body> </html>
