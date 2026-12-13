@@ -52,7 +52,7 @@ The server serves the site and the support API. [Open the local map](http://loca
 
 ### Import the olympiad workbook
 
-The public checkout includes 1,000 problems with complete statements, official source links, and solutions in the cards or at the source. It covers 775 physics problems from Fyziklani and Physics Brawl Online and 225 mathematical olympiad or training problems from NZMO and Nemotron-IMO-Bench. The **Open collection** button selects these problems when the full local archive is also installed. Find attribution and licenses in the [collection notes](content/problem-open/README.md).
+The public checkout includes 1,000 problems with complete statements, official source links, and solutions in the cards or at the source. It covers 775 physics problems from Fyziklani and Physics Brawl Online and 225 mathematical olympiad or training problems from NZMO and Nemotron-IMO-Bench. These problems are included in the full archive. Find attribution and licenses in the [collection notes](content/problem-open/README.md).
 
 The interface is available in six languages. To use the full archive locally, install Python and `lxml`, then run this from the project directory.
 
@@ -61,7 +61,7 @@ python -m pip install lxml
 python .\scripts\import-problems.py "C:\path\to\Олимпиадные задачи.xlsx"
 ```
 
-The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, a searchable index, and the counts shown in the introduction. Git excludes the generated directory. The GitHub Pages workflow takes the exported archive from a separate release asset. **Problems → All problems** lists the workbook and open problem collection together, with overlapping records counted once. [Open the local problem archive](http://localhost:8080/#/problems)
+The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, a searchable index, and the counts shown in the introduction. Git excludes the generated directory. The GitHub Pages workflow takes the exported archive from a separate release asset. **Problems** opens the combined archive directly and counts overlapping records once. [Open the local problem archive](http://localhost:8080/#/problems)
 
 Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate uses a base rating and available round, grade, and problem order. Each card lists its base rating in the details. Training collections show the publication year.
 
@@ -76,7 +76,7 @@ The site previews these original pages locally. For entries with linked original
 
 ## GitHub Pages
 
-The GitHub Actions workflow publishes the full problem archive alongside the website. A deployment from `main` alone contains the 1,000 problems in `content/problem-open/`.
+The GitHub Actions workflow publishes the full problem archive alongside the website using the `problem-archive` release asset.
 
 1. Use the exported `quabla-problem-bank.tar.gz` file, or create it from your existing `content/problem-bank/` directory. Run this from the repository root on Windows.
 
@@ -88,7 +88,7 @@ The GitHub Actions workflow publishes the full problem archive alongside the web
 2. In **Releases**, create and publish a release tagged `problem-archive`. Attach `quabla-problem-bank.tar.gz` with that exact filename.
 3. Push the project with `.github/workflows/pages.yml`. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
 4. Under **Actions → Publish QUABLA**, select **Run workflow** on `main`. Later pushes to `main` run the workflow automatically.
-5. Open the deployed **Problems** page and select **All problems**. For the current archive, the total is **42,919**.
+5. Open the deployed **Problems** page. The current archive shows **42,919** problems on entry.
 
 The build checks the problem index, solution files and referenced figures before deployment. To update the archive, replace the release asset and run **Publish QUABLA** again. [GitHub Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 

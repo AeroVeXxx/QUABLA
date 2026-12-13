@@ -88,7 +88,6 @@ function combineCatalogs(local, open) {
   bank.added = new Set(open?.added ?? []);
   bank.bundledOnly = !local;
   if (!local || !open) return bank;
-  const openIds = new Set(bank.openPositions.keys());
 
   const vocabularies = [[4, "contests"], [5, "countries"], [8, "rounds"], [12, "languages"], [13, "topics"]];
   const indexes = vocabularies.map(([slot, field]) => {
@@ -109,7 +108,6 @@ function combineCatalogs(local, open) {
     for (const [slot, lookup] of indexes) task[slot] = lookup[row[slot]];
     local.rows.push(task);
   }
-  bank.openRows = local.rows.filter(row => openIds.has(row[0]));
   return bank;
 }
 
@@ -143,13 +141,6 @@ function loadCatalog() {
       }))];
     });
     bank.byScience = summarizeSciences(bank.rows);
-    if (bank.openRows) {
-      bank.openCollection = {
-        rows: bank.openRows,
-        byScience: summarizeSciences(bank.openRows),
-        tagCount: new Set(bank.openRows.flatMap(row => bank.sourceTopics[row[13]])).size,
-      };
-    }
     return bank;
   }).catch(error => {
     catalog = undefined;
@@ -157,11 +148,11 @@ function loadCatalog() {
   });
 }
 
-function detail(bank, id, locale, solution, preferOpen) {
+function detail(bank, id, locale, solution) {
   if (bank.demo) return Promise.resolve(demoProblem(id, locale.index, solution));
   const index = bank.positions.get(id);
   const openIndex = bank.openPositions.get(id);
-  const fromOpen = openIndex !== undefined && (preferOpen || index >= bank.localCount);
+  const fromOpen = openIndex !== undefined && index >= bank.localCount;
   const shard = fromOpen ? Math.floor(openIndex / bank.openSize) : Math.floor(index / bank.size);
   const file = (solution ? "s" : "p") + shard + ".json";
   const base = fromOpen ? openDirectory : directory;
@@ -442,26 +433,19 @@ function updateTopicPanel(panel, topic, activeSub, data, language, animate) {
 
 function listView(page, bank, filters, language, signal) {
   const { label, number } = language;
+  const { rows, byScience } = bank;
   const searchIndex = new Map();
-  const openOnly = () => filters.get("collection") === "open" && !!bank.openCollection;
-  const collection = () => openOnly() ? bank.openCollection : bank;
   const at = filters.get("subject");
-  const browseTopics = at || filters.has("topic") ||
-    (filters.get("added") !== "1" && filters.get("collection") !== "open");
-  const rows = collection().rows;
+  const browseTopics = at || filters.has("topic") || filters.get("q");
   const subjectRows = at ? rows.filter(row => row[14] === at) : rows;
   const levelOptions = difficultyLevels.map(level => `<option value="${level}">${number.format(level)}</option>`).join("");
   page.innerHTML = `<header class="problem-heading">
     <div class="problem-heading-inner">
-      <div class="problem-heading-title"><div class="problem-heading-context">
+      <div class="problem-heading-title">
         <p class="problem-kicker">${esc(label(bank.demo ? "demo" : bank.bundledOnly ? "openArchive" : "archive"))}</p>
-        ${bank.openCollection ? `<div class="problem-collection-picker" role="group" aria-label="${esc(label("collectionScope"))}">
-          ${action(`${label("allProblems")} · ${number.format(bank.rows.length)}`, "problems", 'data-problem-collection="all"')}
-          ${action(`${label("openCollection")} · ${number.format(bank.openCollection.rows.length)}`, "catalog", 'data-problem-collection="open" data-open-collection')}
-        </div>` : ""}
+        <h1 tabindex="-1" data-problem-top>${esc(label("problems"))}</h1>
+        ${bank.demo ? `<p class="problem-lead">${esc(label("sampleNote"))}</p>` : ""}
       </div>
-      <h1 tabindex="-1" data-problem-top>${esc(label("problems"))}</h1>
-      ${bank.demo ? `<p class="problem-lead">${esc(label("sampleNote"))}</p>` : ""}</div>
       <form class="problem-search" role="search">
         <input type="search" name="q" maxlength="140" autocomplete="off" spellcheck="false" aria-label="${esc(label("search"))}" placeholder="${esc(label("search"))}" value="${esc(filters.get("q") || "")}">
         <button type="submit" aria-label="${esc(label("search"))}">${icon("search")}</button>
@@ -557,7 +541,6 @@ function listView(page, bank, filters, language, signal) {
   const filterButton = page.querySelector("[data-filters]");
   const filterPanel = page.querySelector(".problem-facets");
   const addedButton = page.querySelector("[data-added]");
-  const collectionButtons = page.querySelectorAll("[data-problem-collection]");
   const minimum = page.querySelector("[name=min]");
   const maximum = page.querySelector("[name=max]");
   const levelValue = page.querySelector("[data-level-value]");
@@ -582,21 +565,16 @@ function listView(page, bank, filters, language, signal) {
   }
 
   function drawTopics() {
-    const { rows, byScience, tagCount: totalTags } = collection();
-    const selectedCollection = openOnly() ? "open" : "all";
-    for (const button of collectionButtons) {
-      button.setAttribute("aria-pressed", String(button.dataset.problemCollection === selectedCollection));
-    }
     for (const button of page.querySelectorAll("[data-science]")) {
       const subject = button.dataset.science;
       button.setAttribute("aria-pressed", String(subject === (filters.get("subject") || "")));
       button.lastElementChild.textContent = number.format(subject ? byScience.get(subject).count : rows.length);
     }
-    sourcePicker.querySelector("[data-source-tag-total]").textContent = number.format(totalTags ?? bank.sourceTopicNames.size);
+    sourcePicker.querySelector("[data-source-tag-total]").textContent = number.format(bank.sourceTopicNames.size);
     const topic = filters.get("topic") || "";
     const sub = filters.get("sub") || "";
     const query = filters.get("q") || "";
-    const nextLayout = JSON.stringify([openOnly(), filters.get("subject"), query, query ? topic : ""]);
+    const nextLayout = JSON.stringify([filters.get("subject"), query, query ? topic : ""]);
     const animate = Boolean(topicLayout) && !motion.matches;
     if (topicLayout !== nextLayout) {
       topicLayout = nextLayout;
@@ -615,12 +593,12 @@ function listView(page, bank, filters, language, signal) {
 
   function drawArchiveTopics() {
     const [subject, topic, sub] = ["subject", "topic", "sub"].map(key => filters.get(key) || "");
-    const scope = JSON.stringify([openOnly(), subject, topic, sub]);
+    const scope = JSON.stringify([subject, topic, sub]);
     if (scope !== tagScope) {
       tagScope = scope;
       tagCount = 36;
       const totals = new Map();
-      for (const row of collection().rows) {
+      for (const row of rows) {
         if ((subject && subject !== row[14]) || (topic && topic !== row[2]) || (sub && sub !== row[3])) continue;
         for (const key of bank.sourceTopics[row[13]]) totals.set(key, (totals.get(key) ?? 0) + 1);
       }
@@ -644,8 +622,7 @@ function listView(page, bank, filters, language, signal) {
     observer?.disconnect();
     cards = new AbortController();
     const cardSignal = cards.signal;
-    const preferOpen = openOnly();
-    matches = filteredRows(collection().rows, bank, filters, language, searchIndex);
+    matches = filteredRows(rows, bank, filters, language, searchIndex);
     const [min, max] = difficultyRange(filters);
     addedButton?.setAttribute("aria-pressed", String(filters.get("added") === "1"));
     minimum.value = min;
@@ -677,9 +654,9 @@ function listView(page, bank, filters, language, signal) {
     random.disabled = !matches.length;
     selected.innerHTML = pinnedRow ? problemCard(bank, pinnedRow, language, true) :
       pinned ? `<p class="problem-empty">${esc(label("missing"))} ${action(label("close"), "close", "data-dismiss-problem")}</p>` : "";
-    const rows = matches.slice(start, end);
+    const pageRows = matches.slice(start, end);
     resultElement.innerHTML = matches.length ?
-      `<ol class="problem-list">${rows.filter(row => row[0] !== pinned).map(row => `<li>${problemCard(bank, row, language)}</li>`).join("")}</ol>` :
+      `<ol class="problem-list">${pageRows.filter(row => row[0] !== pinned).map(row => `<li>${problemCard(bank, row, language)}</li>`).join("")}</ol>` :
       `<p class="problem-empty">${esc(label("none"))}</p>`;
     pagination.hidden = lastPage === 1;
     pagination.innerHTML = lastPage === 1 ? "" :
@@ -690,7 +667,7 @@ function listView(page, bank, filters, language, signal) {
     const load = card => {
       const id = card.dataset.problem;
       const row = bank.rows[bank.positions.get(id)];
-      fillCard(card, bank, row, language, cardSignal, open, preferOpen);
+      fillCard(card, bank, row, language, cardSignal, open);
     };
     const entries = [...page.querySelectorAll("[data-problem]")];
     const immediate = entries.splice(0, 2);
@@ -719,7 +696,6 @@ function listView(page, bank, filters, language, signal) {
 
   function refreshSources() {
     const subject = filters.get("subject");
-    const { rows } = collection();
     const subjectRows = subject ? rows.filter(row => row[14] === subject) : rows;
     for (const field of ["year", "contest", "country"]) refreshOptions(field, subjectRows);
   }
@@ -797,24 +773,6 @@ function listView(page, bank, filters, language, signal) {
     scrollTo({ top: 0, behavior: motion.matches ? "instant" : "smooth" });
   }, { signal });
   page.addEventListener("click", event => {
-    const archive = event.target.closest("[data-problem-collection]");
-    if (archive) {
-      const showOpen = archive.dataset.problemCollection === "open";
-      if (showOpen === openOnly()) return;
-      if (showOpen) filters.set("collection", "open");
-      else filters.delete("collection");
-      const topic = filters.get("topic");
-      const sub = filters.get("sub");
-      const tag = normalize(filters.get("tag") || "");
-      const subject = filters.get("subject");
-      const rows = collection().rows.filter(row => !subject || row[14] === subject);
-      if (topic && !rows.some(row => row[2] === topic)) filters.delete("topic");
-      if (sub && !rows.some(row => row[2] === topic && row[3] === sub)) filters.delete("sub");
-      if (tag && !rows.some(row => bank.sourceTopics[row[13]].includes(tag))) filters.delete("tag");
-      refreshSources();
-      updateResults(true);
-      return;
-    }
     if (event.target.closest("[data-added]")) {
       apply("added", filters.get("added") === "1" ? "" : "1");
       return;
@@ -852,7 +810,7 @@ function listView(page, bank, filters, language, signal) {
       filters.delete("topic");
       filters.delete("sub");
       filters.delete("tag");
-      topicPicker.open = true;
+      topicPicker.open = Boolean(value || filters.get("q"));
       refreshSources();
       updateResults(true);
       return;
@@ -1147,14 +1105,14 @@ function sourcePreview(host, edition, label, signal) {
   host.append(details);
 }
 
-async function fillCard(card, bank, row, language, signal, open, preferOpen) {
+async function fillCard(card, bank, row, language, signal, open) {
   const { label, locale } = language;
   const [id, , topic, sub, , , , , , problem, , , sourceIndex] = row;
   const body = card.querySelector("[data-card-body]");
   let data;
   let pageImages = [];
   try {
-    data = await detail(bank, id, language, false, preferOpen);
+    data = await detail(bank, id, language, false);
     if (!data) throw new Error("Problem record is missing");
     if (!data.text && !signal.aborted) pageImages = (await archivedPages())[id] || [];
   } catch (error) {
@@ -1164,7 +1122,7 @@ async function fillCard(card, bank, row, language, signal, open, preferOpen) {
     body.querySelector("button").addEventListener("click", () => {
       body.setAttribute("aria-busy", "true");
       body.textContent = label("loading");
-      fillCard(card, bank, row, language, signal, open, preferOpen);
+      fillCard(card, bank, row, language, signal, open);
     }, { once: true, signal });
     return;
   }
@@ -1268,7 +1226,7 @@ async function fillCard(card, bank, row, language, signal, open, preferOpen) {
     }
   });
   reveal(body, "Solution", language, signal, async target => {
-    const solution = row[11] & (2 | 16) ? await detail(bank, id, language, true, preferOpen) : null;
+    const solution = row[11] & (2 | 16) ? await detail(bank, id, language, true) : null;
     if (signal.aborted) return;
     target.replaceChildren();
     if (solution) {
@@ -1296,6 +1254,8 @@ export function renderProblems(main, id, params) {
   let view;
   const filters = new URLSearchParams(params);
   if (id) filters.set("problem", id);
+  if (filters.get("collection") === "open") filters.delete("page");
+  filters.delete("collection");
   if (filters.has("level")) {
     const original = Number(filters.get("level"));
     if (!filters.has("min") && !filters.has("max") && [1, 2, 3, 4, 5].includes(original)) {
@@ -1304,7 +1264,7 @@ export function renderProblems(main, id, params) {
     }
     filters.delete("level");
   }
-  if (id || params.has("level")) history.replaceState(history.state, "", linkTo(filters));
+  if (id || params.has("level") || params.has("collection")) history.replaceState(history.state, "", linkTo(filters));
   const page = document.createElement("div");
   page.className = "problems-page";
   page.setAttribute("data-original-language", "");
