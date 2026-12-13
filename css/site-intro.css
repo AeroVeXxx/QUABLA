@@ -547,7 +547,6 @@
     color: var(--board-wall-ink);
   }
   .welcome-chapter-picker select {
-    appearance: none;
     width: 100%;
     height: 44px;
     padding: 0 35px 0 12px;
@@ -557,15 +556,6 @@
     background: var(--board-wall);
     font: 600 1rem/1.1 var(--sans);
     cursor: pointer;
-  }
-  .welcome-chapter-picker .icon {
-    position: absolute;
-    inset: 50% 12px auto auto;
-    width: 15px;
-    height: 15px;
-    translate: 0 -50%;
-    rotate: 90deg;
-    pointer-events: none;
   }
   .welcome-prev, .welcome-next { min-height: 44px; min-width: 86px; font-size: .88rem; }
   .welcome-topics a { min-block-size: 44px; }

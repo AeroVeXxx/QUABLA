@@ -66,7 +66,7 @@ export function sampleWelcomeBubbles(time, pointer) {
   return tracks.map(track => orbitBubbles(track, orbitalPath(track, camera), track.phase + time * track.speed, time));
 }
 
-function paintTrack(context, orbit, front, palette, opacity) {
+function paintTrack(context, orbit, front, palette, opacity, boost) {
   if (!orbit.points.length) return;
   const { color, points, wake, particles, visibility } = orbit;
   context.save();
@@ -94,7 +94,9 @@ function paintTrack(context, orbit, front, palette, opacity) {
 
   if (!visibility) return;
   if ((particles[0].position[2] >= 0) === front) {
-    lineInk(context, wake, palette[color], 2.25 * particles[0].position[3], opacity * visibility * (front ? .52 : .20));
+    const scale = particles[0].position[3];
+    lineInk(context, wake, palette[color], (2.25 + 1.5 * boost) * scale, opacity * visibility * (front ? .52 : .20));
+    if (boost > .02) lineInk(context, wake, palette.ink, 1.18 * scale, opacity * visibility * boost * (front ? .85 : .36));
   }
 }
 
@@ -111,7 +113,7 @@ function paintBubbles(context, orbits, front, palette, layerOpacity) {
   }
 }
 
-export function paintWelcomeBubble(context, [x, y], radius, color, ink, opacity, solid = 0) {
+export function paintWelcomeBubble(context, [x, y], radius, color, ink, opacity, solid = 0, gloss = 1) {
   if (opacity <= .01) return;
   context.save();
   context.fillStyle = context.strokeStyle = color;
@@ -130,13 +132,15 @@ export function paintWelcomeBubble(context, [x, y], radius, color, ink, opacity,
     context.stroke();
   }
 
-  context.beginPath();
-  context.arc(x - .07 * radius, y - .07 * radius, .68 * radius, Math.PI * 1.06, Math.PI * 1.54);
-  context.strokeStyle = ink;
-  context.globalAlpha = opacity * .90;
-  context.lineWidth = Math.max(.7, radius * .16);
-  context.lineCap = "round";
-  context.stroke();
+  if (gloss > .02) {
+    context.beginPath();
+    context.arc(x - .07 * radius, y - .07 * radius, .68 * radius, Math.PI * 1.06, Math.PI * 1.54);
+    context.strokeStyle = ink;
+    context.globalAlpha = opacity * .90 * gloss;
+    context.lineWidth = Math.max(.7, radius * .16);
+    context.lineCap = "round";
+    context.stroke();
+  }
   context.restore();
 }
 
@@ -181,14 +185,14 @@ function paintCrest(context, palette, time, pointer, progress, scale) {
 }
 
 export function paintWelcomeOrbits(context, palette, {
-  time, progress, pointer = { x: 0, y: 0 }, compact, opacity = 1, bubbleOpacity = opacity, crestScale = 1,
+  time, progress, pointer = { x: 0, y: 0 }, compact, opacity = 1, bubbleOpacity = opacity, crestScale = 1, boost = 0,
 }) {
   if (!progress) return;
   const camera = opacity || bubbleOpacity ? orbitCamera(time, pointer) : null;
   const orbits = !opacity && !bubbleOpacity ? [] : tracks.map(track => {
     const path = orbitalPath(track, camera);
     const write = limit((progress - track.start) / .59);
-    const size = Math.max(2, Math.ceil(write * (compact ? 42 : 60)));
+    const size = Math.max(2, Math.ceil(write * (compact ? 36 : 60)));
     const phase = track.phase + time * track.speed;
     return {
       color: track.color,
@@ -198,10 +202,10 @@ export function paintWelcomeOrbits(context, palette, {
       visibility: limit((progress - .52) / .38),
     };
   });
-  for (const orbit of orbits) paintTrack(context, orbit, false, palette, opacity);
+  for (const orbit of orbits) paintTrack(context, orbit, false, palette, opacity, boost);
   if (bubbleOpacity) paintBubbles(context, orbits, false, palette, bubbleOpacity);
   paintCrest(context, palette, time, pointer, progress, crestScale);
-  for (const orbit of orbits) paintTrack(context, orbit, true, palette, opacity);
+  for (const orbit of orbits) paintTrack(context, orbit, true, palette, opacity, boost);
   if (bubbleOpacity) paintBubbles(context, orbits, true, palette, bubbleOpacity);
 }
 

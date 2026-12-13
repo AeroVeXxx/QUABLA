@@ -1,0 +1,252 @@
+.choice-field {
+  position: relative;
+  display: inline-grid;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  vertical-align: middle;
+  border-radius: var(--radius-control);
+}
+
+:is(.welcome-chapter-picker, .problem-select, .lab-field, .map-options .map-filters, .reader-related) > .choice-field {
+  inline-size: 100%;
+}
+
+.choice-field > select {
+  appearance: none;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline-end: 2.15rem;
+  background-image: none;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  transition: border-color var(--micro), background-color var(--micro);
+}
+
+.choice-trigger {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  inline-size: 100%;
+  padding-inline: 9px;
+  border-radius: inherit;
+  color: var(--muted);
+  touch-action: manipulation;
+}
+
+.choice-trigger .icon {
+  inline-size: 16px;
+  block-size: 16px;
+  rotate: 90deg;
+  transition: rotate .22s var(--ease), color var(--micro);
+}
+
+.choice-trigger[aria-expanded="true"] .icon { rotate: -90deg; color: var(--brand); }
+.choice-field > .choice-trigger[aria-expanded="true"] { background: transparent; }
+.choice-trigger:disabled { opacity: .45; cursor: default; }
+.choice-trigger:focus-visible { outline-offset: 2px; }
+.choice-field:has(.choice-trigger:is(:focus-visible, [aria-expanded="true"])) > select { border-color: var(--crest); }
+.choice-field:has(.choice-trigger[aria-expanded="true"]) > select { background-color: color-mix(in srgb, var(--surface) 59%, var(--active)); }
+
+@media (hover: hover) {
+  .choice-field:has(.choice-trigger:hover:not(:disabled)) > select {
+    border-color: var(--crest);
+    background-color: color-mix(in srgb, var(--surface) 69%, var(--active));
+  }
+}
+
+.choice-menu {
+  --choice-enter: -6px;
+  --choice-scale: .985;
+  --choice-surface: color-mix(in srgb, var(--surface) 91%, var(--raised));
+  position: fixed;
+  inset: var(--choice-y, 0px) auto auto var(--choice-x, 0px);
+  inline-size: var(--choice-width, 246px);
+  max-inline-size: none;
+  max-block-size: var(--choice-height, min(405px, 76dvh));
+  margin: 0;
+  padding: 5px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 1px solid var(--floating-line);
+  border-radius: 11px;
+  background: var(--choice-surface);
+  color: var(--ink);
+  box-shadow: 0 17px 43px var(--shadow), 0 2px 7px var(--shadow);
+  text-align: start;
+  transform-origin: top center;
+}
+
+.choice-menu[open] { display: flex; flex-direction: column; animation: choice-appear .22s var(--ease) both; }
+.choice-menu[open][data-closing] { animation: choice-dismiss .14s var(--ease) both; pointer-events: none; }
+.choice-menu[data-searchable] { block-size: var(--choice-height); }
+.choice-menu[data-above] { --choice-enter: 6px; inset-block: auto var(--choice-y); transform-origin: bottom center; }
+.choice-menu::backdrop { background: transparent; }
+
+.choice-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 5px 8px 10px;
+  margin-block-end: 4px;
+  border-block-end: 1px solid var(--hair);
+}
+
+.choice-menu-head h2 { font: 650 1rem/1.3 var(--sans); overflow-wrap: anywhere; }
+.choice-menu:not([data-sheet]) .choice-menu-head {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+}
+.choice-menu:not([data-sheet]) .choice-dismiss { display: none; }
+
+.choice-dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 8px;
+  color: var(--muted);
+  touch-action: manipulation;
+}
+
+.choice-dismiss:is(:hover, :focus-visible) { background: var(--hover); color: var(--ink); }
+.choice-dismiss:focus-visible { outline-offset: -2px; }
+.choice-dismiss .icon { inline-size: 17px; block-size: 17px; }
+
+.choice-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  min-inline-size: 0;
+  padding-inline: 10px 4px;
+  margin: 3px 3px 5px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  color: var(--quiet);
+  background: var(--bg);
+}
+.choice-search .icon { inline-size: 16px; block-size: 16px; }
+.choice-search input {
+  inline-size: 100%;
+  min-block-size: 36px;
+  min-inline-size: 0;
+  padding: 4px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: .87rem;
+}
+.choice-search:focus-within { border-color: var(--crest); }
+.choice-search input::placeholder { color: var(--quiet); }
+
+.choice-values {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding: 3px;
+  margin: 0;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair) transparent;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.choice-values:focus-visible { outline: none; }
+
+.choice-values li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 40px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: .89rem;
+  line-height: 1.32;
+  cursor: pointer;
+  transition: background-color var(--micro), border-color var(--micro);
+}
+.choice-values li + li { margin-block-start: 2px; }
+.choice-values li span { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.choice-values li .icon { inline-size: 17px; block-size: 17px; color: var(--quiet); }
+.choice-values li::after {
+  content: "";
+  flex: none;
+  inline-size: 10px;
+  block-size: 6px;
+  margin-inline: 2px;
+  border-inline-start: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  rotate: -45deg;
+  opacity: 0;
+}
+.choice-values li[aria-selected="true"] {
+  background: var(--active);
+  border-color: color-mix(in srgb, var(--crest) 26%, var(--active));
+  color: var(--brand);
+  font-weight: 650;
+}
+.choice-values li[aria-selected="true"] .icon { color: inherit; }
+.choice-values li[aria-selected="true"]::after { opacity: 1; }
+.choice-values li[aria-disabled="true"] { opacity: .5; cursor: default; }
+.choice-values:focus-visible li[data-current] { border-color: var(--crest); }
+.choice-values:focus-visible li[data-current]:not([aria-selected="true"]) { background: var(--hover); }
+
+@media (hover: hover) {
+  .choice-menu:not([data-sheet]) .choice-values li:hover:not([aria-disabled="true"]):not([aria-selected="true"]) { background: var(--hover); }
+}
+.choice-values li:active:not([aria-disabled="true"]) { background: var(--active); }
+
+.choice-empty { padding: 18px 12px; color: var(--muted); font-size: .89rem; }
+
+.choice-menu[data-sheet] {
+  --choice-enter: 16px;
+  --choice-scale: 1;
+  inset-block: auto var(--choice-y);
+  padding: 6px 7px max(8px, env(safe-area-inset-bottom, 0px));
+  border-radius: 16px;
+  transform-origin: bottom center;
+}
+.choice-menu[data-sheet]::backdrop {
+  background: color-mix(in srgb, var(--overlay) 87%, transparent);
+  animation: choice-scrim .2s var(--ease) both;
+  touch-action: none;
+}
+.choice-menu[data-sheet][data-closing]::backdrop { animation: choice-scrim .14s var(--ease) reverse both; }
+.choice-menu[data-sheet] .choice-values li { min-block-size: 49px; font-size: 1rem; padding: 9px 12px; }
+.choice-menu[data-sheet] .choice-search input { min-block-size: 44px; font-size: 16px; }
+
+@keyframes choice-appear { from { opacity: 0; transform: translateY(var(--choice-enter)) scale(var(--choice-scale)); } }
+@keyframes choice-dismiss { to { opacity: 0; transform: translateY(var(--choice-enter)) scale(var(--choice-scale)); } }
+@keyframes choice-scrim { from { opacity: 0; } }
+
+.language-options {
+  inline-size: min(215px, calc(100vw - 32px));
+  padding: 5px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface) 91%, var(--raised));
+  box-shadow: 0 17px 43px var(--shadow), 0 2px 7px var(--shadow);
+}
+.language-options button { min-block-size: 42px; padding-inline: 11px; border-radius: 7px; }
+.language-options button + button { margin-block-start: 2px; }
+.language-options button[aria-pressed="true"] span { color: inherit; }
+
+@media (max-width: 620px), (pointer: coarse) {
+  .choice-field > select { min-block-size: 42px; }
+  .language-options button { min-block-size: 46px; font-size: .91rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice-menu[open], .choice-menu[open]::backdrop { animation: none; }
+}

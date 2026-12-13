@@ -1,8 +1,15 @@
 import { chalkPoint, curve, limit, lineInk, mix } from "./welcome-chalk.js";
-import { orbitCenter, paintWelcomeBubble, paintWelcomeOrbits, sampleWelcomeBubbles } from "./welcome-orbits.js";
+import { orbitCenter, orbitHeight, paintWelcomeBubble, paintWelcomeOrbits, sampleWelcomeBubbles } from "./welcome-orbits.js";
 
 const [centerX, centerY] = orbitCenter;
 const phi = (1 + Math.sqrt(5)) / 2;
+const orbitHold = .55;
+const assemblyDuration = 2.25;
+const rotationDuration = 3.2;
+const releaseDuration = 2.55;
+const assembledAt = orbitHold + assemblyDuration;
+const releaseAt = assembledAt + rotationDuration;
+const cycleDuration = releaseAt + releaseDuration;
 
 function solid(vertices, faces) {
   const radius = Math.max(...vertices.map(vertex => Math.hypot(...vertex)));
@@ -42,17 +49,56 @@ const prism = solid([
   [0, 1, 2], [3, 5, 4], [0, 3, 4, 1], [1, 4, 5, 2], [2, 5, 3, 0],
 ]);
 
+function distancesFrom(mesh, contact) {
+  const neighbors = mesh.vertices.map(() => []);
+  for (const [a, b] of mesh.edges) {
+    neighbors[a].push(b);
+    neighbors[b].push(a);
+  }
+  const distances = neighbors.map(() => Infinity);
+  distances[contact] = 0;
+  const queue = [contact];
+  for (const corner of queue) {
+    for (const neighbor of neighbors[corner]) {
+      if (distances[neighbor] !== Infinity) continue;
+      distances[neighbor] = distances[corner] + 1;
+      queue.push(neighbor);
+    }
+  }
+  return distances;
+}
+
 const figures = [
   { mesh: icosahedron, color: "math", center: [-131, -68, 11], size: 62, tilt: [.56, -.28, -.20], delay: 0, spin: .31, contact: 1 },
   { mesh: octahedron, color: "physics", center: [130, -65, -13], size: 66, tilt: [-.51, .41, .21], delay: .09, spin: -.28, contact: 3 },
   { mesh: cube, color: "cs", center: [-115, 76, -11], size: 65, tilt: [.62, -.38, -.23], delay: .15, spin: .25, contact: 5 },
   { mesh: prism, color: "program", center: [119, 79, 14], size: 62, tilt: [-.51, .34, .49], delay: .22, spin: -.23, contact: 0 },
-];
+].map(figure => {
+  const distances = distancesFrom(figure.mesh, figure.contact);
+  return { ...figure, distances, farthest: Math.max(...distances) };
+});
 const crossLinks = [[0, 1, -30], [0, 2, 24], [1, 3, -25]];
+const lights = new Map();
 
 function smooth(value) {
   const amount = limit(value);
   return amount * amount * (3 - 2 * amount);
+}
+
+function pulse(age, duration) {
+  const amount = age / duration;
+  return amount > 0 && amount < 1 ? Math.sin(amount * Math.PI) ** 2 : 0;
+}
+
+function cycleAt(time, motion, pulseAge) {
+  if (!motion) return { assembly: 1, release: 0, wave: Infinity, manualWave: Infinity, inward: false };
+  const position = time % cycleDuration;
+  const assembly = limit((position - orbitHold) / assemblyDuration);
+  const release = limit((position - releaseAt) / releaseDuration);
+  const inward = release > 0;
+  // Leave the projection clock running when the choreography wraps around.
+  const wave = position - (inward ? releaseAt : assembledAt - .12);
+  return { assembly, release, wave, manualWave: pulseAge, inward };
 }
 
 function rotation(yaw, pitch, roll) {
@@ -81,44 +127,77 @@ function view(time, pointer, compact) {
   };
 }
 
-function moveBubble(point, index, phase, source, handoff) {
-  const start = source[index % source.length];
-  const original = index < source.length;
-  const release = original ? .09 : .15 + (index % 4) * .031;
-  const travel = smooth((phase - release) / (.63 + (index % 3) * .036));
-  const bend = Math.sin(travel * Math.PI);
-  const position = point.map((coordinate, axis) => mix(start.position[axis], coordinate, travel));
-  position[0] += 15 * Math.sin(index * 2.24) * bend;
-  position[1] += (13 + 22 * Math.cos(index * 2.11)) * bend;
-  const opacity = original ? handoff : smooth((phase - release) / .26);
-  const sourceOpacity = start.opacity * mix(.56, 1, limit((start.position[2] + 145) / 290));
-  const radius = start.radius * start.position[3] * (original ? 1 : .67);
-  return { position, opacity: mix(sourceOpacity, .94, travel) * opacity, radius, travel };
+function bubbleFlight(from, to, turn) {
+  const dx = to[0] - from[0], dy = to[1] - from[1];
+  const span = Math.hypot(dx, dy) || 1;
+  return amount => {
+    const arc = Math.sin(Math.PI * amount) * turn;
+    const glide = amount + Math.sin(2 * Math.PI * amount) * .052 * Math.sin(Math.PI * amount);
+    const y = from[1] + dy * glide;
+    const lift = dx / span * arc;
+    const clearance = lift < 0 ? y - 9 : orbitHeight - y - 9;
+    const boundedLift = lift ? lift * smooth(clearance / (1.6 * Math.abs(lift))) : 0;
+    return [from[0] + dx * glide - dy / span * arc, y + boundedLift,
+      mix(from[2], to[2], amount), mix(from[3], to[3], amount)];
+  };
 }
 
-function pose(figure, index, project, time, build, source, handoff) {
+function moveBubble(point, index, assembly, release, source, handoff, compact) {
+  const start = source[index % source.length];
+  const original = index < source.length;
+  const lift = original ? .065 : .12 + (index % 4) * .037;
+  const arrival = smooth((assembly - lift) / (.66 + (index % 3) * .041));
+  const departure = smooth((release - .18 - (index % 4) * .035) / .48);
+  const travel = arrival * (1 - departure);
+  const bend = 22 + 17 * Math.sin(index * 2.37);
+  const path = bubbleFlight(start.position, point, release ? -bend * 1.32 : bend);
+  const position = path(travel);
+  const opacity = original ? handoff : smooth((assembly - lift) / .27) * (1 - smooth((departure - .32) / .62));
+  const sourceOpacity = start.opacity * mix(.56, 1, limit((start.position[2] + 145) / 290));
+  const radius = start.radius * start.position[3] * (original ? 1 : .67);
+  const hasTrail = index < (compact ? 1 : 2) && travel > .08 && travel < .92;
+  const tail = hasTrail ? path(limit(travel + (release ? .14 : -.14))) : null;
+  return { position, opacity: mix(sourceOpacity, .94, travel) * opacity, radius, travel, tail };
+}
+
+function pose(figure, index, project, time, cycle, source, handoff, compact) {
   const { center, tilt, spin, size, delay } = figure;
-  const phase = limit((build - delay) / (1 - delay));
+  const assembly = limit((cycle.assembly - delay) / (1 - delay));
+  const stagger = (figures.length - 1 - index) * .046;
+  const release = limit((cycle.release - stagger) / (1 - stagger));
   const at = [center[0] + 3 * Math.cos(time * .58 + index), center[1] + 4.8 * Math.sin(time * .84 + index * 1.6), center[2]];
   const centerPoint = project(at);
-  const rotate = rotation(tilt[0] + time * spin, tilt[1] + .18 * Math.sin(time * .64 + index), tilt[2] + .12 * Math.sin(time * .79 + index));
+  const twist = Math.sin(release * Math.PI) ** 2;
+  const rotate = rotation(tilt[0] + time * spin + Math.sign(spin) * .34 * twist,
+    tilt[1] + .18 * Math.sin(time * .64 + index), tilt[2] + .12 * Math.sin(time * .79 + index) + .15 * twist);
   const points = figure.mesh.vertices.map((vertex, corner) => {
     const point = project(rotate(vertex).map((coordinate, axis) => at[axis] + coordinate * size));
-    if (phase === 1) return { position: point, opacity: .94, radius: 2.8, travel: 1 };
-    return moveBubble(point, corner, phase, source, handoff);
+    if (assembly === 1 && release === 0) return { position: point, opacity: .94, radius: 2.8, travel: 1, tail: null };
+    return moveBubble(point, corner, assembly, release, source, handoff, compact);
   });
-  return { ...figure, points, centerPoint, phase };
+  const connections = smooth((assembly - .52) / .44) * (1 - smooth((release - .10) / .48));
+  return { ...figure, points, centerPoint, assembly, release, connections };
 }
 
 function paintLight(context, [x, y], radius, tint, opacity) {
   if (opacity < .01) return;
-  const light = context.createRadialGradient(x, y, 0, x, y, radius);
-  light.addColorStop(0, tint);
-  light.addColorStop(.45, tint + "48");
-  light.addColorStop(1, tint + "00");
+  let texture = lights.get(tint);
+  if (!texture) {
+    texture = document.createElement("canvas");
+    texture.width = texture.height = 72;
+    const brush = texture.getContext("2d");
+    if (!brush) return;
+    const light = brush.createRadialGradient(36, 36, 0, 36, 36, 36);
+    light.addColorStop(0, tint);
+    light.addColorStop(.36, tint + "64");
+    light.addColorStop(.71, tint + "18");
+    light.addColorStop(1, tint + "00");
+    brush.fillStyle = light;
+    brush.fillRect(0, 0, 72, 72);
+    lights.set(tint, texture);
+  }
   context.globalAlpha = opacity;
-  context.fillStyle = light;
-  context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  context.drawImage(texture, x - radius, y - radius, radius * 2, radius * 2);
 }
 
 function pathBetween(from, to, bend) {
@@ -130,108 +209,182 @@ function pathBetween(from, to, bend) {
   };
 }
 
-function paintPaths(context, bodies, palette, age, compact) {
-  const steps = compact ? 12 : 22;
+function paintPulseOnPath(context, path, length, tint, ink, age, inward, compact) {
+  const sweep = age / .87;
+  if (sweep <= 0 || sweep >= 1) return;
+  const trailing = Math.max(0, sweep - .24);
+  const light = smooth(sweep / .16) * (1 - smooth((sweep - .76) / .24)) * length;
+  const pointAt = amount => path((inward ? 1 - amount : amount) * length);
+  const streak = curve(t => pointAt(mix(trailing, sweep, t)), compact ? 4 : 8);
+  if (!compact) lineInk(context, streak, tint, 4.8, .24 * light);
+  lineInk(context, streak, ink, 1.55, .83 * light);
+  const [x, y] = pointAt(sweep);
+  chalkPoint(context, x, y, 2.7, tint, light);
+}
+
+function paintPaths(context, bodies, palette, cycle, compact) {
+  const steps = compact ? 9 : 22;
   for (const [from, to, bend] of crossLinks) {
     const a = bodies[from], b = bodies[to];
-    const emerge = smooth((Math.min(a.phase, b.phase) - .70) / .29);
+    const emerge = Math.min(a.connections, b.connections) ** 2;
     if (!emerge) continue;
     const path = pathBetween(a.points[a.contact].position, b.points[b.contact].position, bend);
     lineInk(context, curve(t => path(t * emerge), steps), palette[a.color], .84, .34 * emerge, [2.6, 3.8]);
   }
 
   for (const [index, body] of bodies.entries()) {
-    const emerge = smooth((body.phase - .56) / .38);
+    const emerge = body.connections;
     if (!emerge) continue;
     const anchor = body.points[body.contact].position;
     const direction = Math.atan2(anchor[1] - centerY, anchor[0] - centerX);
-    const root = [centerX + 32 * Math.cos(direction), centerY + 32 * Math.sin(direction)];
+    const contact = mix(46, 32, emerge);
+    const root = [centerX + contact * Math.cos(direction), centerY + contact * Math.sin(direction)];
     const path = pathBetween(root, anchor, index % 2 ? -19 : 19);
     const tint = palette[body.color];
     lineInk(context, curve(t => path(t * emerge), steps), tint, 1.05, .57 * emerge);
-    const sweep = (age - .10 * index) / .89;
-    if (sweep < 0 || sweep > emerge) continue;
-    const trailing = Math.max(0, sweep - .26);
-    const light = smooth(sweep / .13) * (1 - .28 * smooth((sweep - .72) / .28));
-    const streak = curve(t => path(mix(trailing, sweep, t)), compact ? 4 : 8);
-    lineInk(context, streak, tint, 4.8, .24 * light);
-    lineInk(context, streak, palette.ink, 1.55, .83 * light);
-    const [x, y] = path(sweep);
-    chalkPoint(context, x, y, 2.7, tint, light);
+    const returnDelay = cycle.inward ? .15 + body.farthest * .084 : 0;
+    paintPulseOnPath(context, path, emerge, tint, palette.ink, cycle.wave - .10 * index - returnDelay, cycle.inward, compact);
+    paintPulseOnPath(context, path, emerge, tint, palette.ink, cycle.manualWave - .10 * index, false, compact);
   }
 }
 
-function paintFacets(context, body, tint, active) {
-  const alpha = smooth((body.phase - .69) / .31);
-  if (!alpha) return;
-  const faces = body.mesh.faces.map(face => {
+function paintFacets(context, body, tint, energy, time) {
+  const alpha = smooth((body.assembly - .66) / .34);
+  if (!alpha || body.release >= .51) return;
+  const faces = body.mesh.faces.map((face, index) => {
     const points = face.map(index => body.points[index].position);
     const depth = points.reduce((sum, point) => sum + point[2], 0) / points.length;
-    return { points, depth };
+    const light = face.reduce((sum, index) => sum + energy[index], 0) / face.length;
+    const fold = smooth((body.release - (index % 5) * .032) / .38);
+    return { points, depth, light, fold };
   }).sort((a, b) => a.depth - b.depth);
+  const pass = body.centerPoint[0] + body.size * Math.sin(time * .9 + body.center[0] * .02);
   context.fillStyle = tint;
-  for (const { points, depth } of faces) {
+  for (const { points, depth, light, fold } of faces) {
+    if (fold === 1) continue;
     const [a, b, c] = points;
     const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if (area <= 0) continue;
-    context.globalAlpha = alpha * (.08 + .13 * limit((depth - body.centerPoint[2] + 18) / 75) + active * .13);
+    const x = points.reduce((sum, point) => sum + point[0], 0) / points.length;
+    const y = points.reduce((sum, point) => sum + point[1], 0) / points.length;
+    const sheen = smooth(1 - Math.abs(x - pass) / (body.size * .83));
+    const near = limit((depth - body.centerPoint[2] + 18) / 75);
+    const foldAmount = .31 * fold;
+    context.globalAlpha = alpha * (1 - fold) * (.057 + .12 * near + .10 * sheen + .25 * light);
     context.beginPath();
-    context.moveTo(a[0], a[1]);
-    for (let i = 1; i < points.length; i++) context.lineTo(points[i][0], points[i][1]);
+    context.moveTo(mix(a[0], x, foldAmount), mix(a[1], y, foldAmount));
+    for (let i = 1; i < points.length; i++) {
+      context.lineTo(mix(points[i][0], x, foldAmount), mix(points[i][1], y, foldAmount));
+    }
     context.closePath();
     context.fill();
   }
 }
 
-function paintFigure(context, body, palette, age, index) {
-  const phase = body.phase;
+function paintFigure(context, body, palette, cycle, index, compact, time) {
   const tint = palette[body.color];
-  const hit = age - index * .10 - .81;
-  const active = hit >= 0 && hit < .71 ? Math.sin(Math.PI * hit / .71) : 0;
-  paintFacets(context, body, tint, active);
+  const wave = cycle.wave - index * .10 - (cycle.inward ? .015 : .63);
+  const manual = cycle.manualWave - index * .10 - .63;
+  const energy = body.distances.map(distance => {
+    const step = cycle.inward ? body.farthest - distance : distance;
+    return Math.max(pulse(wave - step * .139, .69), pulse(manual - distance * .139, .69));
+  });
+  paintFacets(context, body, tint, energy, time);
 
+  context.save();
+  context.strokeStyle = tint;
+  context.lineCap = "round";
+  if (compact) context.beginPath();
   for (const [i, [a, b]] of body.mesh.edges.entries()) {
-    const trace = smooth((phase - .46 - (i % 6) * .023) / .39);
-    if (!trace) continue;
+    const trace = smooth((body.assembly - .43 - (i % 6) * .027) / .42);
+    const retreat = smooth((body.release - .08 - (i % 7) * .027) / .42);
+    const length = trace * (1 - retreat);
+    if (length < .008) continue;
     const from = body.points[a].position, to = body.points[b].position;
-    const edgeDepth = (from[2] + to[2]) * .5 - body.centerPoint[2];
-    const near = limit((edgeDepth + body.size * .7) / body.size * .75);
-    const end = [mix(from[0], to[0], trace), mix(from[1], to[1], trace)];
-    const glow = active ? active * (.4 + .6 * Math.sin(hit * 5 + i * .37) ** 2) : 0;
-    lineInk(context, [from, end], tint, .85 + near * .82 + .44 * glow, trace * (.28 + .56 * near + .13 * glow));
-    if (glow > .3) lineInk(context, [from, end], palette.ink, .65, trace * glow * .63);
-  }
+    const x = mix(from[0], to[0], length), y = mix(from[1], to[1], length);
+    if (!compact) context.beginPath();
+    context.moveTo(from[0], from[1]);
+    context.lineTo(x, y);
+    if (compact) continue;
 
-  const points = [...body.points].sort((a, b) => a.position[2] - b.position[2]);
-  for (const { position, opacity, radius, travel } of points) {
+    const depth = (from[2] + to[2]) * .5 - body.centerPoint[2];
+    const near = limit((depth + body.size * .7) / (body.size * 1.35));
+    const glow = (energy[a] + energy[b]) * .5;
+    context.globalAlpha = length * (.29 + .57 * near + .13 * glow);
+    context.lineWidth = .85 + .88 * near + .54 * glow;
+    context.strokeStyle = tint;
+    context.stroke();
+    if (glow > .03) {
+      context.globalAlpha = length * glow * .71;
+      context.lineWidth = .74;
+      context.strokeStyle = palette.ink;
+      context.stroke();
+    }
+    const spark = Math.sin(retreat * Math.PI);
+    if (i % 4 === 0 && spark > .06) chalkPoint(context, x, y, 1.47 + .42 * glow, tint, .67 * spark);
+  }
+  if (compact) {
+    const lit = Math.max(...energy);
+    context.globalAlpha = (.57 + lit * .26) * smooth((body.assembly - .43) / .27) * (1 - smooth(body.release / .68));
+    context.lineWidth = 1.27 + .35 * lit;
+    context.stroke();
+  }
+  context.restore();
+
+  const points = body.points.map((point, corner) => ({ ...point, light: energy[corner] }));
+  points.sort((a, b) => a.position[2] - b.position[2]);
+  for (const { position, opacity, radius, travel, light } of points) {
     const near = limit((position[2] - body.centerPoint[2] + body.size) / (body.size * 2));
-    const size = mix(radius, (1.8 + near * 1.35 + active * 1.5) * position[3], travel);
-    paintWelcomeBubble(context, position, size, tint, palette.ink, opacity * mix(1, .56 + near * .44, travel), smooth((travel - .53) / .47));
+    const size = mix(radius, (1.8 + near * 1.35 + light * 1.95) * position[3], travel);
+    const gloss = compact ? 1 - smooth((travel - .55) / .45) : 1;
+    paintWelcomeBubble(context, position, size, tint, palette.ink, opacity * mix(1, .57 + near * .43, travel), smooth((travel - .52) / .48), gloss);
+  }
+}
+
+function paintTrails(context, bodies, palette, compact) {
+  for (const body of bodies) {
+    const tint = palette[body.color];
+    for (const { position, tail, travel, opacity } of body.points) {
+      if (!tail) continue;
+      const strength = opacity * pulse(travel, 1);
+      lineInk(context, [tail, position], tint, compact ? 1.32 : 2.28, strength * .59);
+      if (!compact) {
+        const x = mix(tail[0], position[0], .51), y = mix(tail[1], position[1], .51);
+        lineInk(context, [[x, y], position], palette.ink, .72, strength * .48);
+      }
+    }
   }
 }
 
 export function paintWelcomeGeometry(context, palette, state) {
-  const { build, time, pointer, motion, compact, pulseAge, orbitProgress } = state;
-  const handoff = smooth(build / .105);
-  if (build > 0) {
+  const { geometryTime, time, pointer, motion, compact, pulseAge, orbitProgress } = state;
+  const cycle = cycleAt(geometryTime, motion, pulseAge);
+  const { assembly, release } = cycle;
+  const handoff = smooth(assembly / .105) * (1 - smooth((release - .83) / .17));
+  if (handoff > 0) {
     const project = view(time, pointer, compact);
-    const seeds = build < 1 ? sampleWelcomeBubbles(time, pointer) : [];
-    const age = motion ? (pulseAge < 2.5 ? pulseAge : time % 5.6) : Infinity;
-    const bodies = figures.map((figure, index) => pose(figure, index, project, time, build, seeds[index], handoff));
+    const seeds = assembly < 1 || release > 0 ? sampleWelcomeBubbles(time, pointer) : [];
+    const bodies = figures.map((figure, index) => pose(figure, index, project, time, cycle, seeds[index], handoff, compact));
+    const focus = smooth((assembly - .27) / .65) * (1 - smooth((release - .12) / .62));
+    const coreLight = Math.max(pulse(cycle.wave - (cycle.inward ? .91 : 0), .60), pulse(cycle.manualWave, .60));
     context.save();
-    paintLight(context, orbitCenter, 74, palette.math, .14 * smooth((build - .28) / .64));
-    for (const body of bodies) {
-      paintLight(context, body.centerPoint, 76, palette[body.color], .21 * smooth((body.phase - .38) / .62));
+    paintLight(context, orbitCenter, 76, palette.math, (.13 + .18 * coreLight) * focus);
+    for (const [index, body] of bodies.entries()) {
+      const automatic = cycle.wave - .10 * index - (cycle.inward ? 0 : .61);
+      const light = Math.max(pulse(automatic, .78), pulse(cycle.manualWave - .10 * index - .61, .78));
+      paintLight(context, body.centerPoint, 77 + 15 * light, palette[body.color], (.25 + .14 * light) * body.connections);
     }
-    paintPaths(context, bodies, palette, age, compact);
-    for (const [index, body] of bodies.entries()) paintFigure(context, body, palette, age, index);
+    paintTrails(context, bodies, palette, compact);
+    paintPaths(context, bodies, palette, cycle, compact);
+    for (const [index, body] of bodies.entries()) paintFigure(context, body, palette, cycle, index, compact, time);
     context.restore();
   }
   paintWelcomeOrbits(context, palette, {
     ...state,
     progress: motion ? orbitProgress : 1,
-    opacity: 1 - smooth((build - .08) / .54),
+    opacity: mix(1 - smooth((assembly - .07) / .55), 1, smooth((release - .43) / .57)),
     bubbleOpacity: 1 - handoff,
-    crestScale: mix(1, .67, smooth((build - .07) / .67)),
+    crestScale: mix(1, .67, smooth((assembly - .06) / .68) * (1 - smooth((release - .16) / .79))),
+    boost: motion ? pulse(pulseAge, .95) * (1 - handoff) : 0,
   });
 }

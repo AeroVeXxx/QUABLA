@@ -10,11 +10,11 @@ import { createWelcomeScene, welcomeDisciplineCounts, welcomeTopics } from "./we
 const collection = "#/problems";
 const pendulumEquation = String.raw`\frac{\mathrm{d}^{2}\theta}{\mathrm{d}t^{2}}+\frac{g}{\ell}\sin\theta=0`;
 const chapters = [
-  ["welcome-opening", "Вступ"],
-  ["welcome-disciplines", "Галузі"],
-  ["welcome-pendulum", "Маятник"],
-  ["welcome-connections", "Карта"],
-  ["welcome-archive", "Задачі"],
+  ["welcome-opening", "Вступ", "home"],
+  ["welcome-disciplines", "Галузі", "tree"],
+  ["welcome-pendulum", "Маятник", "pendulum"],
+  ["welcome-connections", "Карта", "map"],
+  ["welcome-archive", "Задачі", "problems"],
 ];
 const lastChapter = chapters.length - 1;
 const chapterDuration = 1100;
@@ -51,7 +51,8 @@ function welcomeMarkup() {
   const chapterButtons = chapters.map(([id, label], index) =>
     '<li><button type="button" data-chapter="' + index + '" aria-controls="' + id + '"' +
     (index === 0 ? ' aria-current="step"' : '') + '>' + label + '</button></li>').join("");
-  const chapterOptions = chapters.map(([, label], index) => '<option value="' + index + '">' + label + '</option>').join("");
+  const chapterOptions = chapters.map(([, label, glyph], index) =>
+    `<option value="${index}" data-choice-icon="${glyph}">${label}</option>`).join("");
 
   const opening = pane(0,
     '<h1 id="welcome-opening-title"><span data-chalk style="--chalk-delay:.04">Ідеї</span> ' +
@@ -111,7 +112,7 @@ function welcomeMarkup() {
           icon("arrow") + '<span aria-hidden="true">Назад</span></button>' +
         '<nav class="welcome-chapters" aria-label="Розділи презентації"><ol>' +
         chapterButtons + '</ol></nav><label class="welcome-chapter-picker">' +
-          '<select aria-label="Розділи презентації">' + chapterOptions + '</select>' + icon("chevron") + '</label>' +
+          '<select aria-label="Розділи презентації">' + chapterOptions + '</select></label>' +
         '<button class="welcome-next" type="button" aria-label="Далі" title="Далі">' +
           '<span aria-hidden="true">Далі</span>' + icon("arrow") + '</button></div>' +
     '</div><div class="welcome-footer">' + footer() + '</div></div>';
@@ -160,7 +161,7 @@ export function renderWelcome(main) {
   let chapter = 0;
   let lastPaint, openingAt, pageTurn;
   let time = 0;
-  let buildTime = 0;
+  let geometryTime = 0;
   let pulseAt = -Infinity;
   let frame = 0;
   let needsLayout = true;
@@ -211,7 +212,7 @@ export function renderWelcome(main) {
     buttons[chapter].removeAttribute("aria-current");
     chapter = next;
     time = 0;
-    buildTime = 0;
+    geometryTime = 0;
     pulseAt = -Infinity;
     receivedOrbits = false;
     hovered = focused = undefined;
@@ -264,7 +265,7 @@ export function renderWelcome(main) {
     const modelVisible = write >= .51 || (chapter === 0 && receivedOrbits);
     if (paintedChapter === chapter && !reduced.matches && playing && !waitingForEntrance && modelVisible) {
       time += delta / 1000;
-      if (chapter === 0 && !orbitsInTransit && (receivedOrbits || write >= .92)) buildTime += delta / 1000;
+      if (chapter === 0 && !orbitsInTransit && (receivedOrbits || write >= .92)) geometryTime += delta / 1000;
     }
 
     const erasing = erase > 0;
@@ -285,17 +286,19 @@ export function renderWelcome(main) {
     }
     const pointEasing = 1 - Math.exp(-delta / 190);
     const respondingToPointer = !reduced.matches && chapter === 0 && playing && !waitingForEntrance && !orbitsInTransit;
-    for (const axis of ["x", "y"]) {
-      const goal = respondingToPointer ? aim[axis] : 0;
-      const difference = goal - pointer[axis];
-      pointer[axis] = Math.abs(difference) < .003 ? goal : pointer[axis] + difference * pointEasing;
+    if (playing || reduced.matches || chapter !== 0) {
+      for (const axis of ["x", "y"]) {
+        const goal = respondingToPointer ? aim[axis] : 0;
+        const difference = goal - pointer[axis];
+        pointer[axis] = Math.abs(difference) < .003 ? goal : pointer[axis] + difference * pointEasing;
+      }
     }
     const link = hovered ?? focused;
     scene?.paint({
       chapter,
       progress: write,
       orbitProgress: orbitsInTransit ? 0 : receivedOrbits ? 1 : write,
-      build: reduced.matches ? 1 : clamp((buildTime - .16) / 2.1),
+      geometryTime,
       pulseAge: time - pulseAt,
       time,
       pointer,
@@ -386,7 +389,7 @@ export function renderWelcome(main) {
   }, { ...options, passive: true });
   surface.addEventListener("pointerleave", () => { aim.x = aim.y = 0; }, options);
   surface.addEventListener("pointerdown", event => {
-    if (chapter !== 0 || buildTime < 1.8 || !playing || reduced.matches || event.button !== 0) return;
+    if (chapter !== 0 || waitingForEntrance || orbitsInTransit || !playing || reduced.matches || event.button !== 0) return;
     const bounds = canvas.getBoundingClientRect();
     if (event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
       pulseAt = time;
@@ -404,6 +407,7 @@ export function renderWelcome(main) {
   }
   play.addEventListener("click", () => {
     playing = !playing;
+    lastPaint = undefined;
     play.setAttribute("aria-pressed", String(playing));
     play.innerHTML = icon(playing ? "pause" : "play");
     schedule();
