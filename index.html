@@ -1,9 +1,9 @@
-<!doctype html> <html lang=en> <head> <meta charset=utf-8> <meta name=viewport content="width=device-width,initial-scale=1"> <meta name=description content="QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming."> <meta name="quabla-support-api" content="https://worthy-trust-production-4cea7f10.up.railway.app/api/support/"><title>QUABLA</title> <script>try{const{theme:theme,language:language}=JSON.parse(localStorage.getItem("fractal.library.v1"))?.prefs??{};const root=document.documentElement;root.dataset.theme=theme==="dark"||theme==="system"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(["uk","en","ru","zh-Hans","ja","es"].includes(language))root.lang=language}catch{document.documentElement.dataset.theme="light"}</script> <link id=favicon rel=icon type=image/svg+xml href=assets/branding/mark-paper.svg> <link rel=preload href=assets/fonts/manrope-latin-dIRggexSg.woff2 as=font type=font/woff2 crossorigin> <link rel=stylesheet href=vendor/katex/katex.min.css> <link rel=stylesheet href=css/fonts.css> <link rel=stylesheet href=css/base.css> <link rel=stylesheet href=css/pages.css> <link rel=stylesheet href=css/reader.css> <link rel=stylesheet href=css/explore.css> <link rel=stylesheet href=css/labs.css> <link rel=stylesheet href=css/index.css> <link rel=stylesheet href=css/tree.css> <link rel=stylesheet href=css/reading.css> <link rel=stylesheet href=css/icon-motion.css> <link rel=stylesheet href=css/problems.css> <link rel=stylesheet href=css/appearance.css><link rel=stylesheet href=css/support.css> <link rel="stylesheet" href="css/site-intro.css"> <link rel="stylesheet" href="css/app-entrance.css"> <script defer=defer src=vendor/katex/katex.min.js></script> <script type=module src=js/app.js></script> </head> <body> <a class=skip href=#main id=skip hidden>Перейти до вмісту</a> <div id=shell> <aside id=sidebar class=sidebar role=dialog aria-modal=true aria-label="Меню QUABLA" aria-hidden=true inert></aside> <button type=button class=scrim aria-label="Закрити меню" data-action=nav tabindex=-1></button> <div class=workspace> <header id=topbar class=topbar></header> <main id=main tabindex=-1><div class=initial role=status><p>Opening QUABLA…</p></div></main> <nav id=mobile-nav class=mobile-nav aria-label="Головні розділи"></nav> </div> </div>
+<!doctype html> <html lang=en> <head> <meta charset=utf-8> <meta name=viewport content="width=device-width,initial-scale=1"> <meta name=description content="QUABLA is an interactive knowledge map for mathematics, physics, computer science, and programming."> <meta name="quabla-support-api" content="https://worthy-trust-production-4cea7f10.up.railway.app/api/support/"><title>QUABLA</title> <script>try{const{theme:theme,language:language}=JSON.parse(localStorage.getItem("fractal.library.v1"))?.prefs??{};const root=document.documentElement;root.dataset.theme=theme==="dark"||theme==="system"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(["uk","en","ru","zh-Hans","ja","es"].includes(language))root.lang=language}catch{document.documentElement.dataset.theme="light"}</script> <link id=favicon rel=icon type=image/svg+xml href=assets/branding/mark-paper.svg> <link rel=preload href=assets/fonts/manrope-latin-dIRggexSg.woff2 as=font type=font/woff2 crossorigin> <link rel=stylesheet href=vendor/katex/katex.min.css> <link rel=stylesheet href=css/fonts.css> <link rel=stylesheet href=css/base.css> <link rel=stylesheet href=css/pages.css> <link rel=stylesheet href=css/reader.css> <link rel=stylesheet href=css/explore.css> <link rel=stylesheet href=css/labs.css> <link rel=stylesheet href=css/index.css> <link rel=stylesheet href=css/tree.css> <link rel=stylesheet href=css/reading.css> <link rel=stylesheet href=css/icon-motion.css> <link rel=stylesheet href=css/problems.css> <link rel=stylesheet href=css/appearance.css><link rel=stylesheet href=css/support.css> <link rel="stylesheet" href="css/site-intro.css"> <link rel="stylesheet" href="css/app-entrance.css"> <link rel="modulepreload" href="js/welcome-orbits.js"> <script defer=defer src=vendor/katex/katex.min.js></script> <script type=module src=js/app.js></script> </head> <body> <a class=skip href=#main id=skip hidden>Перейти до вмісту</a> <div id=shell> <aside id=sidebar class=sidebar role=dialog aria-modal=true aria-label="Меню QUABLA" aria-hidden=true inert></aside> <button type=button class=scrim aria-label="Закрити меню" data-action=nav tabindex=-1></button> <div class=workspace> <header id=topbar class=topbar></header> <main id=main tabindex=-1><div class=initial role=status><p>Opening QUABLA…</p></div></main> <nav id=mobile-nav class=mobile-nav aria-label="Головні розділи"></nav> </div> </div>
 <div class="app-entrance" aria-hidden="true" hidden>
   <div class="app-entrance-board">
     <div class="app-entrance-writing">
       <div class="app-entrance-emblem">
-        <div class="app-entrance-orbits"><i></i><i></i></div>
+        <canvas class="app-entrance-orbits"></canvas>
         <svg class="app-entrance-mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" focusable="false">
           <use href="assets/branding/mark.svg#quabla-outline"/>
           <use href="assets/branding/mark.svg#quabla-folds"/>
@@ -95,6 +95,7 @@
     const listeners = new AbortController();
     const immediate = { capture: true, passive: true, signal: listeners.signal };
     entrance.hidden = false;
+    const orbitalCanvas = entrance.querySelector(".app-entrance-orbits");
     const word = entrance.querySelector(".app-entrance-word");
     const chalk = word.querySelector(".app-entrance-chalk");
     const eraser = word.querySelector(".app-entrance-eraser");
@@ -113,14 +114,18 @@
     const wipeDuration = 490;
     const total = wipeStart + wipeDuration + 170;
     const clamp = fraction => Math.max(0, Math.min(1, fraction));
-    let frame = 0, current = 0;
+    let frame = 0, current = 0, paintOrbits;
     entrance.style.setProperty("--entrance-duration", total + "ms");
     const started = performance.now();
     frame = requestAnimationFrame(animate);
     const fallback = setTimeout(dismiss, total + 180);
+    import("./js/welcome-orbits.js").then(({ createEntranceOrbits }) => {
+      if (!listeners.signal.aborted) paintOrbits = createEntranceOrbits(orbitalCanvas);
+    }).catch(() => {});
 
     function animate(now) {
       const elapsed = now - started;
+      paintOrbits?.(elapsed);
       while (current < strokes.length && elapsed >= strokes[current].start + strokes[current].duration) {
         const { path } = strokes[current++];
         path.style.strokeDashoffset = 0;
@@ -148,7 +153,7 @@
         eraser.style.opacity = Math.min(1, progress * 13, (1 - progress) * 14);
         dust.setAttribute("transform", `translate(${-9 * Math.sin(progress * Math.PI)} ${3 * move})`);
       }
-      if (elapsed < wipeStart + wipeDuration) frame = requestAnimationFrame(animate);
+      if (elapsed < total) frame = requestAnimationFrame(animate);
     }
 
     function dismiss() {

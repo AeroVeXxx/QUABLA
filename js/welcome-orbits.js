@@ -1,10 +1,18 @@
-import { chalkPoint, limit, lineInk, mix, TAU } from "./welcome-chalk.js";
+import { limit, lineInk, mix, TAU } from "./welcome-chalk.js";
 
-const center = [270, 157];
+export const orbitWidth = 540;
+export const orbitHeight = 324;
+const center = [orbitWidth / 2, 157];
 const tracks = [
   { color: "math", radius: 194, inclination: .87, heading: -.44, start: .05, speed: .154, phase: .09 },
   { color: "physics", radius: 176, inclination: 1.16, heading: .66, start: .14, speed: -.126, phase: .47 },
-  { color: "program", radius: 199, inclination: -.90, heading: .38, start: .22, speed: .112, phase: .81 },
+  { color: "cs", radius: 158, inclination: .58, heading: -1.09, start: .19, speed: .177, phase: .29 },
+  { color: "program", radius: 199, inclination: -.90, heading: .38, start: .24, speed: .112, phase: .81 },
+];
+const bubbles = [
+  { offset: 0, radius: 7.3, opacity: .98 },
+  { offset: .037, radius: 3.9, opacity: .64 },
+  { offset: .086, radius: 2.5, opacity: .52 },
 ];
 const vertices = [[19.4, 3.3], [33.8, 11.6], [33.8, 28.4], [19.4, 36.7], [5, 28.4], [5, 11.6]];
 const rim = [[28, 31.75], ...vertices.slice(3), ...vertices.slice(0, 2), [33.8, 26.2]];
@@ -43,7 +51,7 @@ function orbitalPath(track, project) {
 
 function paintTrack(context, orbit, front, palette) {
   if (!orbit.points.length) return;
-  const { color, points, planet, wake, visibility } = orbit;
+  const { color, points, wake, particles, visibility } = orbit;
   context.save();
   context.beginPath();
   context.lineCap = "round";
@@ -67,9 +75,45 @@ function paintTrack(context, orbit, front, palette) {
   context.stroke();
   context.restore();
 
-  if (!visibility || (planet[2] >= 0) !== front) return;
-  lineInk(context, wake, palette[color], (front ? 2.8 : 1.6) * planet[3], visibility * (front ? .7 : .28));
-  chalkPoint(context, planet[0], planet[1], (front ? 3.4 : 2.4) * planet[3], palette[color], visibility * (front ? 1 : .71));
+  if (!visibility) return;
+  if ((particles[0].position[2] >= 0) === front) {
+    lineInk(context, wake, palette[color], 2.25 * particles[0].position[3], visibility * (front ? .52 : .20));
+  }
+}
+
+function paintBubbles(context, orbits, front, palette) {
+  const visible = orbits.flatMap(({ color, particles, visibility }) => particles
+    .filter(({ position }) => visibility && (position[2] >= 0) === front)
+    .map(particle => ({ ...particle, color, visibility })));
+  visible.sort((a, b) => a.position[2] - b.position[2]);
+
+  for (const { position: [x, y, depth, scale], color, radius, opacity, visibility } of visible) {
+    const r = radius * scale;
+    const alpha = opacity * visibility * mix(.56, 1, limit((depth + 145) / 290));
+    context.save();
+    context.fillStyle = context.strokeStyle = palette[color];
+    context.globalAlpha = alpha * .105;
+    context.beginPath();
+    context.arc(x, y, r + 1.7, 0, TAU);
+    context.fill();
+
+    context.beginPath();
+    context.arc(x, y, r, 0, TAU);
+    context.globalAlpha = alpha * .22;
+    context.fill();
+    context.globalAlpha = alpha * .88;
+    context.lineWidth = Math.max(.8, r * .18);
+    context.stroke();
+
+    context.beginPath();
+    context.arc(x - .07 * r, y - .07 * r, .68 * r, Math.PI * 1.06, Math.PI * 1.54);
+    context.strokeStyle = palette.ink;
+    context.globalAlpha = alpha * .90;
+    context.lineWidth = Math.max(.7, r * .16);
+    context.lineCap = "round";
+    context.stroke();
+    context.restore();
+  }
 }
 
 function revealPolyline(points, progress) {
@@ -112,7 +156,7 @@ function paintCrest(context, palette, time, pointer, progress) {
   lineInk(context, revealPolyline(face(tail, 17), limit((progress - .76) / .19)), palette.ink, 4.3, .98);
 }
 
-export function paintWelcomeOrbits(context, palette, { time, progress, pointer, compact }) {
+export function paintWelcomeOrbits(context, palette, { time, progress, pointer = { x: 0, y: 0 }, compact }) {
   const camera = projector(.18 + time * .28 + pointer.x * .4, .23 + Math.sin(time * .76) * .21 + pointer.y * .28, -.09);
   const orbits = tracks.map(track => {
     const path = orbitalPath(track, camera);
@@ -122,12 +166,47 @@ export function paintWelcomeOrbits(context, palette, { time, progress, pointer, 
     return {
       color: track.color,
       points: write ? Array.from({ length: size + 1 }, (_, index) => path(track.phase + index * write / size)) : [],
-      planet: path(phase),
+      particles: bubbles.map(({ offset, radius, opacity }, index) => ({
+        position: path(phase - Math.sign(track.speed) * offset),
+        radius: radius * (1 + .095 * Math.sin(time * 2.1 + index + track.phase * TAU)),
+        opacity,
+      })),
       wake: Array.from({ length: 7 }, (_, index) => path(phase - (6 - index) * track.speed * .07)),
-      visibility: limit((progress - .67) / .29),
+      visibility: limit((progress - .52) / .38),
     };
   });
   for (const orbit of orbits) paintTrack(context, orbit, false, palette);
+  paintBubbles(context, orbits, false, palette);
   paintCrest(context, palette, time, pointer, progress);
   for (const orbit of orbits) paintTrack(context, orbit, true, palette);
+  paintBubbles(context, orbits, true, palette);
+}
+
+export function createEntranceOrbits(canvas) {
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const compact = canvas.clientWidth < 320;
+  const density = Math.min(window.devicePixelRatio || 1, compact ? 1.35 : 1.8);
+  canvas.width = Math.max(1, Math.round(canvas.clientWidth * density));
+  canvas.height = Math.max(1, Math.round(canvas.clientHeight * density));
+  const scale = Math.min(canvas.width / orbitWidth, canvas.height / orbitHeight);
+  context.setTransform(scale, 0, 0, scale, (canvas.width - orbitWidth * scale) / 2, (canvas.height - orbitHeight * scale) / 2);
+  const style = getComputedStyle(canvas);
+  const palette = Object.fromEntries(tracks.map(({ color }) => [color, style.getPropertyValue("--board-" + color).trim()]));
+  palette.ink = style.getPropertyValue("--board-chalk").trim();
+  let painted = false;
+
+  return elapsed => {
+    context.clearRect(0, 0, orbitWidth, orbitHeight);
+    const drawing = limit(elapsed / 430);
+    paintWelcomeOrbits(context, palette, {
+      time: elapsed / 550,
+      progress: .43 + .57 * drawing * (2 - drawing),
+      compact,
+    });
+    if (!painted) {
+      canvas.setAttribute("data-ready", "");
+      painted = true;
+    }
+  };
 }

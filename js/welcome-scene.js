@@ -4,7 +4,7 @@ import { translateText } from "./interface-language.js";
 import { pendulumDuration, pendulumTrace, timeSample } from "./lab-models.js";
 import { topicEdges } from "./topic-network.js";
 import { chalkPoint, chalkRing, curve, ellipse, label, limit, lineInk, stroke, TAU, writeChalk } from "./welcome-chalk.js";
-import { paintWelcomeOrbits } from "./welcome-orbits.js";
+import { orbitHeight as artHeight, orbitWidth as artWidth, paintWelcomeOrbits } from "./welcome-orbits.js";
 
 export const welcomeTopics = [
   { id: "phase-space", label: "Фазовий простір" },
@@ -16,8 +16,6 @@ const topics = inLevel(2);
 export const welcomeDisciplineCounts = Object.fromEntries(disciplines.map(({ id }) =>
   [id, topics.filter(topic => topic.d === id).length]));
 const fieldColors = ["math", "physics", "cs", "program"];
-const artWidth = 540;
-const artHeight = 324;
 const cross = (x, y, width, height) => [[[x - width, y], [x + width, y]], [[x, y - height], [x, y + height]]];
 const circled = (x, y, radius, start, color, options) =>
   stroke(curve(ellipse(x, y, radius), 20), start, start + .15, color, options);

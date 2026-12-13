@@ -18,8 +18,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: min(78vi, 31.5rem);
-    aspect-ratio: 1.74;
+    width: min(87vi, 35rem, 145svh);
+    aspect-ratio: 1.69;
     border: 5px solid var(--board-frame);
     border-bottom-width: 8px;
     border-radius: 5px;
@@ -51,43 +51,42 @@
 
   .app-entrance-writing {
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: clamp(10px, 2.5vi, 30px);
-    margin-inline: 14px;
-    max-inline-size: calc(100% - 28px);
+    display: grid;
+    justify-items: center;
+    width: min(81%, 22rem);
+    padding-bottom: 6px;
   }
 
   .app-entrance-emblem {
     position: relative;
-    flex: none;
-    perspective: 170px;
-    line-height: 0;
+    width: 100%;
+    aspect-ratio: 5 / 3;
   }
 
-  .app-entrance-orbits { position: absolute; inset: 0; pointer-events: none; }
-
-  .app-entrance-orbits i {
+  .app-entrance-orbits {
     position: absolute;
-    inset: 18% -23%;
-    border: 1px solid var(--board-physics);
-    border-radius: 50%;
-    --orbit-angle: -.55rad;
-    animation: entrance-orbit 735ms 90ms cubic-bezier(.18,.56,.43,1) both;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 135ms ease;
   }
 
-  .app-entrance-orbits i + i {
-    --orbit-angle: 1.12rad;
-    border-color: var(--board-program);
-    animation-delay: 155ms;
-  }
+  .app-entrance-orbits[data-ready] { opacity: 1; }
 
   .app-entrance-mark {
-    position: relative;
-    width: clamp(42px, 11vi, 81px);
+    position: absolute;
+    top: 48.5%;
+    left: 50%;
+    width: 23%;
     overflow: visible;
     color: var(--board-accent);
+    transform: translate(-50%, -50%);
+    transition: opacity 110ms ease;
   }
+
+  .app-entrance-orbits[data-ready] + .app-entrance-mark { opacity: 0; }
 
   .app-entrance-mark use {
     stroke-dasharray: 1;
@@ -101,7 +100,7 @@
 
   .app-entrance-word {
     display: block;
-    width: clamp(8.5rem, 22vi, 15rem);
+    width: min(72%, 15rem);
     min-width: 0;
     height: auto;
     overflow: visible;
@@ -126,10 +125,11 @@
     to { opacity: 1; transform: none; }
   }
 
-  @keyframes entrance-orbit {
-    from { opacity: 0; transform: rotate(var(--orbit-angle)) rotateY(-135deg) scale(.84); }
-    53% { opacity: .68; }
-    to { opacity: .48; transform: rotate(var(--orbit-angle)) rotateY(30deg) scale(1.07); }
+  @media (max-width: 580px) {
+    .app-entrance-board {
+      width: min(87vi, 32rem, 124svh);
+      aspect-ratio: 1.42;
+    }
   }
 
   @keyframes entrance-stroke { from { stroke-dashoffset: 1; opacity: .28; } to { stroke-dashoffset: 0; opacity: 1; } }
