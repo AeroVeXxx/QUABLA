@@ -2,6 +2,8 @@ import { supportMessages } from "./support-messages.js";
 import { topicTagMessages } from "../content/topic-tags.js";
 
 export default{...topicTagMessages,...supportMessages,
+"Показати ще":["Show more","Показать ещё","显示更多","もっと表示","Mostrar más"],
+"До списку":["Back to list","К списку","返回列表","一覧に戻る","Volver a la lista"],
 "Теорія та умови застосування":["Theory and assumptions","Теория и условия применимости","理论与适用条件","理論と適用条件","Teoría y condiciones de aplicación"],
 "Розібраний приклад":["Worked example","Разобранный пример","例题解析","例題と解説","Ejemplo resuelto"],
 "Задача для самостійного розв’язання":["Practice problem","Задача для самостоятельного решения","独立练习","練習問題","Problema de práctica"],

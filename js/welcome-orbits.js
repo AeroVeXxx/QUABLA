@@ -157,6 +157,7 @@ function paintCrest(context, palette, time, pointer, progress) {
 }
 
 export function paintWelcomeOrbits(context, palette, { time, progress, pointer = { x: 0, y: 0 }, compact }) {
+  if (!progress) return;
   const camera = projector(.18 + time * .28 + pointer.x * .4, .23 + Math.sin(time * .76) * .21 + pointer.y * .28, -.09);
   const orbits = tracks.map(track => {
     const path = orbitalPath(track, camera);
@@ -182,25 +183,38 @@ export function paintWelcomeOrbits(context, palette, { time, progress, pointer =
   paintBubbles(context, orbits, true, palette);
 }
 
+function orbitBounds(element) {
+  const box = element.getBoundingClientRect();
+  const scale = Math.min(box.width / orbitWidth, box.height / orbitHeight);
+  const width = orbitWidth * scale, height = orbitHeight * scale;
+  return { x: box.left + (box.width - width) / 2, y: box.top + (box.height - height) / 2, width, height };
+}
+
 export function createEntranceOrbits(canvas) {
   const context = canvas.getContext("2d");
   if (!context) return null;
-  const compact = canvas.clientWidth < 320;
-  const density = Math.min(window.devicePixelRatio || 1, compact ? 1.35 : 1.8);
-  canvas.width = Math.max(1, Math.round(canvas.clientWidth * density));
-  canvas.height = Math.max(1, Math.round(canvas.clientHeight * density));
-  const scale = Math.min(canvas.width / orbitWidth, canvas.height / orbitHeight);
-  context.setTransform(scale, 0, 0, scale, (canvas.width - orbitWidth * scale) / 2, (canvas.height - orbitHeight * scale) / 2);
   const style = getComputedStyle(canvas);
   const palette = Object.fromEntries(tracks.map(({ color }) => [color, style.getPropertyValue("--board-" + color).trim()]));
   palette.ink = style.getPropertyValue("--board-chalk").trim();
   let painted = false;
+  let compact;
 
-  return elapsed => {
+  function resize(width, height) {
+    compact = width < 440;
+    const density = Math.min(window.devicePixelRatio || 1, compact ? 1.35 : 1.8);
+    canvas.width = Math.max(1, Math.round(width * density));
+    canvas.height = Math.max(1, Math.round(height * density));
+    const scale = Math.min(canvas.width / orbitWidth, canvas.height / orbitHeight);
+    context.setTransform(scale, 0, 0, scale, (canvas.width - orbitWidth * scale) / 2, (canvas.height - orbitHeight * scale) / 2);
+  }
+  resize(canvas.clientWidth, canvas.clientHeight);
+
+  function paint(elapsed) {
     context.clearRect(0, 0, orbitWidth, orbitHeight);
     const drawing = limit(elapsed / 430);
+    const time = elapsed / 1000 + .46 * (1 - Math.exp(-elapsed / 310));
     paintWelcomeOrbits(context, palette, {
-      time: elapsed / 550,
+      time,
       progress: .43 + .57 * drawing * (2 - drawing),
       compact,
     });
@@ -208,5 +222,28 @@ export function createEntranceOrbits(canvas) {
       canvas.setAttribute("data-ready", "");
       painted = true;
     }
-  };
+    return time;
+  }
+
+  function glideTo(target) {
+    const from = orbitBounds(canvas);
+    const finish = orbitBounds(target);
+    if (!from.width || !finish.width) return null;
+    resize(finish.width, finish.height);
+    canvas.className = "app-entrance-flight";
+    canvas.style.width = finish.width + "px";
+    canvas.style.height = finish.height + "px";
+    document.body.append(canvas);
+
+    return progress => {
+      const to = orbitBounds(target);
+      const t = progress * progress * (3 - 2 * progress);
+      const arch = Math.min(22, Math.abs(from.x - to.x) * .09) * 4 * t * (1 - t);
+      const x = mix(from.x, to.x, t), y = mix(from.y, to.y, t) - arch;
+      const scale = mix(from.width, to.width, t) / finish.width;
+      canvas.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+    };
+  }
+
+  return { paint, glideTo };
 }

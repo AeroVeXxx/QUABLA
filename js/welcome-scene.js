@@ -25,7 +25,9 @@ function opening() {
     strokes: cross(270, 157, 208, 138).map(line => stroke(line, .02, .28, "ink", { alpha: .24, width: .8, dash: true })),
     labels: [],
     drawWhileWriting: true,
-    animate: paintWelcomeOrbits,
+    animate(context, palette, state) {
+      paintWelcomeOrbits(context, palette, { ...state, progress: state.orbitProgress });
+    },
   };
 }
 

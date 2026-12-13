@@ -3,7 +3,7 @@
   <div class="app-entrance-board">
     <div class="app-entrance-writing">
       <div class="app-entrance-emblem">
-        <canvas class="app-entrance-orbits"></canvas>
+        <canvas class="app-entrance-orbits" aria-hidden="true"></canvas>
         <svg class="app-entrance-mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" focusable="false">
           <use href="assets/branding/mark.svg#quabla-outline"/>
           <use href="assets/branding/mark.svg#quabla-folds"/>
@@ -112,20 +112,20 @@
     });
     const wipeStart = penTime + 120;
     const wipeDuration = 490;
-    const total = wipeStart + wipeDuration + 170;
+    const wipeEnd = wipeStart + wipeDuration;
+    const glideDuration = 630;
+    const main = document.querySelector("#main");
     const clamp = fraction => Math.max(0, Math.min(1, fraction));
-    let frame = 0, current = 0, paintOrbits;
-    entrance.style.setProperty("--entrance-duration", total + "ms");
+    let frame = 0, current = 0, orbits, flight, departure, phase = 0;
     const started = performance.now();
     frame = requestAnimationFrame(animate);
-    const fallback = setTimeout(dismiss, total + 180);
+    const fallback = setTimeout(dismiss, wipeEnd + glideDuration + 450);
     import("./js/welcome-orbits.js").then(({ createEntranceOrbits }) => {
-      if (!listeners.signal.aborted) paintOrbits = createEntranceOrbits(orbitalCanvas);
+      if (!listeners.signal.aborted) orbits = createEntranceOrbits(orbitalCanvas);
     }).catch(() => {});
 
     function animate(now) {
       const elapsed = now - started;
-      paintOrbits?.(elapsed);
       while (current < strokes.length && elapsed >= strokes[current].start + strokes[current].duration) {
         const { path } = strokes[current++];
         path.style.strokeDashoffset = 0;
@@ -142,7 +142,7 @@
         chalk.style.opacity = Math.min(1, progress * 9);
       } else chalk.style.opacity = 0;
 
-      if (elapsed >= wipeStart) {
+      if (elapsed >= wipeStart && departure === undefined) {
         const progress = clamp((elapsed - wipeStart) / wipeDuration);
         const move = progress * progress * (3 - 2 * progress);
         const x = -22 + (width + 47) * move;
@@ -153,7 +153,30 @@
         eraser.style.opacity = Math.min(1, progress * 13, (1 - progress) * 14);
         dust.setAttribute("transform", `translate(${-9 * Math.sin(progress * Math.PI)} ${3 * move})`);
       }
-      if (elapsed < total) frame = requestAnimationFrame(animate);
+
+      if (elapsed >= wipeEnd && departure === undefined) {
+        const target = main.querySelector('.welcome-stage[data-chapter="0"] [data-receive-orbits]');
+        const move = target && orbits?.glideTo(target);
+        if (move) {
+          flight = { target, move };
+          document.dispatchEvent(new Event("quabla:entrance-reveal"));
+        }
+        const waitingForBoard = !main.dataset.route || main.dataset.route === "welcome";
+        if (flight || !waitingForBoard || elapsed >= wipeEnd + 260) departure = elapsed;
+      }
+
+      if (departure !== undefined) {
+        const progress = clamp((elapsed - departure) / (flight ? glideDuration : 170));
+        flight?.move(progress);
+        entrance.style.opacity = 1 - clamp(progress / (flight ? .78 : 1));
+        if (progress === 1) {
+          phase = orbits?.paint(elapsed) ?? phase;
+          dismiss();
+          return;
+        }
+      }
+      phase = orbits?.paint(elapsed) ?? phase;
+      frame = requestAnimationFrame(animate);
     }
 
     function dismiss() {
@@ -161,7 +184,11 @@
       cancelAnimationFrame(frame);
       listeners.abort();
       entrance.remove();
-      document.dispatchEvent(new Event("quabla:entrance-end"));
+      const landing = flight?.target.isConnected && !document.hidden && !reduced.matches;
+      document.dispatchEvent(new CustomEvent("quabla:entrance-end", {
+        detail: landing ? { target: flight.target, phase, now: performance.now() } : null,
+      }));
+      orbitalCanvas.remove();
     }
 
     for (const event of ["pointerdown", "keydown", "wheel", "hashchange", "pagehide"]) {
@@ -169,8 +196,5 @@
     }
     reduced.addEventListener("change", dismiss, { signal: listeners.signal });
     document.addEventListener("visibilitychange", () => { if (document.hidden) dismiss(); }, { signal: listeners.signal });
-    entrance.addEventListener("animationend", event => {
-      if (event.target === entrance && event.animationName === "entrance-dismiss") dismiss();
-    }, { signal: listeners.signal });
   })();
 </script> </body> </html>

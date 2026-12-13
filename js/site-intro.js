@@ -49,6 +49,7 @@ function welcomeMarkup() {
   const chapterButtons = chapters.map(([id, label], index) =>
     '<li><button type="button" data-chapter="' + index + '" aria-controls="' + id + '"' +
     (index === 0 ? ' aria-current="step"' : '') + '>' + label + '</button></li>').join("");
+  const chapterOptions = chapters.map(([, label], index) => '<option value="' + index + '">' + label + '</option>').join("");
 
   const opening = pane(0,
     '<h1 id="welcome-opening-title"><span data-chalk style="--chalk-delay:.04">Ідеї</span> ' +
@@ -102,7 +103,9 @@ function welcomeMarkup() {
         icon("pause") + '</button></div>' +
       '<div class="welcome-tray" aria-hidden="true"><i></i><i></i></div></div>' +
       '<div class="welcome-toolbar"><nav class="welcome-chapters" aria-label="Розділи презентації"><ol>' +
-        chapterButtons + '</ol></nav><button class="welcome-next" type="button" aria-label="Далі" title="Далі">' +
+        chapterButtons + '</ol></nav><label class="welcome-chapter-picker">' +
+          '<select aria-label="Розділи презентації">' + chapterOptions + '</select>' + icon("chevron") + '</label>' +
+        '<button class="welcome-next" type="button" aria-label="Далі" title="Далі">' +
           '<span aria-hidden="true">Далі</span>' + downArrow + '</button></div>' +
     '</div></div><div class="welcome-footer">' + footer() + '</div></div>';
 }
@@ -149,6 +152,7 @@ export function renderWelcome(main) {
   const panes = chapters.map(([id]) => stage.querySelector("#" + id));
   const buttons = Array.from(stage.querySelectorAll("[data-chapter]"));
   const rail = stage.querySelector(".welcome-chapters");
+  const chapterPicker = stage.querySelector(".welcome-chapter-picker select");
   const nextPage = stage.querySelector(".welcome-next");
   const play = stage.querySelector(".welcome-play");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -156,6 +160,7 @@ export function renderWelcome(main) {
   const controller = new AbortController();
   const options = { signal: controller.signal };
   const scene = createWelcomeScene(canvas, surface);
+  canvas.toggleAttribute("data-receive-orbits", Boolean(scene));
   const numberSlots = stage.querySelectorAll("[data-welcome-number]");
   const totals = Object.fromEntries(disciplines.map(({ id }) => [id, welcomeDisciplineCounts[id]]));
   totals.topics = Object.values(welcomeDisciplineCounts).reduce((sum, count) => sum + count, 0);
@@ -171,6 +176,8 @@ export function renderWelcome(main) {
   let visible = true;
   let playing = true;
   let waitingForEntrance = Boolean(document.querySelector(".app-entrance:not([hidden])"));
+  let orbitsInTransit = false;
+  let receivedOrbits = false;
   let hovered, focused;
   const aim = { x: 0, y: 0 };
   const pointer = { x: 0, y: 0 };
@@ -219,19 +226,23 @@ export function renderWelcome(main) {
 
   function showChapter(next) {
     if (next === chapter) return;
-    if (panes[chapter].contains(document.activeElement)) buttons[next].focus({ preventScroll: true });
+    if (panes[chapter].contains(document.activeElement)) {
+      (chapterPicker.getClientRects().length ? chapterPicker : buttons[next]).focus({ preventScroll: true });
+    }
     panes[chapter].removeAttribute("data-active");
     panes[chapter].setAttribute("aria-hidden", "true");
     panes[chapter].inert = true;
     buttons[chapter].removeAttribute("aria-current");
     chapter = next;
     time = 0;
+    receivedOrbits = false;
     hovered = focused = undefined;
     panes[chapter].inert = false;
     panes[chapter].removeAttribute("aria-hidden");
     panes[chapter].setAttribute("data-active", "");
     buttons[chapter].setAttribute("aria-current", "step");
     stage.dataset.chapter = String(chapter);
+    if (!scrollToChapter) chapterPicker.value = String(chapter);
     const atEnd = chapter === lastChapter;
     if (nextPage.hasAttribute("data-back-to-start") !== atEnd) {
       const label = atEnd ? "На початок" : "Далі";
@@ -246,9 +257,9 @@ export function renderWelcome(main) {
     return geometry.top + geometry.travel * index / lastChapter;
   }
 
-  function paint(now) {
+  function paint(now, landing = false) {
     frame = 0;
-    if (!reduced.matches && compact && !needsLayout && lastPaint !== undefined && now - lastPaint < 28) {
+    if (!landing && !reduced.matches && compact && !needsLayout && lastPaint !== undefined && now - lastPaint < 28) {
       schedule();
       return;
     }
@@ -270,7 +281,8 @@ export function renderWelcome(main) {
     if (!waitingForEntrance) openingAt ??= now;
     const opening = reduced.matches ? 1 : smooth((now - (openingAt ?? now)) / 1180);
     const state = boardState(position, opening, reduced.matches);
-    if (state.chapter === chapter && !reduced.matches && playing && !waitingForEntrance && state.write >= .51) {
+    const modelVisible = state.write >= .51 || (state.chapter === 0 && receivedOrbits);
+    if (state.chapter === chapter && !reduced.matches && playing && !waitingForEntrance && modelVisible) {
       time += delta / 1000;
     }
     showChapter(state.chapter);
@@ -292,7 +304,7 @@ export function renderWelcome(main) {
       lastProgress = position;
     }
     const pointEasing = 1 - Math.exp(-delta / 190);
-    const respondingToPointer = !reduced.matches && chapter === 0 && playing;
+    const respondingToPointer = !reduced.matches && chapter === 0 && playing && !waitingForEntrance && !orbitsInTransit;
     for (const axis of ["x", "y"]) {
       const goal = respondingToPointer ? aim[axis] : 0;
       const difference = goal - pointer[axis];
@@ -302,6 +314,7 @@ export function renderWelcome(main) {
     scene?.paint({
       chapter,
       progress: state.write,
+      orbitProgress: orbitsInTransit ? 0 : receivedOrbits ? 1 : state.write,
       time,
       pointer,
       motion: !reduced.matches,
@@ -311,13 +324,14 @@ export function renderWelcome(main) {
 
     const drawingOpening = !waitingForEntrance && chapter === 0 && opening < 1;
     const scrolling = Math.abs(target - position) > .002;
-    const movingDrawing = scene && !waitingForEntrance && playing && state.write >= .51 && chapter < lastChapter;
+    const movingDrawing = scene && !waitingForEntrance && playing && modelVisible && chapter < lastChapter;
     if (scrollToChapter || (!reduced.matches && (scrolling || drawingOpening || movingDrawing))) schedule();
   }
 
   function goToChapter(next, focus = false) {
     if (needsLayout) layout();
     if (focus) buttons[next].focus({ preventScroll: true });
+    chapterPicker.value = String(next);
     const from = window.scrollY;
     const distance = Math.abs(chapterScrollTop(next) - from);
     const steps = distance / (geometry.travel / lastChapter);
@@ -347,15 +361,31 @@ export function renderWelcome(main) {
 
   window.addEventListener("scroll", schedule, { ...options, passive: true });
   window.addEventListener("resize", refit, { ...options, passive: true });
-  const cancelPageScroll = () => { scrollToChapter = undefined; };
+  const cancelPageScroll = () => {
+    if (!scrollToChapter) return;
+    scrollToChapter = undefined;
+    chapterPicker.value = String(chapter);
+  };
   window.addEventListener("wheel", cancelPageScroll, { ...options, passive: true });
   window.addEventListener("touchstart", cancelPageScroll, { ...options, passive: true });
   window.addEventListener("keydown", event => {
     if (!event.defaultPrevented && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) cancelPageScroll();
   }, options);
-  document.addEventListener("quabla:entrance-end", () => {
+  document.addEventListener("quabla:entrance-reveal", () => {
     waitingForEntrance = false;
+    orbitsInTransit = true;
     schedule();
+  }, { ...options, once: true });
+  document.addEventListener("quabla:entrance-end", ({ detail }) => {
+    waitingForEntrance = false;
+    orbitsInTransit = false;
+    if (detail?.target === canvas && chapter === 0) {
+      receivedOrbits = true;
+      time = detail.phase;
+      lastPaint = detail.now;
+      cancelAnimationFrame(frame);
+      paint(detail.now, true);
+    } else schedule();
   }, { ...options, once: true });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
@@ -386,6 +416,7 @@ export function renderWelcome(main) {
     const button = event.target.closest("button");
     if (button?.dataset.chapter !== undefined) goToChapter(Number(button.dataset.chapter));
   }, options);
+  chapterPicker.addEventListener("change", () => goToChapter(Number(chapterPicker.value)), options);
   nextPage.addEventListener("click", () => {
     const current = scrollToChapter?.index ?? chapter;
     if (scrollToChapter && current === lastChapter) return;
