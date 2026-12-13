@@ -4,6 +4,7 @@ import { translateText } from "./interface-language.js";
 import { pendulumDuration, pendulumTrace, timeSample } from "./lab-models.js";
 import { topicEdges } from "./topic-network.js";
 import { chalkPoint, chalkRing, curve, ellipse, label, limit, lineInk, stroke, TAU, writeChalk } from "./welcome-chalk.js";
+import { paintWelcomeInstrument } from "./welcome-instrument.js";
 import { orbitHeight as artHeight, orbitWidth as artWidth, paintWelcomeOrbits } from "./welcome-orbits.js";
 
 export const welcomeTopics = [
@@ -26,7 +27,9 @@ function opening() {
     labels: [],
     drawWhileWriting: true,
     animate(context, palette, state) {
-      paintWelcomeOrbits(context, palette, { ...state, progress: state.orbitProgress });
+      const opacity = 1 - limit((state.build - .08) / .65);
+      paintWelcomeOrbits(context, palette, { ...state, progress: state.orbitProgress, opacity });
+      paintWelcomeInstrument(context, palette, state);
     },
   };
 }
@@ -215,8 +218,6 @@ function problemSheets() {
     labels: [
       label("h", 140, 144, .68, { math: true, size: 16 }),
       label("F", 394, 114, .68, { math: true, size: 19, color: "program" }),
-      label("∑ τ = 0", 350, 234, .84, { math: true, size: 17 }),
-      label("S = bh/2", 120, 234, .80, { math: true, size: 17 }),
     ],
   };
 }

@@ -49,7 +49,7 @@ function orbitalPath(track, project) {
   };
 }
 
-function paintTrack(context, orbit, front, palette) {
+function paintTrack(context, orbit, front, palette, opacity) {
   if (!orbit.points.length) return;
   const { color, points, wake, particles, visibility } = orbit;
   context.save();
@@ -68,20 +68,20 @@ function paintTrack(context, orbit, front, palette) {
     connected = near === front;
   }
   context.lineWidth = front ? 3.9 : 2.8;
-  context.globalAlpha = front ? .14 : .075;
+  context.globalAlpha = opacity * (front ? .14 : .075);
   context.stroke();
   context.lineWidth = front ? 1.65 : 1.05;
-  context.globalAlpha = front ? .77 : .34;
+  context.globalAlpha = opacity * (front ? .77 : .34);
   context.stroke();
   context.restore();
 
   if (!visibility) return;
   if ((particles[0].position[2] >= 0) === front) {
-    lineInk(context, wake, palette[color], 2.25 * particles[0].position[3], visibility * (front ? .52 : .20));
+    lineInk(context, wake, palette[color], 2.25 * particles[0].position[3], opacity * visibility * (front ? .52 : .20));
   }
 }
 
-function paintBubbles(context, orbits, front, palette) {
+function paintBubbles(context, orbits, front, palette, layerOpacity) {
   const visible = orbits.flatMap(({ color, particles, visibility }) => particles
     .filter(({ position }) => visibility && (position[2] >= 0) === front)
     .map(particle => ({ ...particle, color, visibility })));
@@ -89,7 +89,7 @@ function paintBubbles(context, orbits, front, palette) {
 
   for (const { position: [x, y, depth, scale], color, radius, opacity, visibility } of visible) {
     const r = radius * scale;
-    const alpha = opacity * visibility * mix(.56, 1, limit((depth + 145) / 290));
+    const alpha = opacity * layerOpacity * visibility * mix(.56, 1, limit((depth + 145) / 290));
     context.save();
     context.fillStyle = context.strokeStyle = palette[color];
     context.globalAlpha = alpha * .105;
@@ -125,7 +125,7 @@ function revealPolyline(points, progress) {
   return [...points.slice(0, step + 1), [mix(x, nextX, end - step), mix(y, nextY, end - step)]];
 }
 
-function paintCrest(context, palette, time, pointer, progress) {
+function paintCrest(context, palette, time, pointer, progress, opacity) {
   if (progress <= .20) return;
   const project = projector(
     .39 + .39 * Math.sin(time * .65) + pointer.x * .47,
@@ -141,23 +141,23 @@ function paintCrest(context, palette, time, pointer, progress) {
     const next = (i + 1) % vertices.length;
     const side = [back[i], back[next], front[next], front[i]];
     const visibility = limit((front[i][2] + front[next][2]) / 135 + .3);
-    context.globalAlpha = volume * (.04 + visibility * .10);
+    context.globalAlpha = opacity * volume * (.04 + visibility * .10);
     context.beginPath();
     context.moveTo(side[0][0], side[0][1]);
     for (const [x, y] of side.slice(1)) context.lineTo(x, y);
     context.closePath();
     context.fill();
-    lineInk(context, [back[i], front[i]], palette.math, 1.18, volume * (.25 + visibility * .42));
+    lineInk(context, [back[i], front[i]], palette.math, 1.18, opacity * volume * (.25 + visibility * .42));
   }
   context.restore();
-  lineInk(context, [...back, back[0]], palette.math, 1.16, volume * .48, [2.4, 2.1]);
-  lineInk(context, revealPolyline(face(rim, 16), volume), palette.math, 2.35, .92);
-  lineInk(context, revealPolyline(face(ring, 17), limit((progress - .42) / .36)), palette.ink, 3.75, .98);
-  lineInk(context, revealPolyline(face(tail, 17), limit((progress - .76) / .19)), palette.ink, 4.3, .98);
+  lineInk(context, [...back, back[0]], palette.math, 1.16, opacity * volume * .48, [2.4, 2.1]);
+  lineInk(context, revealPolyline(face(rim, 16), volume), palette.math, 2.35, opacity * .92);
+  lineInk(context, revealPolyline(face(ring, 17), limit((progress - .42) / .36)), palette.ink, 3.75, opacity * .98);
+  lineInk(context, revealPolyline(face(tail, 17), limit((progress - .76) / .19)), palette.ink, 4.3, opacity * .98);
 }
 
-export function paintWelcomeOrbits(context, palette, { time, progress, pointer = { x: 0, y: 0 }, compact }) {
-  if (!progress) return;
+export function paintWelcomeOrbits(context, palette, { time, progress, pointer = { x: 0, y: 0 }, compact, opacity = 1 }) {
+  if (!progress || !opacity) return;
   const camera = projector(.18 + time * .28 + pointer.x * .4, .23 + Math.sin(time * .76) * .21 + pointer.y * .28, -.09);
   const orbits = tracks.map(track => {
     const path = orbitalPath(track, camera);
@@ -176,11 +176,11 @@ export function paintWelcomeOrbits(context, palette, { time, progress, pointer =
       visibility: limit((progress - .52) / .38),
     };
   });
-  for (const orbit of orbits) paintTrack(context, orbit, false, palette);
-  paintBubbles(context, orbits, false, palette);
-  paintCrest(context, palette, time, pointer, progress);
-  for (const orbit of orbits) paintTrack(context, orbit, true, palette);
-  paintBubbles(context, orbits, true, palette);
+  for (const orbit of orbits) paintTrack(context, orbit, false, palette, opacity);
+  paintBubbles(context, orbits, false, palette, opacity);
+  paintCrest(context, palette, time, pointer, progress, opacity);
+  for (const orbit of orbits) paintTrack(context, orbit, true, palette, opacity);
+  paintBubbles(context, orbits, true, palette, opacity);
 }
 
 function orbitBounds(element) {

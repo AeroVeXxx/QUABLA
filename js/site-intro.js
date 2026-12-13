@@ -4,10 +4,10 @@ import { getInterfaceLanguage } from "./interface-language.js";
 import { labLink } from "./lab-links.js";
 import { loadFullProblemSummary, loadOpenProblemCatalog } from "./open-problem-catalog.js";
 import { articleLink, equation, escape, icon } from "./ui.js";
+import { orbitHeight, orbitWidth } from "./welcome-orbits.js";
 import { createWelcomeScene, welcomeDisciplineCounts, welcomeTopics } from "./welcome-scene.js";
 
 const collection = "#/problems";
-const downArrow = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-5-5 5 5 5-5"/></svg>';
 const pendulumEquation = String.raw`\frac{\mathrm{d}^{2}\theta}{\mathrm{d}t^{2}}+\frac{g}{\ell}\sin\theta=0`;
 const chapters = [
   ["welcome-opening", "Вступ"],
@@ -17,6 +17,8 @@ const chapters = [
   ["welcome-archive", "Задачі"],
 ];
 const lastChapter = chapters.length - 1;
+const chapterDuration = 1100;
+const eraseShare = .44;
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => {
   const t = clamp(value);
@@ -93,35 +95,26 @@ function welcomeMarkup() {
         '<span>Фізика</span><b>' + numberSlot("physicsProblems") + '</b>' + icon("arrow") + '</a></li></ul>' +
     '<div class="welcome-actions" data-chalk style="--chalk-delay:.55">' + boardLink(collection, "Відкрити задачі") + '</div>');
 
-  return '<div class="welcome"><div class="welcome-story">' +
-    '<div class="welcome-track" aria-hidden="true"></div><div class="welcome-stage" data-chapter="0">' +
+  return '<div class="welcome"><div class="welcome-stage" data-chapter="0">' +
       '<div class="welcome-frame"><div class="welcome-surface"><div class="welcome-inscription">' +
         '<div class="welcome-notes">' + opening + fields + model + connections + archive + '</div>' +
-        '<div class="welcome-drawing" aria-hidden="true"><canvas class="welcome-canvas"></canvas></div>' +
+        '<div class="welcome-drawing"><canvas class="welcome-canvas" aria-hidden="true"></canvas>' +
+          '<div class="welcome-sheet-formulas" style="--board-art-width:' + orbitWidth + 'px;--board-art-height:' + orbitHeight + 'px">' +
+            '<span class="welcome-sheet-area" data-chalk style="--chalk-delay:.68">' + equation(String.raw`S=\dfrac{bh}{2}`) + '</span>' +
+            '<span class="welcome-sheet-balance" data-chalk style="--chalk-delay:.72">' + equation(String.raw`\sum_i\tau_i=0`) + '</span>' +
+          '</div></div>' +
       '</div><div class="welcome-eraser" aria-hidden="true"></div>' +
       '<button class="welcome-play" type="button" aria-label="Автоматичний рух" aria-pressed="true" title="Автоматичний рух">' +
         icon("pause") + '</button></div>' +
       '<div class="welcome-tray" aria-hidden="true"><i></i><i></i></div></div>' +
-      '<div class="welcome-toolbar"><nav class="welcome-chapters" aria-label="Розділи презентації"><ol>' +
+      '<div class="welcome-toolbar"><button class="welcome-prev" type="button" aria-label="Попередній розділ" title="Попередній розділ" disabled>' +
+          icon("arrow") + '<span aria-hidden="true">Назад</span></button>' +
+        '<nav class="welcome-chapters" aria-label="Розділи презентації"><ol>' +
         chapterButtons + '</ol></nav><label class="welcome-chapter-picker">' +
           '<select aria-label="Розділи презентації">' + chapterOptions + '</select>' + icon("chevron") + '</label>' +
         '<button class="welcome-next" type="button" aria-label="Далі" title="Далі">' +
-          '<span aria-hidden="true">Далі</span>' + downArrow + '</button></div>' +
-    '</div></div><div class="welcome-footer">' + footer() + '</div></div>';
-}
-
-function boardState(position, opening, reduced) {
-  if (reduced) return { chapter: Math.round(position), write: 1, erase: 0 };
-  const previous = Math.floor(position);
-  const portion = position - previous;
-  if (portion < .48 || previous === lastChapter) {
-    return {
-      chapter: previous,
-      write: previous === 0 ? opening : 1,
-      erase: clamp((portion - .08) / .4),
-    };
-  }
-  return { chapter: previous + 1, write: smooth((portion - .48) / .51), erase: 0 };
+          '<span aria-hidden="true">Далі</span>' + icon("arrow") + '</button></div>' +
+    '</div><div class="welcome-footer">' + footer() + '</div></div>';
 }
 
 function positionEraser(stage, progress) {
@@ -143,16 +136,14 @@ function positionEraser(stage, progress) {
 
 export function renderWelcome(main) {
   main.innerHTML = welcomeMarkup();
-  const story = main.querySelector(".welcome-story");
-  const stage = story.querySelector(".welcome-stage");
-  const track = story.querySelector(".welcome-track");
+  const stage = main.querySelector(".welcome-stage");
   const surface = stage.querySelector(".welcome-surface");
   const drawing = stage.querySelector(".welcome-drawing");
   const canvas = drawing.querySelector("canvas");
   const panes = chapters.map(([id]) => stage.querySelector("#" + id));
   const buttons = Array.from(stage.querySelectorAll("[data-chapter]"));
-  const rail = stage.querySelector(".welcome-chapters");
   const chapterPicker = stage.querySelector(".welcome-chapter-picker select");
+  const previousPage = stage.querySelector(".welcome-prev");
   const nextPage = stage.querySelector(".welcome-next");
   const play = stage.querySelector(".welcome-play");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -167,13 +158,13 @@ export function renderWelcome(main) {
   totals.disciplines = disciplines.length;
 
   let chapter = 0;
-  let position, lastPaint, openingAt, scrollToChapter;
+  let lastPaint, openingAt, pageTurn;
   let time = 0;
+  let buildTime = 0;
+  let pulseAt = -Infinity;
   let frame = 0;
-  let geometry;
   let needsLayout = true;
   let compact = false;
-  let visible = true;
   let playing = true;
   let waitingForEntrance = Boolean(document.querySelector(".app-entrance:not([hidden])"));
   let orbitsInTransit = false;
@@ -192,7 +183,7 @@ export function renderWelcome(main) {
   }
 
   function schedule() {
-    if (!frame && visible && !document.hidden) frame = requestAnimationFrame(paint);
+    if (!frame && !document.hidden) frame = requestAnimationFrame(paint);
   }
 
   function refit() {
@@ -201,31 +192,16 @@ export function renderWelcome(main) {
   }
 
   function layout() {
-    const previous = geometry;
-    const scroll = window.scrollY;
-    story.style.setProperty("--board-stage-height", stage.offsetHeight + "px");
-    const top = story.getBoundingClientRect().top + scroll;
-    const sticky = parseFloat(getComputedStyle(stage).top) || 0;
-    const box = drawing.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
     compact = touch.matches || box.width < 440;
-    geometry = { top: top - sticky, travel: Math.max(1, track.getBoundingClientRect().height) };
-    if (previous && (Math.abs(previous.travel - geometry.travel) > 1 || Math.abs(previous.top - geometry.top) > 1)) {
-      const previousProgress = (scroll - previous.top) / previous.travel;
-      if (previousProgress >= -.002 && previousProgress <= 1.002) {
-        const target = geometry.top + clamp(previousProgress) * geometry.travel;
-        window.scrollTo({ top: target, behavior: "instant" });
-      }
-      if (scrollToChapter) {
-        const from = (scrollToChapter.from - previous.top) / previous.travel;
-        scrollToChapter.from = geometry.top + from * geometry.travel;
-      }
-    }
+    drawing.style.setProperty("--board-art-scale", Math.min(box.width / orbitWidth, box.height / orbitHeight));
     scene?.resize(box.width, box.height, compact);
     needsLayout = false;
   }
 
   function showChapter(next) {
     if (next === chapter) return;
+    const returnFocus = next === 0 && document.activeElement === previousPage;
     if (panes[chapter].contains(document.activeElement)) {
       (chapterPicker.getClientRects().length ? chapterPicker : buttons[next]).focus({ preventScroll: true });
     }
@@ -235,6 +211,8 @@ export function renderWelcome(main) {
     buttons[chapter].removeAttribute("aria-current");
     chapter = next;
     time = 0;
+    buildTime = 0;
+    pulseAt = -Infinity;
     receivedOrbits = false;
     hovered = focused = undefined;
     panes[chapter].inert = false;
@@ -242,7 +220,8 @@ export function renderWelcome(main) {
     panes[chapter].setAttribute("data-active", "");
     buttons[chapter].setAttribute("aria-current", "step");
     stage.dataset.chapter = String(chapter);
-    if (!scrollToChapter) chapterPicker.value = String(chapter);
+    chapterPicker.value = String(chapter);
+    previousPage.disabled = chapter === 0;
     const atEnd = chapter === lastChapter;
     if (nextPage.hasAttribute("data-back-to-start") !== atEnd) {
       const label = atEnd ? "На початок" : "Далі";
@@ -251,10 +230,7 @@ export function renderWelcome(main) {
       nextPage.title = label;
       nextPage.querySelector("span").textContent = label;
     }
-  }
-
-  function chapterScrollTop(index) {
-    return geometry.top + geometry.travel * index / lastChapter;
+    if (returnFocus) nextPage.focus({ preventScroll: true });
   }
 
   function paint(now, landing = false) {
@@ -266,42 +242,46 @@ export function renderWelcome(main) {
     if (needsLayout) layout();
     const delta = Math.min(48, now - (lastPaint ?? now));
     lastPaint = now;
-    const automatic = Boolean(scrollToChapter);
-    if (scrollToChapter) {
-      const { index, from, started, duration } = scrollToChapter;
-      const fraction = reduced.matches ? 1 : clamp((now - started) / duration);
-      const y = from + (chapterScrollTop(index) - from) * smooth(fraction);
-      if (Math.abs(window.scrollY - y) >= .6) window.scrollTo({ top: y, behavior: "instant" });
-      if (fraction === 1) scrollToChapter = undefined;
-    }
-    const target = clamp((window.scrollY - geometry.top) / geometry.travel) * lastChapter;
-    const easing = 1 - Math.exp(-Math.max(delta, 14) / 77);
-    if (automatic || reduced.matches || position === undefined || Math.abs(target - position) < .002) position = target;
-    else position += (target - position) * easing;
     if (!waitingForEntrance) openingAt ??= now;
     const opening = reduced.matches ? 1 : smooth((now - (openingAt ?? now)) / 1180);
-    const state = boardState(position, opening, reduced.matches);
-    const modelVisible = state.write >= .51 || (state.chapter === 0 && receivedOrbits);
-    if (state.chapter === chapter && !reduced.matches && playing && !waitingForEntrance && modelVisible) {
+    const paintedChapter = chapter;
+    let write = chapter === 0 ? opening : 1;
+    let erase = 0;
+    let indicator = chapter / lastChapter;
+    if (pageTurn) {
+      const fraction = reduced.matches ? 1 : clamp((now - pageTurn.started) / chapterDuration);
+      indicator = (pageTurn.from + (pageTurn.index - pageTurn.from) * smooth(fraction)) / lastChapter;
+      if (fraction < eraseShare) {
+        write = pageTurn.ink;
+        erase = smooth(fraction / eraseShare);
+      } else {
+        pageTurn.writing = true;
+        showChapter(pageTurn.index);
+        write = smooth((fraction - eraseShare) / (1 - eraseShare));
+      }
+      if (fraction === 1) pageTurn = undefined;
+    }
+    const modelVisible = write >= .51 || (chapter === 0 && receivedOrbits);
+    if (paintedChapter === chapter && !reduced.matches && playing && !waitingForEntrance && modelVisible) {
       time += delta / 1000;
+      if (chapter === 0 && !orbitsInTransit) buildTime += delta / 1000;
     }
-    showChapter(state.chapter);
 
-    const erasing = state.erase > 0;
-    const writing = state.write < 1;
-    if (lastErase !== state.erase) {
+    const erasing = erase > 0;
+    const writing = write < 1;
+    if (lastErase !== erase) {
       stage.toggleAttribute("data-erasing", erasing);
-      if (erasing) positionEraser(stage, state.erase);
-      lastErase = state.erase;
+      if (erasing) positionEraser(stage, erase);
+      lastErase = erase;
     }
-    if (lastInk !== state.write) {
+    if (lastInk !== write) {
       stage.toggleAttribute("data-writing", writing);
-      if (writing) stage.style.setProperty("--chalk-write", state.write.toFixed(4));
-      lastInk = state.write;
+      if (writing) stage.style.setProperty("--chalk-write", write.toFixed(4));
+      lastInk = write;
     }
-    if (lastProgress !== position) {
-      stage.style.setProperty("--board-progress", (position / lastChapter).toFixed(4));
-      lastProgress = position;
+    if (lastProgress !== indicator) {
+      stage.style.setProperty("--board-progress", indicator.toFixed(4));
+      lastProgress = indicator;
     }
     const pointEasing = 1 - Math.exp(-delta / 190);
     const respondingToPointer = !reduced.matches && chapter === 0 && playing && !waitingForEntrance && !orbitsInTransit;
@@ -313,8 +293,10 @@ export function renderWelcome(main) {
     const link = hovered ?? focused;
     scene?.paint({
       chapter,
-      progress: state.write,
-      orbitProgress: orbitsInTransit ? 0 : receivedOrbits ? 1 : state.write,
+      progress: write,
+      orbitProgress: orbitsInTransit ? 0 : receivedOrbits ? 1 : write,
+      build: reduced.matches ? 1 : smooth(buildTime / 1.08),
+      pulseAge: time - pulseAt,
       time,
       pointer,
       motion: !reduced.matches,
@@ -323,54 +305,25 @@ export function renderWelcome(main) {
     });
 
     const drawingOpening = !waitingForEntrance && chapter === 0 && opening < 1;
-    const scrolling = Math.abs(target - position) > .002;
     const movingDrawing = scene && !waitingForEntrance && playing && modelVisible && chapter < lastChapter;
-    if (scrollToChapter || (!reduced.matches && (scrolling || drawingOpening || movingDrawing))) schedule();
+    if (pageTurn || (!reduced.matches && (drawingOpening || movingDrawing))) schedule();
   }
 
-  function goToChapter(next, focus = false) {
-    if (needsLayout) layout();
-    if (focus) buttons[next].focus({ preventScroll: true });
+  function goToChapter(next) {
+    if (next === (pageTurn?.index ?? chapter)) return;
     chapterPicker.value = String(next);
-    const from = window.scrollY;
-    const distance = Math.abs(chapterScrollTop(next) - from);
-    const steps = distance / (geometry.travel / lastChapter);
-    if (reduced.matches || distance < 2) {
-      scrollToChapter = undefined;
-      window.scrollTo({ top: chapterScrollTop(next), behavior: "instant" });
+    openingAt = -Infinity;
+    if (pageTurn && !pageTurn.writing) {
+      pageTurn.index = next;
     } else {
-      const duration = Math.max(550, Math.min(3500, 1370 * steps ** .82));
-      scrollToChapter = { index: next, from, started: performance.now(), duration };
+      pageTurn = { index: next, from: chapter, started: performance.now(), ink: Math.max(0, lastInk), writing: false };
     }
     schedule();
   }
 
   const sizes = new ResizeObserver(refit);
-  sizes.observe(stage);
-  sizes.observe(drawing);
-  const view = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible) refit();
-    else {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      lastPaint = undefined;
-    }
-  });
-  view.observe(stage);
-
-  window.addEventListener("scroll", schedule, { ...options, passive: true });
+  sizes.observe(canvas);
   window.addEventListener("resize", refit, { ...options, passive: true });
-  const cancelPageScroll = () => {
-    if (!scrollToChapter) return;
-    scrollToChapter = undefined;
-    chapterPicker.value = String(chapter);
-  };
-  window.addEventListener("wheel", cancelPageScroll, { ...options, passive: true });
-  window.addEventListener("touchstart", cancelPageScroll, { ...options, passive: true });
-  window.addEventListener("keydown", event => {
-    if (!event.defaultPrevented && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(event.key)) cancelPageScroll();
-  }, options);
   document.addEventListener("quabla:entrance-reveal", () => {
     waitingForEntrance = false;
     orbitsInTransit = true;
@@ -389,7 +342,6 @@ export function renderWelcome(main) {
   }, { ...options, once: true });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      cancelPageScroll();
       cancelAnimationFrame(frame);
       frame = 0;
       lastPaint = undefined;
@@ -417,9 +369,12 @@ export function renderWelcome(main) {
     if (button?.dataset.chapter !== undefined) goToChapter(Number(button.dataset.chapter));
   }, options);
   chapterPicker.addEventListener("change", () => goToChapter(Number(chapterPicker.value)), options);
+  previousPage.addEventListener("click", () => {
+    const current = pageTurn?.index ?? chapter;
+    if (current > 0) goToChapter(current - 1);
+  }, options);
   nextPage.addEventListener("click", () => {
-    const current = scrollToChapter?.index ?? chapter;
-    if (scrollToChapter && current === lastChapter) return;
+    const current = pageTurn?.index ?? chapter;
     goToChapter(current === lastChapter ? 0 : current + 1);
   }, options);
 
@@ -430,13 +385,13 @@ export function renderWelcome(main) {
     aim.y = (event.clientY - bounds.top) / bounds.height * 2 - 1;
   }, { ...options, passive: true });
   surface.addEventListener("pointerleave", () => { aim.x = aim.y = 0; }, options);
-  rail.addEventListener("keydown", event => {
-    const current = Number(event.target.dataset.chapter);
-    if (!Number.isInteger(current)) return;
-    const move = { ArrowRight: current + 1, ArrowLeft: current - 1, Home: 0, End: buttons.length - 1 };
-    if (!Object.hasOwn(move, event.key)) return;
-    event.preventDefault();
-    goToChapter(Math.max(0, Math.min(buttons.length - 1, move[event.key])), true);
+  surface.addEventListener("pointerdown", event => {
+    if (chapter !== 0 || buildTime < .32 || !playing || reduced.matches || event.button !== 0) return;
+    const bounds = canvas.getBoundingClientRect();
+    if (event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
+      pulseAt = time;
+      schedule();
+    }
   }, options);
 
   for (const link of stage.querySelectorAll("[data-board-field], [data-board-topic]")) {
@@ -475,7 +430,6 @@ export function renderWelcome(main) {
 
   return () => {
     controller.abort();
-    view.disconnect();
     sizes.disconnect();
     cancelAnimationFrame(frame);
     scene?.dispose();
