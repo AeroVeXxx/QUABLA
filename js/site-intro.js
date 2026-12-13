@@ -264,7 +264,7 @@ export function renderWelcome(main) {
     const modelVisible = write >= .51 || (chapter === 0 && receivedOrbits);
     if (paintedChapter === chapter && !reduced.matches && playing && !waitingForEntrance && modelVisible) {
       time += delta / 1000;
-      if (chapter === 0 && !orbitsInTransit) buildTime += delta / 1000;
+      if (chapter === 0 && !orbitsInTransit && (receivedOrbits || write >= .92)) buildTime += delta / 1000;
     }
 
     const erasing = erase > 0;
@@ -295,7 +295,7 @@ export function renderWelcome(main) {
       chapter,
       progress: write,
       orbitProgress: orbitsInTransit ? 0 : receivedOrbits ? 1 : write,
-      build: reduced.matches ? 1 : smooth(buildTime / 1.08),
+      build: reduced.matches ? 1 : clamp((buildTime - .16) / 2.1),
       pulseAge: time - pulseAt,
       time,
       pointer,
@@ -386,7 +386,7 @@ export function renderWelcome(main) {
   }, { ...options, passive: true });
   surface.addEventListener("pointerleave", () => { aim.x = aim.y = 0; }, options);
   surface.addEventListener("pointerdown", event => {
-    if (chapter !== 0 || buildTime < .32 || !playing || reduced.matches || event.button !== 0) return;
+    if (chapter !== 0 || buildTime < 1.8 || !playing || reduced.matches || event.button !== 0) return;
     const bounds = canvas.getBoundingClientRect();
     if (event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom) {
       pulseAt = time;

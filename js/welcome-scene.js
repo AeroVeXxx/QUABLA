@@ -4,8 +4,8 @@ import { translateText } from "./interface-language.js";
 import { pendulumDuration, pendulumTrace, timeSample } from "./lab-models.js";
 import { topicEdges } from "./topic-network.js";
 import { chalkPoint, chalkRing, curve, ellipse, label, limit, lineInk, stroke, TAU, writeChalk } from "./welcome-chalk.js";
-import { paintWelcomeInstrument } from "./welcome-instrument.js";
-import { orbitHeight as artHeight, orbitWidth as artWidth, paintWelcomeOrbits } from "./welcome-orbits.js";
+import { paintWelcomeGeometry } from "./welcome-geometry.js";
+import { orbitCenter, orbitHeight as artHeight, orbitWidth as artWidth } from "./welcome-orbits.js";
 
 export const welcomeTopics = [
   { id: "phase-space", label: "Фазовий простір" },
@@ -23,14 +23,10 @@ const circled = (x, y, radius, start, color, options) =>
 
 function opening() {
   return {
-    strokes: cross(270, 157, 208, 138).map(line => stroke(line, .02, .28, "ink", { alpha: .24, width: .8, dash: true })),
+    strokes: cross(...orbitCenter, 208, 138).map(line => stroke(line, .02, .28, "ink", { alpha: .18, width: .8, dash: true })),
     labels: [],
     drawWhileWriting: true,
-    animate(context, palette, state) {
-      const opacity = 1 - limit((state.build - .08) / .65);
-      paintWelcomeOrbits(context, palette, { ...state, progress: state.orbitProgress, opacity });
-      paintWelcomeInstrument(context, palette, state);
-    },
+    animate: paintWelcomeGeometry,
   };
 }
 
