@@ -2,6 +2,16 @@ import { supportMessages } from "./support-messages.js";
 import { topicTagMessages } from "../content/topic-tags.js";
 
 export default{...topicTagMessages,...supportMessages,
+"Вигляд карти":["Map view","Вид карты","地图视图","マップの表示","Vista del mapa"],
+"Площинний вигляд (2D)":["Flat view (2D)","Плоский вид (2D)","平面视图（2D）","平面表示（2D）","Vista plana (2D)"],
+"Просторовий вигляд (3D)":["Spatial view (3D)","Пространственный вид (3D)","空间视图（3D）","立体表示（3D）","Vista espacial (3D)"],
+"Переміщати карту":["Pan the map","Перемещать карту","平移地图","マップを移動","Desplazar el mapa"],
+"Рухати":["Pan","Двигать","平移","移動","Desplazar"],
+"Перетягніть, щоб пересунути карту":["Drag to pan the map","Перетаскивай, чтобы двигать карту","拖动以平移地图","ドラッグしてマップを移動","Arrastra para desplazar el mapa"],
+"Перетягніть, щоб обертати · Shift для переміщення":["Drag to orbit · Shift to pan","Перетаскивай для вращения · Shift для перемещения","拖动旋转，按住 Shift 平移","ドラッグで回転、Shift キーを押しながら移動","Arrastra para girar · Mayús para desplazar"],
+"Проведіть, щоб обертати · Два пальці для масштабу":["Drag to orbit · Pinch to zoom","Проведи для вращения · Два пальца для масштаба","拖动旋转，双指缩放","ドラッグで回転、ピンチで拡大縮小","Desliza para girar · Pellizca para ampliar"],
+"Полотно 3D-карти. Стрілки пересувають карту, плюс і мінус масштабують.":["3D map. Arrow keys pan. Plus and minus zoom.","Полотно 3D-карты. Стрелки перемещают карту, плюс и минус меняют масштаб.","3D 地图。方向键平移，加号和减号缩放。","3D マップ。矢印キーで移動、プラスとマイナスで拡大縮小。","Mapa 3D. Usa las flechas para desplazar y más o menos para ampliar o reducir."],
+"Полотно 3D-карти. Стрілки обертають карту, Shift зі стрілками пересуває, плюс і мінус масштабують.":["3D map. Arrow keys orbit. Shift and arrow keys pan. Plus and minus zoom.","Полотно 3D-карты. Стрелки вращают карту, Shift со стрелками перемещает, плюс и минус меняют масштаб.","3D 地图。方向键旋转，Shift 加方向键平移，加号和减号缩放。","3D マップ。矢印キーで回転、Shift と矢印キーで移動、プラスとマイナスで拡大縮小。","Mapa 3D. Usa las flechas para girar, Mayús con las flechas para desplazar y más o menos para ampliar o reducir."],
 "Показати ще":["Show more","Показать ещё","显示更多","もっと表示","Mostrar más"],
 "До списку":["Back to list","К списку","返回列表","一覧に戻る","Volver a la lista"],
 "Назад":["Back","Назад","返回","戻る","Atrás"],
