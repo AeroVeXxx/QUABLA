@@ -22,23 +22,23 @@ git clone https://github.com/AeroVeXxx/QUABLA.git QUABLA
 Set-Location -LiteralPath .\QUABLA
 ```
 
-If you already downloaded the project or extracted it from a ZIP file, open the folder containing `index.html` and `serve.ps1` in PowerShell. `Test-Path .\serve.ps1` should return `True`.
+If you already downloaded the project or extracted it from a ZIP file, open the folder containing `index.html` in PowerShell.
 
 Start the local server with Node.js 22.13 or newer installed.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\serve.ps1 -Port 8080
+node .\scripts\serve.mjs --port 8080
 ```
 
 Keep the PowerShell window open while the server runs. Press **Ctrl+C** to stop it. [Open the local map](http://localhost:8080/#/map).
 
-If PowerShell reports that `.\serve.ps1` is missing, check the current folder. To start the server from any folder, pass the full script path. Replace `C:\Projects\QUABLA` with the path to your copy of the project.
+To start the server from any folder, replace `C:\Projects\QUABLA` with the path to your copy of the project.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Projects\QUABLA\serve.ps1" -Port 8080
+node "C:\Projects\QUABLA\scripts\serve.mjs" --port 8080
 ```
 
-If port 8080 is already in use, choose another port, such as `-Port 8081`, and use it in the local URL.
+If port 8080 is already in use, choose another port, such as `--port 8081`, and use it in the local URL.
 
 ### macOS and Linux
 
@@ -54,35 +54,47 @@ The server serves the site and the support API. [Open the local map](http://loca
 
 The public checkout includes 1,000 problems with complete statements, official source links, and solutions in the cards or at the source. It covers 775 physics problems from Fyziklani and Physics Brawl Online and 225 mathematical olympiad or training problems from NZMO and Nemotron-IMO-Bench. These problems are included in the full archive. Find attribution and licenses in the [collection notes](content/problem-open/README.md).
 
-The interface is available in six languages. To use the full archive locally, install Python and `lxml`, then run this from the project directory.
+Run `npm ci` once from the project folder to install the archive, PDF, and font tools. The commands use Node.js 22.13 or newer.
 
 ```powershell
-python -m pip install lxml
-python .\scripts\import-problems.py "C:\path\to\Олимпиадные задачи.xlsx"
+npm ci
+npm run import:problems -- "C:\path\to\Олимпиадные задачи.xlsx"
 ```
 
 The importer reads the workbook and builds `content/problem-bank/`, including the embedded figures, separate files for statements and solutions, a searchable index, and the counts shown in the introduction. Git excludes the generated directory. The GitHub Pages workflow takes the exported archive from a separate release asset. **Problems** opens the combined archive directly and counts overlapping records once. [Open the local problem archive](http://localhost:8080/#/problems)
 
 Archive texts retain their source language. **Translate** uses a browser language model when available and otherwise opens the text in a translation service on request. Diagrams and scanned pages retain their original lettering. The 10-point difficulty estimate uses a base rating and available round, grade, and problem order. Each card lists its base rating in the details. Training collections show the publication year.
 
-If you have the local PDF collection from the workbook build, add its original pages to the site after importing the workbook. The second command expects a directory of PDFs named by the SHA-256 of their original URLs.
+If you have the local PDF collection, add its original pages after importing the workbook. Each PDF's filename should be the SHA-256 of its source URL without the `#page` fragment, followed by `.pdf`.
 
 ```powershell
-python -m pip install pypdfium2 pillow
-python .\scripts\import-problem-pages.py "C:\path\to\pdfs"
+npm run import:problem-pages -- "C:\path\to\pdfs"
 ```
 
 The site previews these original pages locally. For entries with linked originals, it can open the remote paper or source page in the card when the publisher supports an embedded view. The source link is available in the card.
+
+### Rebuild the open collection and brand fonts
+
+To rebuild the open collection, use a directory with the reviewed `nz-YEAR-ROUND.pdf` papers and `nemotron-imo-bench.jsonl`. The command also reads the locally imported problem bank.
+
+```powershell
+npm run build:open-problems -- "C:\path\to\papers"
+```
+
+To rebuild the brand fonts, save `Onest[wght].ttf` and `OFL.txt` from the pinned Onest source as `Onest.ttf` and `Onest-OFL.txt` in the same directory. [Pinned Onest source](https://github.com/google/fonts/tree/4c1db3aec83c67dd223dd82a68c039cab30917a9/ofl/onest).
+
+```powershell
+npm run build:brand-fonts -- "C:\path\to\onest-source"
+```
 
 ## GitHub Pages
 
 The GitHub Actions workflow publishes the full problem archive alongside the website using the `problem-archive` release asset.
 
-1. Use the exported `quabla-problem-bank.tar.gz` file, or create it from your existing `content/problem-bank/` directory. Run this from the repository root on Windows.
+1. Use the exported `quabla-problem-bank.tar.gz` file, or create it from your existing `content/problem-bank/` directory.
 
    ```powershell
-   New-Item -ItemType Directory -Force .\outputs\olympiad-bank | Out-Null
-   tar.exe -czf .\outputs\olympiad-bank\quabla-problem-bank.tar.gz -C content problem-bank
+   npm run pack:problems
    ```
 
 2. In **Releases**, create and publish a release tagged `problem-archive`. Attach `quabla-problem-bank.tar.gz` with that exact filename.
@@ -90,7 +102,13 @@ The GitHub Actions workflow publishes the full problem archive alongside the web
 4. Under **Actions → Publish QUABLA**, select **Run workflow** on `main`. Later pushes to `main` run the workflow automatically.
 5. Open the deployed **Problems** page. The current archive shows **42,919** problems on entry.
 
-The build checks the problem index, solution files and referenced figures before deployment. To update the archive, replace the release asset and run **Publish QUABLA** again. [GitHub Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+The build checks the problem index, solution files and referenced figures before deployment. To create an updated archive at the same local path, run `npm run pack:problems -- --replace`. Replace the release asset and run **Publish QUABLA** again. [GitHub Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+To preview the deployable directory locally, choose a new output directory.
+
+```powershell
+npm run build:pages -- ".\outputs\olympiad-bank\quabla-problem-bank.tar.gz" "C:\path\to\pages-output"
+```
 
 ## Support service
 

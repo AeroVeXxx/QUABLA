@@ -1,4 +1,7 @@
 /content/problem-bank/
 /outputs/olympiad-bank/
 /content/.problem-bank-*/
+/node_modules/
+/content/.quabla-build-*/
+/content/.*.quabla.lock
 __pycache__/

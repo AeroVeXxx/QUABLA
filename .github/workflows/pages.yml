@@ -19,9 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-node@v6
         with:
-          python-version: '3.12'
+          node-version: '22'
+          cache: npm
+      - name: Install build dependencies
+        run: npm ci --omit=dev --ignore-scripts
       - name: Download the full problem bank
         env:
           GH_TOKEN: ${{ github.token }}
@@ -30,7 +33,7 @@ jobs:
             --pattern quabla-problem-bank.tar.gz --dir "$RUNNER_TEMP"
       - name: Build and verify the site
         run: |
-          python scripts/build-pages.py "$RUNNER_TEMP/quabla-problem-bank.tar.gz" "$RUNNER_TEMP/quabla-pages"
+          node scripts/build-pages.mjs "$RUNNER_TEMP/quabla-problem-bank.tar.gz" "$RUNNER_TEMP/quabla-pages"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/quabla-pages

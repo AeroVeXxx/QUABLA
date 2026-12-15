@@ -1,0 +1,28 @@
+{
+  "name": "quabla",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "serve": "node scripts/serve.mjs",
+    "build:pages": "node scripts/build-pages.mjs",
+    "pack:problems": "node scripts/pack-problem-bank.mjs",
+    "import:problems": "node scripts/import-problems.mjs",
+    "import:problem-pages": "node scripts/import-problem-pages.mjs",
+    "build:open-problems": "node scripts/build-open-problems.mjs",
+    "build:brand-fonts": "node scripts/build-brand-fonts.mjs",
+    "check:physics": "node scripts/update-physics-reading-times.mjs"
+  },
+  "dependencies": {
+    "tar-stream": "3.3.0"
+  },
+  "devDependencies": {
+    "@hyzyla/pdfium": "3.0.1",
+    "fonteditor-core": "2.6.3",
+    "saxes": "6.0.0",
+    "sharp": "0.35.6",
+    "subset-font": "2.10.0",
+    "woff2-encoder": "2.0.0",
+    "yauzl": "3.4.0"
+  }
+}
