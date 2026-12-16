@@ -476,6 +476,9 @@
 .problem-facts p { color: var(--muted); }
 .problem-external { margin-top: 8px; }
 .problem-gallery { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; margin-block: 12px; }
+.problem-gallery[data-compact] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.problem-gallery[data-compact] figure { align-self: end; }
+.problem-gallery[data-compact] img { max-height: 150px; object-fit: contain; }
 .problem-gallery figure { margin: 0; min-width: 0; justify-self: start; max-width: 100%; }
 .problem-image {
   display: block;
@@ -511,6 +514,8 @@
 .problem-source-preview p { color: var(--muted); margin: 7px 0; font-size: .83rem; }
 .problem-source-preview iframe { display: block; width: 100%; height: clamp(350px, 68vh, 760px); margin-top: 8px; border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); }
 .problem-figure-reference { padding: 1px 5px; background: var(--problem-field); border: 1px solid var(--hair); border-radius: 5px; color: var(--problem-accent); font: inherit; font-size: .86em; cursor: zoom-in; }
+.problem-figure-source { color: var(--link); text-decoration: underline; text-underline-offset: .15em; }
+.problem-figure-unavailable { color: var(--muted); text-decoration: underline dotted; text-underline-offset: .15em; cursor: help; }
 .problem-figure-dialog { width: min(94vw, 1000px); max-height: 90dvh; padding: 12px; border: 1px solid var(--problem-edge); border-radius: 12px; background: var(--surface); color: var(--ink); }
 .problem-figure-dialog::backdrop { background: #080f23a8; }
 .problem-figure-toolbar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-bottom: 7px; }

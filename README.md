@@ -104,6 +104,24 @@ The GitHub Actions workflow publishes the full problem archive alongside the web
 
 The build checks the problem index, solution files and referenced figures before deployment. To create an updated archive at the same local path, run `npm run pack:problems -- --replace`. Replace the release asset and run **Publish QUABLA** again. [GitHub Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
+#### Figure audit and recovery
+
+Figure references in statements are checked across the full archive, including the open collection. When a publisher provides an original HTML image, PDF page, or scanned paper, the recovery scripts keep that original page locally and connect the reference in the statement to an in-page viewer. The viewer preserves the source drawing and opens without leaving the problem card.
+
+```powershell
+npm run audit:figures
+node scripts/recover-problem-pages.mjs
+node scripts/recover-problem-html-figures.mjs
+node scripts/recover-fykos-figures.mjs
+node scripts/recover-ipho-figures.mjs
+node scripts/recover-belpho-pdf-figures.mjs
+node scripts/recover-unnumbered-problem-pages.mjs
+npm run audit:figures
+npm run pack:problems -- --replace
+```
+
+The audit deliberately reports unresolved references instead of inventing a diagram. Some source records contain a reference but no published image, some publisher pages are unavailable, and some large collections have a gallery whose original figure number is ambiguous. In those cases the card opens the available local gallery or keeps a source link; a dotted reference explains when the source itself has no image. The current audit report is written to `outputs/olympiad-bank/missing-figures-after.json` and records the source and excerpt for every unresolved candidate.
+
 To preview the deployable directory locally, choose a new output directory.
 
 ```powershell
@@ -167,7 +185,7 @@ Use **Help** in the sidebar to search the FAQ, send a report, or check an existi
 | [`content/`](content), [`js/data.js`](js/data.js) | Articles, metadata, connections, and reading paths |
 | [`assets/`](assets), [`vendor/katex/`](vendor/katex) | Fonts, brand assets, and KaTeX |
 
-The wordmark, interface, and articles use locally bundled [Manrope](https://fonts.google.com/specimen/Manrope) under the [SIL Open Font License](assets/fonts/manrope-OFL.txt). Japanese and Simplified Chinese use local system fonts for their scripts.
+The interface uses locally bundled [Golos Text](https://fonts.google.com/specimen/Golos+Text) under the [SIL Open Font License](assets/fonts/golostext-OFL.txt). Japanese and Simplified Chinese use system fonts for their scripts. The Quabla wordmark uses custom letter outlines in [build-quabla-wordmark.mjs](scripts/build-quabla-wordmark.mjs). Run `npm run build:wordmark` to rebuild the WOFF2 file.
 
 Articles use metadata from `catalog.js`, `series.js`, or `lab-series.js`. Some also load a separate body from `content/<discipline>/<id>.json`. Each discipline’s `atlas.js` and `notes.js` contain short lessons with examples and problems. Use article IDs to link related material. Sources for short lessons are in [`content/field-notes.js`](content/field-notes.js), practice resources for other articles are in [`js/learning-resources.js`](js/learning-resources.js), and the Olympiad collection is assembled in [`content/olympiad.js`](content/olympiad.js).
 

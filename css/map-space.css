@@ -1,3 +1,20 @@
+.map-page[data-spatial] {
+  --map-field: #0c1424;
+  --universe-field: radial-gradient(ellipse at 49% 43%, #182642, transparent 67%),
+    radial-gradient(ellipse at 79% 83%, #162739, transparent 57%), #0b1221;
+}
+
+:root[data-theme="light"] .map-page[data-spatial] {
+  --map-field: #edf2f9;
+  --universe-field: radial-gradient(ellipse at 51% 35%, #e4ebf8, transparent 68%),
+    radial-gradient(ellipse at 84% 96%, #e5eef4, transparent 54%), #f7f8fc;
+}
+
+.map-page[data-spatial] .map-atmosphere { background: var(--universe-field); }
+.map-page[data-spatial] .map-daylight { display: none; }
+.map-page[data-spatial] .map-daylight::before,
+.map-page[data-spatial] .map-daylight::after { animation: none; }
+
 .map-view-controls {
   position: absolute;
   z-index: 2;
@@ -65,6 +82,12 @@
 
 .map-space-pan { padding-inline: 10px; }
 .map-space-pan:not([hidden]), .map-space-orientation:not([hidden]) { animation: map-space-tool-in .25s var(--ease) both; }
+.map-space-motion { min-inline-size: 39px; }
+.map-space-motion[aria-pressed="true"] { background: var(--surface); border-color: var(--floating-line); }
+.map-space-motion .icon { display: none; }
+.map-space-motion[aria-pressed="true"] .icon[data-icon="pause"],
+.map-space-motion[aria-pressed="false"] .icon[data-icon="play"] { display: inline-block; }
+.map-space-motion:hover .icon { translate: 0 -1px; }
 .map-space-pan[aria-pressed="true"] { color: var(--brand); border-color: var(--crest); background: var(--active); }
 .map-space-pan:hover { color: var(--ink); border-color: var(--crest); }
 
@@ -80,9 +103,52 @@
 .map-space-orientation circle { fill: var(--brand); }
 
 .map-page .map-related-labels, .map-page .map-label-overflow { transition: opacity .17s var(--ease); }
-.map-page[data-space-moving] :is(.map-related-labels, .map-label-overflow) { opacity: 0; pointer-events: none; }
-.map-page[data-space-moving] :is(.map-topic-label-text, .map-label-overflow summary) { pointer-events: none; }
+.map-page[data-space-moving] :is(.map-related-labels, .map-label-overflow, .map-topic-peek) { opacity: 0; pointer-events: none; }
+.map-page[data-space-moving] :is(.map-topic-label-text, .map-label-overflow summary, .map-peek-more) { pointer-events: none; }
 .topic-remaining-header .map-planet-articles { display: none; }
+
+.map-page[data-spatial] .map-topic-label-text {
+  background: color-mix(in srgb, var(--surface) 95%, var(--map-field));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--floating-line) 76%, var(--accent));
+  border-radius: 5px;
+  text-shadow: none;
+}
+
+.map-page[data-spatial] .map-topic-label-text:hover { border-color: var(--accent); color: var(--brand); }
+.map-page[data-spatial] .map-topic-label[data-secondary] .map-topic-label-text { color: var(--muted); }
+.map-page[data-spatial] .map-topic-label > i { display: none; }
+
+.map-system-panel {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  padding: 7px 11px;
+  border-block: 1px solid var(--hair);
+  color: var(--muted);
+  font-size: .74rem;
+  line-height: 1.25;
+}
+
+.map-system-panel button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-inline-size: 100%;
+  min-block-size: 28px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: var(--brand);
+  background: var(--active);
+  text-align: start;
+  overflow-wrap: anywhere;
+  transition: color var(--micro), background-color var(--micro);
+}
+
+.map-system-panel button:hover { color: var(--ink); background: var(--hover); }
+.map-system-panel button .icon { inline-size: 13px; block-size: 13px; flex: none; }
+.map-system-panel .dot { inline-size: 6px; block-size: 6px; flex: none; }
 
 @keyframes map-space-tool-in {
   from { opacity: 0; translate: -5px 0; }
@@ -92,9 +158,16 @@
   .map-view-controls { inset-block-start: 8px; gap: 5px; }
   .map-view-switch, .map-space-pan { min-block-size: 44px; }
   .map-view-switch button, .map-space-pan { font-size: .8rem; }
+  .map-space-motion { min-inline-size: 44px; }
+  .map-system-panel button { min-block-size: 38px; }
 }
 
 @media (max-width: 760px) {
+  .map-page[data-spatial] .topic-remaining-back {
+    inline-size: max-content;
+    max-inline-size: 100%;
+    white-space: nowrap;
+  }
   .map-page[data-spatial] .topic-remaining[data-planet-selection][data-on-top] { inset-block-start: 60px; }
   .map-page[data-spatial] [data-planet-selection] .topic-remaining-header {
     display: grid;

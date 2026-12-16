@@ -73,7 +73,7 @@
   border-radius: 7px 7px 3px 3px;
   box-shadow: 0 15px 34px -12px rgb(8 14 33 / .38), inset 0 0 35px rgb(11 17 34 / .35);
   background:
-    var(--board-grain, none),
+    url("../assets/branding/chalk-grain.png"),
     linear-gradient(160deg, rgb(217 230 255 / .085), transparent 53%),
     radial-gradient(ellipse at 67% 47%, var(--board-facing) 22%, var(--board-depth) 94%);
 }
@@ -133,6 +133,77 @@
 }
 .welcome-pane[data-active] { visibility: visible; pointer-events: auto; }
 .welcome-stage[data-erasing] .welcome-pane { pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-stage[data-launching] .welcome-art {
+    opacity: 0;
+    transition: opacity 170ms ease-out;
+  }
+
+  .welcome-launch {
+    position: fixed;
+    inset: 0;
+    z-index: 22;
+    display: grid;
+    place-items: center;
+    isolation: isolate;
+    overflow: clip;
+  }
+
+  .welcome-launch-veil {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: radial-gradient(ellipse 68% 72% at 50% 50%, #344d76, #1c2d46 49%, #101a2d 100%);
+  }
+
+  .welcome-launch-flight {
+    position: relative;
+    aspect-ratio: 5 / 3;
+    will-change: transform;
+    animation: welcome-launch-crest 540ms ease both;
+  }
+
+  .welcome-launch-orbits {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    animation: welcome-launch-rings 540ms ease both;
+  }
+
+  .welcome-launch-orbits ellipse { stroke: currentColor; stroke-width: 1.15; opacity: .68; }
+  .welcome-launch-orbits circle { fill: currentColor; }
+  .welcome-launch-math { color: var(--board-math); }
+  .welcome-launch-physics { color: var(--board-physics); }
+  .welcome-launch-cs { color: var(--board-cs); }
+  .welcome-launch-program { color: var(--board-program); }
+
+  .welcome-launch-emblem {
+    position: absolute;
+    width: 22%;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    overflow: visible;
+    color: var(--board-accent);
+  }
+
+  .welcome-launch-emblem use + use { color: var(--board-chalk); }
+
+  @keyframes welcome-launch-crest {
+    0% { opacity: 0; }
+    21%, 64% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  @keyframes welcome-launch-rings {
+    0% { opacity: 0; transform: perspective(560px) rotateX(21deg) scale(.93); }
+    28% { opacity: .94; }
+    72% { opacity: .53; }
+    100% { opacity: 0; transform: perspective(560px) rotateX(4deg) rotateZ(-19deg) scale(1.28); }
+  }
+}
 
 .welcome-stage[data-writing] [data-chalk] {
   --chalk-line: clamp(0%, calc((var(--chalk-write) - var(--chalk-delay, 0)) * 315%), 100%);
@@ -284,7 +355,8 @@
   min-block-size: 0;
   pointer-events: none;
 }
-.welcome-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.welcome-art, .welcome-canvas, .welcome-ink { position: absolute; inset: 0; }
+.welcome-canvas, .welcome-ink { display: block; width: 100%; height: 100%; }
 .welcome-sheet-formulas {
   position: absolute;
   inset: 50% auto auto 50%;
@@ -573,7 +645,7 @@
     align-self: stretch;
     gap: 4px;
   }
-  .welcome-stage[data-chapter="4"] .welcome-canvas { position: relative; }
+  .welcome-stage[data-chapter="4"] .welcome-art { position: relative; min-height: 0; }
   .welcome-stage[data-chapter="4"] .welcome-sheet-formulas {
     position: static;
     width: min(100%, 280px);

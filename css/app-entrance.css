@@ -9,60 +9,52 @@
     place-items: center;
     overflow: clip;
     pointer-events: none;
-    perspective: 1050px;
-    background: radial-gradient(ellipse at 50% 40%, var(--board-wall), var(--board-wall-edge) 78%);
-  }
-
-  .app-entrance-flight {
-    position: fixed;
-    z-index: 19;
-    inset: 0 auto auto 0;
-    pointer-events: none;
-    transform-origin: top left;
-    will-change: transform;
+    background:
+      radial-gradient(ellipse at 49% 42%, color-mix(in srgb, var(--board-wall) 89%, var(--board-accent)), transparent 68%),
+      var(--board-wall-edge);
   }
 
   .app-entrance-board {
     position: relative;
     display: grid;
     place-items: center;
-    width: min(87vi, 35rem, 145svh);
-    aspect-ratio: 1.69;
-    border: 5px solid var(--board-frame);
-    border-bottom-width: 8px;
-    border-radius: 5px;
+    width: min(88vi, 48rem, 139svh);
+    aspect-ratio: 1.64;
+    border: 4px solid var(--board-frame);
+    border-block-start-color: var(--board-rim);
+    border-block-end-width: 7px;
+    border-radius: 6px 6px 4px 4px;
     color: var(--board-chalk);
     background:
-      repeating-linear-gradient(0deg, transparent 0 19px, rgb(235 243 255 / .035) 20px, transparent 22px 39px),
-      radial-gradient(ellipse at 41% 10%, var(--board-facing), var(--board-depth) 74%);
-    box-shadow: 0 18px 38px rgb(7 15 34 / .34), inset 0 0 32px rgb(9 16 30 / .32);
-    animation: entrance-board 880ms cubic-bezier(.21,.7,.29,1) both;
+      url("../assets/branding/chalk-grain.png"),
+      radial-gradient(ellipse at 50% 33%, var(--board-facing), var(--board-depth) 82%);
+    box-shadow: 0 30px 70px -26px rgb(7 15 34 / .58), inset 0 0 44px rgb(7 15 34 / .31);
+    animation: entrance-board 675ms cubic-bezier(.2,.76,.24,1) both;
   }
 
   .app-entrance-board::before {
     content: "";
     position: absolute;
-    inset: -4px -4px auto;
-    height: 1px;
-    background: var(--board-rim);
-    opacity: .65;
-  }
-
-  .app-entrance-board::after {
-    content: "";
-    position: absolute;
-    inset: auto -8px -8px;
-    height: 6px;
-    background: linear-gradient(var(--board-rim), var(--board-frame) 42%, var(--board-depth));
-    box-shadow: 0 1px 4px rgb(5 13 31 / .3);
+    inset: clamp(10px, 2.5vw, 22px);
+    --register: rgb(177 206 255 / .34);
+    background:
+      linear-gradient(var(--register), var(--register)) left top / 19px 1px,
+      linear-gradient(var(--register), var(--register)) left top / 1px 19px,
+      linear-gradient(var(--register), var(--register)) right top / 19px 1px,
+      linear-gradient(var(--register), var(--register)) right top / 1px 19px,
+      linear-gradient(var(--register), var(--register)) left bottom / 19px 1px,
+      linear-gradient(var(--register), var(--register)) left bottom / 1px 19px,
+      linear-gradient(var(--register), var(--register)) right bottom / 19px 1px,
+      linear-gradient(var(--register), var(--register)) right bottom / 1px 19px;
+    background-repeat: no-repeat;
+    animation: entrance-register 560ms ease-out both;
   }
 
   .app-entrance-writing {
-    position: relative;
     display: grid;
     justify-items: center;
-    width: min(81%, 22rem);
-    padding-bottom: 6px;
+    width: min(84%, 34rem);
+    padding-block-end: 14px;
   }
 
   .app-entrance-emblem {
@@ -74,11 +66,10 @@
   .app-entrance-orbits {
     position: absolute;
     inset: 0;
-    display: block;
     width: 100%;
     height: 100%;
     opacity: 0;
-    transition: opacity 135ms ease;
+    transition: opacity 130ms ease;
   }
 
   .app-entrance-orbits[data-ready] { opacity: 1; }
@@ -87,58 +78,155 @@
     position: absolute;
     top: 48.5%;
     left: 50%;
-    width: 23%;
+    width: 22%;
     overflow: visible;
     color: var(--board-accent);
     transform: translate(-50%, -50%);
-    transition: opacity 110ms ease;
+    transition: opacity 150ms ease;
   }
 
   .app-entrance-orbits[data-ready] + .app-entrance-mark { opacity: 0; }
 
   .app-entrance-mark use {
     stroke-dasharray: 1;
-    animation: entrance-stroke 350ms 95ms cubic-bezier(.29,.69,.34,1) both;
+    animation: entrance-stroke 340ms 50ms cubic-bezier(.29,.69,.34,1) both;
   }
 
   .app-entrance-mark .app-entrance-letter {
     color: var(--board-chalk);
-    animation-delay: 210ms;
+    animation-delay: 138ms;
   }
 
   .app-entrance-word {
-    display: block;
-    width: min(72%, 15rem);
-    min-width: 0;
-    height: auto;
-    overflow: visible;
+    position: relative;
+    isolation: isolate;
+    margin: -4px 0 0;
     color: var(--board-chalk);
+    font: 600 clamp(1.9rem, min(10vi, 13svh), 5.2rem)/1.12 var(--wordmark);
+    font-kerning: normal;
+    font-synthesis: none;
+    letter-spacing: -.012em;
+    white-space: nowrap;
   }
 
-  .app-entrance-ink path {
-    stroke: currentColor;
-    stroke-width: 3.85;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
+  .app-entrance-lettering, .app-entrance-ink { display: block; }
+  .app-entrance-ink { clip-path: inset(-12% 100% -16% -9%); }
+  .app-entrance[data-playing] .app-entrance-ink {
+    animation: entrance-write var(--write-duration) var(--write-delay) linear both;
+  }
+  .app-entrance[data-playing] .app-entrance-lettering {
+    animation: entrance-wipe var(--wipe-duration) var(--wipe-delay) cubic-bezier(.45,.04,.42,1) both;
+  }
+
+  .app-entrance-chalk, .app-entrance-eraser {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
     opacity: 0;
   }
 
-  .app-entrance-chalk, .app-entrance-eraser { opacity: 0; }
+  .app-entrance-chalk::before, .app-entrance-eraser::before, .app-entrance-eraser::after {
+    content: "";
+    position: absolute;
+  }
+
+  .app-entrance-chalk::before {
+    top: 42%;
+    left: 0;
+    inline-size: .30em;
+    block-size: .074em;
+    border-radius: 2px 3px 2px 2px;
+    background: linear-gradient(#fcfdff 46%, #b7c7df 53%);
+    rotate: -32deg;
+  }
+
+  .app-entrance-eraser::before {
+    inset: 15% auto 12% -.16em;
+    inline-size: .32em;
+    border-radius: 4px;
+    border-block-end: 4px solid #64758f;
+    background: linear-gradient(100deg, #a7b7cd, #8496b3);
+    box-shadow: 0 2px 5px rgb(14 24 43 / .45);
+    rotate: -7deg;
+  }
+
+  .app-entrance-eraser::after {
+    inset: 16% auto 12% -.54em;
+    inline-size: .46em;
+    background:
+      radial-gradient(1.5px at 68% 17%, #e7e8df 50%, transparent),
+      radial-gradient(1.5px at 21% 73%, #d8ddda 50%, transparent),
+      radial-gradient(1.5px at 87% 51%, #f6f7f6 50%, transparent),
+      radial-gradient(1px at 49% 91%, #d6dbe3 50%, transparent);
+    opacity: .66;
+  }
+
+  .app-entrance[data-playing] .app-entrance-chalk {
+    animation: entrance-chalk var(--write-duration) var(--write-delay) linear both;
+  }
+  .app-entrance[data-playing] .app-entrance-eraser {
+    animation: entrance-eraser var(--wipe-duration) var(--wipe-delay) cubic-bezier(.45,.04,.42,1) both;
+  }
+
+  .app-entrance-flight {
+    position: fixed;
+    z-index: 19;
+    inset: 0 auto auto 0;
+    pointer-events: none;
+    transform-origin: top left;
+    will-change: transform;
+  }
 
   @keyframes entrance-board {
-    from { opacity: .38; transform: translateY(13px) rotateX(12deg) rotateY(-16deg) scale(.94); }
-    60% { opacity: 1; transform: translateY(0) rotateX(0) rotateY(0); }
-    to { opacity: 1; transform: none; }
+    0% { opacity: .15; transform: perspective(960px) translate3d(-12px, 20px, -65px) rotateX(27deg) rotateY(-19deg) scale(.88); }
+    55% { opacity: 1; }
+    100% { opacity: 1; transform: perspective(960px) translate3d(0, 0, 0) rotateX(0) rotateY(0) scale(1); }
+  }
+
+  @keyframes entrance-register {
+    from { opacity: 0; transform: scale(.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes entrance-write {
+    0% { clip-path: inset(-12% 100% -16% -9%); }
+    18%, 21% { clip-path: inset(-12% 80% -16% -9%); }
+    34%, 37% { clip-path: inset(-12% 63% -16% -9%); }
+    52%, 55% { clip-path: inset(-12% 46% -16% -9%); }
+    70%, 73% { clip-path: inset(-12% 29% -16% -9%); }
+    81%, 84% { clip-path: inset(-12% 16% -16% -9%); }
+    100% { clip-path: inset(-12% -8% -16% -9%); }
+  }
+
+  @keyframes entrance-wipe {
+    from { clip-path: inset(-15% -10% -19% -9%); }
+    to { clip-path: inset(-15% -10% -19% 110%); }
+  }
+
+  @keyframes entrance-chalk {
+    0% { opacity: 0; transform: translate(-4%, -15%); }
+    6% { opacity: .97; }
+    18%, 21% { transform: translate(20%, 28%); }
+    34%, 37% { transform: translate(37%, 18%); }
+    52%, 55% { transform: translate(54%, 26%); }
+    70%, 73% { transform: translate(71%, 19%); }
+    81%, 84% { opacity: .93; transform: translate(84%, 20%); }
+    100% { opacity: 0; transform: translate(103%, 8%); }
+  }
+
+  @keyframes entrance-eraser {
+    0% { opacity: 0; transform: translate(-10%, 6%); }
+    8%, 89% { opacity: 1; }
+    100% { opacity: 0; transform: translate(111%, -2%); }
+  }
+
+  @keyframes entrance-stroke {
+    from { stroke-dashoffset: 1; opacity: .3; }
+    to { stroke-dashoffset: 0; opacity: 1; }
   }
 
   @media (max-width: 580px) {
-    .app-entrance-board {
-      width: min(87vi, 32rem, 124svh);
-      aspect-ratio: 1.42;
-    }
+    .app-entrance-board { width: min(88vi, 120svh); }
+    .app-entrance-writing { padding-block-end: 6px; }
   }
-
-  @keyframes entrance-stroke { from { stroke-dashoffset: 1; opacity: .28; } to { stroke-dashoffset: 0; opacity: 1; } }
 }

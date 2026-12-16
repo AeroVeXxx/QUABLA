@@ -1,85 +1,22 @@
+import { sampleUniverse } from "./map-universe.js";
+
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const mix = (from, to, amount) => from + (to - from) * amount;
-const TAU = Math.PI * 2;
-const fieldDepth = { math: -.18, physics: .23, cs: .14, program: -.12 };
-const unitGlobes = new WeakMap();
 
-function seed(value) {
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
-  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
-  return ((hash ^ (hash >>> 15)) >>> 0) / 2147483648 - 1;
-}
-
-export function buildTopicDepths(topics, edges) {
-  const index = new Map(topics.map((topic, position) => [topic, position]));
-  const anchors = topics.map(topic => clamp(
-    .51 * seed(topic.parent?.id ?? topic.id) + .59 * seed(topic.id) + (fieldDepth[topic.d] ?? 0), -1, 1));
-  const links = edges.map(({ source, topic, evidence }) => [
-    index.get(source), index.get(topic), 1 + Math.min(3, evidence.length) * .32,
-  ]);
-  const weights = new Float64Array(topics.length);
-  for (const [a, b, weight] of links) {
-    weights[a] += weight;
-    weights[b] += weight;
-  }
-
-  // Nearby subjects influence longitude while still leaving room for depth.
-  const sums = new Float64Array(topics.length);
-  let heights = anchors;
-  for (let pass = 0; pass < 5; pass++) {
-    sums.fill(0);
-    for (const [a, b, weight] of links) {
-      sums[a] += heights[b] * weight;
-      sums[b] += heights[a] * weight;
-    }
-    heights = anchors.map((anchor, i) => weights[i] ? mix(anchor, sums[i] / weights[i], .24) : anchor);
-  }
-  return new Map(topics.map((topic, i) => [topic, heights[i]]));
-}
-
-function unitGlobe(seeds, depths) {
-  const ordered = [...seeds].sort((a, b) => a.y - b.y || a.x - b.x);
-  const minX = Math.min(...ordered.map(point => point.x));
-  const maxX = Math.max(...ordered.map(point => point.x));
-  const centerX = (minX + maxX) / 2;
-  const extentX = Math.max(1, (maxX - minX) / 2);
-  const count = ordered.length;
-  const bandSize = Math.max(1, Math.ceil(Math.sqrt(count) * 1.65));
-  const points = new Map();
-  for (let start = 0; start < count; start += bandSize) {
-    // Equal-area latitude bands keep the sphere filled at its poles as well as its equator.
-    const band = ordered.slice(start, start + bandSize).map(({ n, x }, offset) => ({
-      node: n,
-      y: ((start + offset + .5) / count) * 2 - 1,
-      longitude: Math.atan2(depths.get(n) ?? 0, (x - centerX) / extentX),
-    })).sort((a, b) => a.longitude - b.longitude);
-    const offset = .21 * Math.sin(start / bandSize * 2.399963);
-    for (const [index, { node, y }] of band.entries()) {
-      const angle = ((index + .5) / band.length) * TAU - Math.PI + offset + .043 * seed(node.id + ":angle");
-      const fraction = (seed(node.id + ":radius") + 1) / 2;
-      const radius = seed(node.id + ":surface") > .38 ? .949 + .051 * fraction : .94 * Math.cbrt(.022 + .978 * fraction);
-      const horizontal = Math.sqrt(1 - y * y) * radius;
-      points.set(node, { x: horizontal * Math.cos(angle), y: y * radius, depth: horizontal * Math.sin(angle) });
-    }
-  }
-  return points;
-}
-
-export function makeMapVolume(layout, depths) {
-  let unit = unitGlobes.get(layout.spaceSeeds);
-  if (!unit) {
-    unit = unitGlobe(layout.spaceSeeds, depths);
-    unitGlobes.set(layout.spaceSeeds, unit);
-  }
+export function makeMapVolume(layout, universe, compact = false) {
   const [left, top, right, bottom] = layout.bounds;
-  const radius = Math.max(27, Math.min(right - left, bottom - top) * .492);
-  const centerX = (left + right) / 2, centerY = (top + bottom) / 2;
-  const points = new Map();
-  for (const [topic, point] of unit) {
-    points.set(topic, { x: centerX + point.x * radius, y: centerY + point.y * radius, depth: point.depth * radius });
-  }
-  return { points, centerX, centerY, radius, focal: radius * 3.72 };
+  const radius = Math.max(27, Math.min((right - left) * .59, (bottom - top) * (compact ? .59 : .71)));
+  return {
+    universe,
+    centerX: (left + right) / 2,
+    centerY: (top + bottom) / 2,
+    scaleX: radius * (compact ? 1.04 : 1.54),
+    scaleY: radius * (compact ? 1.15 : .94),
+    radius,
+    focal: radius * 3.65,
+    points: new Float32Array(universe.bodies.length * 3),
+    seconds: NaN,
+  };
 }
 
 function unit(vector) {
@@ -116,38 +53,53 @@ export function spaceBasis({ rotation: [x, y, z, w] }) {
   const xx = x * x, yy = y * y, zz = z * z;
   const xy = x * y, xz = x * z, yz = y * z;
   const wx = w * x, wy = w * y, wz = w * z;
-  return (a, b, c) => [
-    (1 - 2 * (yy + zz)) * a + 2 * (xy - wz) * b + 2 * (xz + wy) * c,
-    2 * (xy + wz) * a + (1 - 2 * (xx + zz)) * b + 2 * (yz - wx) * c,
-    2 * (xz - wy) * a + 2 * (yz + wx) * b + (1 - 2 * (xx + yy)) * c,
-  ];
+  const a0 = 1 - 2 * (yy + zz), a1 = 2 * (xy - wz), a2 = 2 * (xz + wy);
+  const b0 = 2 * (xy + wz), b1 = 1 - 2 * (xx + zz), b2 = 2 * (yz - wx);
+  const c0 = 2 * (xz - wy), c1 = 2 * (yz + wx), c2 = 1 - 2 * (xx + yy);
+  return (a, b, c, out = []) => {
+    out[0] = a0 * a + a1 * b + a2 * c;
+    out[1] = b0 * a + b1 * b + b2 * c;
+    out[2] = c0 * a + c1 * b + c2 * c;
+    return out;
+  };
 }
 
 const lens = spread => 1 - .038 * spread;
 
-export function globeOnScreen(volume, camera, pose, width, height) {
+export function spaceFrameOnScreen(volume, camera, pose, width, height) {
   const x = width / 2 + (volume.centerX - camera.x) * camera.z;
   const y = height / 2 + (volume.centerY - camera.y) * camera.z;
-  const silhouette = volume.radius / Math.sqrt(1 - (volume.radius / volume.focal) ** 2);
-  return { x, y, radius: silhouette * lens(pose.spread) * camera.z };
+  const scale = lens(pose.spread) * camera.z;
+  return { x, y, radius: volume.radius * scale, halfWidth: volume.scaleX * 1.07 * scale, halfHeight: volume.scaleY * .84 * scale };
 }
 
-export function projectMapSpace(volume, camera, pose, width, height) {
+export function projectMapSpace(volume, camera, pose, width, height, seconds = 0) {
+  if (volume.seconds !== seconds) {
+    sampleUniverse(volume.universe, volume.points, seconds);
+    volume.seconds = seconds;
+  }
   const rotate = spaceBasis(pose);
-  const centre = globeOnScreen(volume, camera, pose, width, height);
+  const centre = spaceFrameOnScreen(volume, camera, pose, width, height);
   const amount = pose.spread;
-  const opticalScale = lens(amount);
-  return (x, y, topic) => {
-    const target = volume.points.get(topic);
-    const [across, down, toward] = rotate(
-      mix(x, target?.x ?? x, amount) - volume.centerX,
-      mix(y, target?.y ?? y, amount) - volume.centerY,
-      (target?.depth ?? 0) * amount,
+  const scale = lens(amount) * camera.z;
+  const { points, scaleX, scaleY, radius, focal } = volume;
+  function project(a, b, depth, out) {
+    const rotated = rotate(a, b, depth, out);
+    const perspective = 1 / (1 - clamp(rotated[2] / focal, -.5, .5));
+    rotated[3] = clamp(rotated[2] / radius, -1, 1);
+    rotated[0] = centre.x + rotated[0] * scale * perspective;
+    rotated[1] = centre.y + rotated[1] * scale * perspective;
+    rotated[2] = perspective;
+    return rotated;
+  }
+  return (x, y, topic, out = [], body = volume.universe.byTopic.get(topic)) => {
+    const offset = body.index * 3;
+    return project(
+      mix(x - volume.centerX, points[offset] * scaleX, amount),
+      mix(y - volume.centerY, points[offset + 1] * scaleY, amount),
+      points[offset + 2] * radius * amount,
+      out,
     );
-    const perspective = 1 / (1 - clamp(toward / volume.focal, -.48, .38));
-    return [centre.x + across * perspective * opticalScale * camera.z,
-      centre.y + down * perspective * opticalScale * camera.z,
-      perspective, clamp(toward / volume.radius, -1, 1)];
   };
 }
 

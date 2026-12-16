@@ -1,11 +1,12 @@
-import { byId, disciplines } from "./data.js";
-import { footer } from "./home.js";
+import { disciplines } from "./disciplines.js";
+import { footer } from "./site-footer.js";
 import { getInterfaceLanguage } from "./interface-language.js";
 import { labLink } from "./lab-links.js";
 import { loadFullProblemSummary, loadOpenProblemCatalog } from "./open-problem-catalog.js";
 import { articleLink, equation, escape, icon } from "./ui.js";
 import { orbitHeight, orbitWidth } from "./welcome-orbits.js";
-import { createWelcomeScene, welcomeDisciplineCounts, welcomeTopics } from "./welcome-scene.js";
+import { createWelcomeScene, welcomeTopics } from "./welcome-scene.js";
+import { launchWelcomeMap } from "./welcome-launch.js";
 
 const collection = "#/problems";
 const pendulumEquation = String.raw`\frac{\mathrm{d}^{2}\theta}{\mathrm{d}t^{2}}+\frac{g}{\ell}\sin\theta=0`;
@@ -29,8 +30,8 @@ function numberSlot(name) {
   return '<span data-welcome-number="' + name + '" data-original-language>—</span>';
 }
 
-function boardLink(href, label) {
-  return '<a class="welcome-primary" href="' + href + '">' + label + icon("arrow") + '</a>';
+function boardLink(href, label, start = false) {
+  return '<a class="welcome-primary" href="' + href + '"' + (start ? ' data-welcome-start' : '') + '>' + label + icon("arrow") + '</a>';
 }
 
 function pane(index, text) {
@@ -44,8 +45,8 @@ function welcomeMarkup() {
     '<li data-chalk style="--chalk-delay:' + (.36 + index * .07) + '"><a data-field="' + id +
     '" data-board-field="' + id + '" href="#/discipline/' + id + '"><i aria-hidden="true"></i><span>' +
     escape(title) + '</span><b>' + numberSlot(id) + '</b>' + icon("arrow") + '</a></li>').join("");
-  const topics = welcomeTopics.map(({ id, label }, index) =>
-    '<li data-chalk style="--chalk-delay:' + (.39 + index * .08) + '"><a data-field="' + byId[id].discipline +
+  const topics = welcomeTopics.map(({ id, label, discipline }, index) =>
+    '<li data-chalk style="--chalk-delay:' + (.39 + index * .08) + '"><a data-field="' + discipline +
     '" data-board-topic="' + id + '" href="' + articleLink(id) + '"><i aria-hidden="true"></i><span>' +
     escape(label) + '</span>' + icon("arrow") + '</a></li>').join("");
   const chapterButtons = chapters.map(([id, label], index) =>
@@ -58,7 +59,7 @@ function welcomeMarkup() {
     '<h1 id="welcome-opening-title"><span data-chalk style="--chalk-delay:.04">Ідеї</span> ' +
     '<span data-chalk style="--chalk-delay:.2">пов’язані.</span></h1>' +
     '<p class="welcome-lead" data-chalk style="--chalk-delay:.31">Математика, фізика, інформатика й програмування на одній карті.</p>' +
-    '<div class="welcome-actions" data-chalk style="--chalk-delay:.45">' + boardLink("#/map", "Відкрити карту") + '</div>' +
+    '<div class="welcome-actions" data-chalk style="--chalk-delay:.45">' + boardLink("#/map", "Відкрити карту", true) + '</div>' +
     '<dl class="welcome-metrics" data-chalk style="--chalk-delay:.55" aria-label="QUABLA у цифрах">' +
       '<div><dt>Теми на карті</dt><dd>' + numberSlot("topics") + '</dd></div>' +
       '<div><dt>Дисципліни</dt><dd>' + numberSlot("disciplines") + '</dd></div>' +
@@ -99,7 +100,8 @@ function welcomeMarkup() {
   return '<div class="welcome"><div class="welcome-stage" data-chapter="0">' +
       '<div class="welcome-frame"><div class="welcome-surface"><div class="welcome-inscription">' +
         '<div class="welcome-notes">' + opening + fields + model + connections + archive + '</div>' +
-        '<div class="welcome-drawing"><canvas class="welcome-canvas" aria-hidden="true"></canvas>' +
+        '<div class="welcome-drawing"><div class="welcome-art" aria-hidden="true">' +
+          '<canvas class="welcome-ink"></canvas><canvas class="welcome-canvas"></canvas></div>' +
           '<div class="welcome-sheet-formulas" style="--board-art-width:' + orbitWidth + 'px;--board-art-height:' + orbitHeight + 'px">' +
             '<span class="welcome-sheet-area" data-chalk style="--chalk-delay:.68">' + equation(String.raw`S=\dfrac{bh}{2}`) + '</span>' +
             '<span class="welcome-sheet-balance" data-chalk style="--chalk-delay:.72">' + equation(String.raw`\sum_i\tau_i=0`) + '</span>' +
@@ -135,12 +137,13 @@ function positionEraser(stage, progress) {
   stage.style.setProperty("--eraser-opacity", String(Math.min(1, progress * 14, (1 - progress) * 12)));
 }
 
-export function renderWelcome(main) {
+export function renderWelcome(main, { preview = false } = {}) {
   main.innerHTML = welcomeMarkup();
   const stage = main.querySelector(".welcome-stage");
   const surface = stage.querySelector(".welcome-surface");
   const drawing = stage.querySelector(".welcome-drawing");
-  const canvas = drawing.querySelector("canvas");
+  const canvas = drawing.querySelector(".welcome-canvas");
+  const backing = drawing.querySelector(".welcome-ink");
   const panes = chapters.map(([id]) => stage.querySelector("#" + id));
   const buttons = Array.from(stage.querySelectorAll("[data-chapter]"));
   const chapterPicker = stage.querySelector(".welcome-chapter-picker select");
@@ -151,15 +154,15 @@ export function renderWelcome(main) {
   const touch = matchMedia("(pointer: coarse)");
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  const scene = createWelcomeScene(canvas, surface);
+  const scene = createWelcomeScene(canvas, backing, surface);
   canvas.toggleAttribute("data-receive-orbits", Boolean(scene));
   const numberSlots = stage.querySelectorAll("[data-welcome-number]");
-  const totals = Object.fromEntries(disciplines.map(({ id }) => [id, welcomeDisciplineCounts[id]]));
-  totals.topics = Object.values(welcomeDisciplineCounts).reduce((sum, count) => sum + count, 0);
-  totals.disciplines = disciplines.length;
+  const totals = { disciplines: disciplines.length };
 
+  let waitingForEntrance = Boolean(document.querySelector(".app-entrance:not([hidden])"));
+  let openingAt = waitingForEntrance ? -Infinity : undefined;
   let chapter = 0;
-  let lastPaint, openingAt, pageTurn;
+  let lastPaint, pageTurn, networkLoading;
   let time = 0;
   let geometryTime = 0;
   let pulseAt = -Infinity;
@@ -167,7 +170,6 @@ export function renderWelcome(main) {
   let needsLayout = true;
   let compact = false;
   let playing = true;
-  let waitingForEntrance = Boolean(document.querySelector(".app-entrance:not([hidden])"));
   let orbitsInTransit = false;
   let receivedOrbits = false;
   let hovered, focused;
@@ -181,6 +183,15 @@ export function renderWelcome(main) {
       const total = totals[slot.dataset.welcomeNumber];
       if (total !== undefined) slot.textContent = formatter.format(total);
     }
+  }
+
+  async function updateTopicCounts() {
+    const { areas } = await import("./data.js");
+    if (controller.signal.aborted) return;
+    for (const { id } of disciplines) totals[id] = 0;
+    for (const area of areas) totals[area.discipline] += area.topicGroups.length;
+    totals.topics = disciplines.reduce((sum, { id }) => sum + totals[id], 0);
+    updateNumbers();
   }
 
   function schedule() {
@@ -294,7 +305,7 @@ export function renderWelcome(main) {
       }
     }
     const link = hovered ?? focused;
-    scene?.paint({
+    if (scene && !waitingForEntrance) scene.paint({
       chapter,
       progress: write,
       orbitProgress: orbitsInTransit ? 0 : receivedOrbits ? 1 : write,
@@ -308,12 +319,20 @@ export function renderWelcome(main) {
     });
 
     const drawingOpening = !waitingForEntrance && chapter === 0 && opening < 1;
-    const movingDrawing = scene && !waitingForEntrance && playing && modelVisible && chapter < lastChapter;
+    const movingDrawing = scene && !waitingForEntrance && !orbitsInTransit && playing && modelVisible && chapter < lastChapter;
     if (pageTurn || (!reduced.matches && (drawingOpening || movingDrawing))) schedule();
   }
 
   function goToChapter(next) {
     if (next === (pageTurn?.index ?? chapter)) return;
+    if (next === 3 && scene && !networkLoading) {
+      networkLoading = Promise.all([import("./graph-layout.js"), import("./topic-network.js")])
+        .then(([layout, model]) => {
+          if (controller.signal.aborted) return;
+          scene.setNetwork({ nodes: layout.all, edges: model.topicEdges });
+          if (chapter === 3) schedule();
+        }).catch(() => { networkLoading = undefined; });
+    }
     chapterPicker.value = String(next);
     openingAt = -Infinity;
     if (pageTurn && !pageTurn.writing) {
@@ -368,6 +387,13 @@ export function renderWelcome(main) {
   touch.addEventListener("change", refit, options);
 
   stage.addEventListener("click", event => {
+    const start = event.target.closest("[data-welcome-start]");
+    if (start && !event.defaultPrevented && event.button === 0 &&
+        !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
+        !reduced.matches && !document.hidden) {
+      if (launchWelcomeMap(main, stage, canvas, start.hash, reduced)) event.preventDefault();
+      return;
+    }
     const button = event.target.closest("button");
     if (button?.dataset.chapter !== undefined) goToChapter(Number(button.dataset.chapter));
   }, options);
@@ -415,22 +441,25 @@ export function renderWelcome(main) {
 
   updateNumbers();
   syncMotion();
-  void Promise.all([loadOpenProblemCatalog().catch(() => null), loadFullProblemSummary().catch(() => null)]).then(([catalog, full]) => {
+  const showTopicCounts = () => { void updateTopicCounts().catch(console.error); };
+  if (preview) document.addEventListener("quabla:app-ready", showTopicCounts, { ...options, once: true });
+  else showTopicCounts();
+  void (async () => {
+    const full = await loadFullProblemSummary().catch(() => null);
+    const catalog = full ? null : await loadOpenProblemCatalog().catch(() => null);
     if (controller.signal.aborted) return;
     const rows = catalog?.version === 1 && Array.isArray(catalog.rows) ? catalog.rows : [];
-    const hasFull = full && (!catalog || full.openCount === rows.length);
-    if (!hasFull && !rows.length) return;
-    if (hasFull) {
+    if (full) {
       totals.mathProblems = full.mathematics;
       totals.physicsProblems = full.physics;
       stage.querySelector("[data-welcome-problem-label]").textContent = "Задачі в усьому архіві";
-    } else {
+    } else if (rows.length) {
       totals.mathProblems = rows.filter(row => row[14] === "mathematics").length;
       totals.physicsProblems = rows.filter(row => row[14] === "physics").length;
-    }
+    } else return;
     totals.problems = totals.mathProblems + totals.physicsProblems;
     updateNumbers();
-  });
+  })();
 
   return () => {
     controller.abort();

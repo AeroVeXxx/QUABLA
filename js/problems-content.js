@@ -1,8 +1,13 @@
 import { math } from "./ui.js";
 
 const formula = String.raw`(?<!\\)(?:\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([^\n]+?\\\)|\$(?!\$)(?:\\.|[^$\n\\])+\$)`;
-const figure = String.raw`\[[^\]\n]*(?:рисун(?:ок|ки)|figure)\s+\d+[^\]\n]*\]`;
-const token = new RegExp(`(${formula})|(${figure})|(\\*\\*[^*\\n]+\\*\\*)`, "giu");
+const figureName = String.raw`(?:рис\.|рисун(?:ок|ка|ку|ке|ки)|малюн(?:ок|ка)|fig(?:ure)?\.?|figura\.?|obr\.?|obráz(?:ek|ku)|rys\.?|rysun(?:ek|ku)|abb\.?|bild|[图圖図])`;
+const digits = String.raw`[0-9０-９]+`;
+const figureNumber = String.raw`${digits}(?:[.\-–]${digits})*(?:[\-–][\p{L}]+\s*${digits})?(?:\s*\([a-z]\)|[a-z])?`;
+const figure = String.raw`(?:\[[^\]\n]*${figureName}\s*${figureNumber}[^\]\n]*\]|(?<![\p{L}\p{N}])${figureName}\s*${figureNumber}|[图圖図]\s*${figureNumber})`;
+const genericFigure = String.raw`(?<![\p{L}\p{N}])${figureName}(?![\p{L}\p{N}])(?!\s*[0-9０-９])`;
+const numberInFigure = new RegExp(String.raw`${figureName}\s*(${figureNumber})`, "iu");
+const token = new RegExp(`(${formula})|(${figure})|(${genericFigure})|(\\*\\*[^*\\n]+\\*\\*)`, "giu");
 const latexAliases = { hdots: "\\ldots", mbox: "\\text" };
 
 export function renderProblemText(element, value, figureLink) {
@@ -23,11 +28,14 @@ export function renderProblemText(element, value, figureLink) {
       formulaElement.textContent = raw;
       fragment.append(formulaElement);
     } else if (match[2]) {
-      const number = /(?:рисун(?:ок|ки)|figure)\s+(\d+)/iu.exec(match[2]);
-      fragment.append(figureLink?.(Number(number?.[1])) ?? "");
+      const number = numberInFigure.exec(match[2])?.[1];
+      const reference = match[2].startsWith("[") ? undefined : match[2];
+      fragment.append(figureLink?.(number?.normalize("NFKC").toLowerCase().replace(/\s+/g, ""), reference) ?? reference ?? "");
+    } else if (match[3]) {
+      fragment.append(figureLink?.("generic", match[3]) ?? match[3]);
     } else {
       const bold = doc.createElement("strong");
-      bold.textContent = match[3].slice(2, -2);
+      bold.textContent = match[4].slice(2, -2);
       fragment.append(bold);
     }
     last = match.index + match[0].length;

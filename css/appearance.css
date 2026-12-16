@@ -26,15 +26,17 @@
 }
 
 .brand strong {
-  font: 600 20px/1 var(--sans);
+  color: var(--ink);
+  font: 600 25px/1 var(--wordmark);
   font-synthesis: none;
-  letter-spacing: 0;
+  font-kerning: normal;
+  letter-spacing: -.008em;
   white-space: nowrap;
 }
 .brand-letter { color: var(--ink); }
 
 @media (max-width: 420px) {
-  .brand strong { font-size: 18px; }
+  .brand strong { font-size: 22px; }
 }
 
 .primary-nav a { gap: 8px; }

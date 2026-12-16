@@ -36,6 +36,7 @@ async function verifyBank(content, files) {
   const bank = join(content, "problem-bank");
   const [catalog, openCatalog] = await Promise.all([loadCatalog(bank), loadCatalog(join(content, "problem-open"))]);
   const { rows, size } = catalog;
+  const ids = new Set(rows.map(row => row[0]));
   const summary = combinedSummary(rows, openCatalog.rows);
   if (!summary.physics || !summary.mathematics) throw new Error("The full archive must include physics and mathematics.");
 
@@ -61,6 +62,20 @@ async function verifyBank(content, files) {
   if (files.has("original-pages.json")) {
     for (const pages of Object.values(await readJson(join(bank, "original-pages.json")))) {
       for (const page of pages) figures.add(page[1]);
+    }
+  }
+  for (const manifest of ["figure-html.json", "figure-fykos.json", "figure-ipho.json", "figure-belpho-pdf.json", "figure-repairs.json", "figure-aliases.json", "figure-compound.json", "figure-unnumbered.json"]) {
+    if (!files.has(manifest)) continue;
+    for (const [id, entries] of Object.entries(await readJson(join(bank, manifest)))) {
+      if (!ids.has(id) || !Array.isArray(entries)) throw new Error(`Invalid repair record: ${manifest} ${id}`);
+      for (const image of entries) {
+        if (!Array.isArray(image) || !(Number.isSafeInteger(image[0]) && image[0] >= 1
+          || typeof image[0] === "string" && /^[\p{L}\p{N}][\p{L}\p{N}().-]*$/u.test(image[0]))
+          || typeof image[1] !== "string" || !/^(?:recovered\/|[0-9a-f]{2}\/)[a-z0-9.-]+\.(?:png|jpe?g|webp)$/i.test(image[1])) {
+          throw new Error(`Invalid repair image: ${manifest} ${id}`);
+        }
+        figures.add("images/" + image[1]);
+      }
     }
   }
   for (const figure of figures) {

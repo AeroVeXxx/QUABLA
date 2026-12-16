@@ -3,7 +3,7 @@ const pending = new Map();
 const supplements = {
   catalog: ["topics", "topic-briefs", "advanced-math", "advanced-physics", "full-topic-metadata"],
   math: ["full-topics-math"],
-  physics: ["full-topics-physics"],
+  physics: ["full-topics-physics", "physics-longform"],
 };
 
 async function readPack(locale, name, optional = false) {

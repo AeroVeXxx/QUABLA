@@ -11,7 +11,9 @@
     "import:problem-pages": "node scripts/import-problem-pages.mjs",
     "build:open-problems": "node scripts/build-open-problems.mjs",
     "build:brand-fonts": "node scripts/build-brand-fonts.mjs",
-    "check:physics": "node scripts/update-physics-reading-times.mjs"
+    "build:wordmark": "node scripts/build-quabla-wordmark.mjs",
+    "check:physics": "node scripts/update-physics-reading-times.mjs",
+    "audit:figures": "node scripts/audit-problem-figures.mjs --output outputs/olympiad-bank/missing-figures-after.json"
   },
   "dependencies": {
     "tar-stream": "3.3.0"

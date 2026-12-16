@@ -6,10 +6,17 @@ import { difficultyLevels, difficultyRange, rateProblems } from "./problem-diffi
 import { sourceEdition } from "./problem-source.js";
 import { capitalizeHeading } from "./heading-case.js";
 import { problemTopicIcon } from "./problem-topic-icons.js";
+import { loadProblemTags } from "./problem-tags.js";
 import { loadOpenProblemCatalog, openProblemDirectory as openDirectory } from "./open-problem-catalog.js";
 
 const directory = new URL("../content/problem-bank/", import.meta.url);
 const demoAssets = new URL("../assets/", import.meta.url);
+// BelPhO 2026, the second page of the official 9th, 10th and 11th grade papers.
+const recoveredFigures = {
+  "1a0c77bce01452b184": "9",
+  "c891ee2f071bc12d9a": "10",
+  "57f98536ba913faa51": "11",
+};
 const url = "#/problems";
 const perPage = 24;
 const storage = "quabla.problems.practice.v1";
@@ -36,6 +43,12 @@ const regions = {
   "Южная Корея": "KR", Европа: "150", Азия: "142", Международная: "001", "Международная подборка": "001",
   "Северная Европа": "154",
 };
+const regionGroups = {
+  "Азия и Океания": "asiaOceania", "Балканы": "balkans", "Бенилюкс": "benelux",
+  "Португалоязычные страны": "lusophone", "СССР": "soviet",
+  "Центральная Европа": "centralEurope", "Иберо-Америка": "iberoAmerica", "Балтия": "baltics",
+  "Северная Европа и Балтия": "nordicBaltic",
+};
 const roundNames = {
   "Этап не указан в источнике": "unknown", "год публикации сборника": "published",
   "Тренировочная подборка": "training", "Олимпиадная подборка": "olympiadCollection",
@@ -43,13 +56,17 @@ const roundNames = {
   "республиканский финал": "national", "Финал": "final", "Теория": "theory", "эксперимент": "practical",
   "Командный тур": "team", "школьный": "school", "краевой": "regional", "городской": "city",
   "Региональный": "regional", "заочный отбор": "remote", "отбор": "qualifier",
+  "районный": "district", "старшая группа": "senior", "младшая группа": "junior", "открытый тур": "openRound",
   "Серия": "series", "День": "day",
 };
-const roundPattern = new RegExp(Object.keys(roundNames).join("|"), "giu");
+const roundLabels = new Map(Object.entries(roundNames).map(([name, key]) => [name.toLowerCase(), key]));
+const roundPattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...roundLabels.keys()].join("|")})(?![\\p{L}\\p{N}])`, "giu");
+const ordinalRoundPattern = /\b(\d+)(?:-(?:й|я))?\s+(?:этап|тур)(?!\p{L})/giu;
 
 const cache = new Map();
 let catalog;
 let originalPages;
+let figureRepairs;
 let practice;
 
 function readPractice() {
@@ -174,10 +191,29 @@ function archivedPages() {
     .catch(() => ({}));
 }
 
-function localizedRound(value, label) {
+function repairedFigures() {
+  return figureRepairs ??= Promise.all(["figure-html.json", "figure-fykos.json", "figure-ipho.json", "figure-belpho-pdf.json", "figure-repairs.json", "figure-aliases.json", "figure-compound.json", "figure-unnumbered.json"].map(file =>
+    fetch(new URL(file, directory)).then(response => response.ok ? response.json() : {}).catch(() => ({}))))
+    .then(([html, fykos, ipho, belpho, pages, aliases, compounds, unnumbered]) => {
+      for (const batch of [fykos, ipho, belpho, pages, aliases, compounds, unnumbered]) {
+        for (const [id, images] of Object.entries(batch)) html[id] = [...(html[id] ?? []), ...images];
+      }
+      return html;
+    });
+}
+
+function localizedRound(value, { label, number }) {
   if (!value) return label("unknown");
-  return value.replace(roundPattern, part => label(roundNames[part] ??
-    roundNames[Object.keys(roundNames).find(key => key.toLowerCase() === part.toLowerCase())]));
+  const translated = value.replace(roundPattern, part => label(roundLabels.get(part.toLowerCase())));
+  return translated.replace(ordinalRoundPattern, (_, index) => label("roundOrdinal").replace("{n}", number.format(index)));
+}
+
+function localizedContest(value, language) {
+  if (!value) return language.label("unknown");
+  const city = /^Городская олимпиада(?: \(([^)]+)\))?$/iu.exec(value);
+  if (city) return language.label("cityOlympiad") + (city[1] ? ` (${localizedRound(city[1], language)})` : "");
+  if (value === "Республиканская олимпиада") return language.label("republicOlympiad");
+  return value.replace(/олимпиадная подготовка/giu, language.label("olympiadTraining"));
 }
 
 function contestMetadata(bank, row, language) {
@@ -188,9 +224,9 @@ function contestMetadata(bank, row, language) {
   const stage = rawRound.replace(/(?:\s*·\s*)?год публикации сборника/i, "").trim();
   const sourceLanguages = originalLanguages(bank.languages[sourceIndex]);
   return [
-    ["contest", bank.contests[contest] || label("unknown")],
+    ["contest", localizedContest(bank.contests[contest], language)],
     [publication ? "published" : "year", year || label("unknown")],
-    ["round", localizedRound(stage, label)],
+    ["round", localizedRound(stage, language)],
     ["country", bank.countries[country] ? optionName("country", country, bank, language) : ""],
     ["grade", grade],
     ["number", problem],
@@ -250,11 +286,18 @@ function context(locale) {
   };
 }
 
+function sourceTopicName(bank, key, language) {
+  return language.tagLabels.get(key) ?? bank.sourceTopicNames.get(key);
+}
+
 function optionName(field, key, bank, language) {
   const { label, region } = language;
-  if (field === "contest") return bank.contests[key] || label("unknown");
+  if (field === "contest") return localizedContest(bank.contests[key], language);
   if (field === "country") {
     const name = bank.countries[key];
+    if (regionGroups[name]) return label(regionGroups[name]);
+    if (name === "Чехия, Польша, Словакия") return ["CZ", "PL", "SK"].map(code => region.of(code)).join(", ");
+    if (name === "Международная — Казахстан") return region.of("001") + " · " + region.of("KZ");
     return regions[name] ? region.of(regions[name]) : name || label("unknown");
   }
   if (field === "year") return key || label("unknown");
@@ -302,7 +345,8 @@ function filteredRows(rows, bank, filters, language, searchIndex) {
     let index = searchIndex.get(row[0]);
     if (!index) {
       index = normalize([
-        title(bank, row, language), bank.contests[row[4]], bank.topics[row[13]], row[9],
+        title(bank, row, language), optionName("contest", row[4], bank, language), bank.contests[row[4]], bank.topics[row[13]], row[9],
+        ...bank.sourceTopics[row[13]].map(key => sourceTopicName(bank, key, language)),
         optionName("country", row[5], bank, language), language.label(row[2]), language.label(row[3]),
       ].join(" "));
       searchIndex.set(row[0], index);
@@ -602,12 +646,15 @@ function listView(page, bank, filters, language, signal) {
         if ((subject && subject !== row[14]) || (topic && topic !== row[2]) || (sub && sub !== row[3])) continue;
         for (const key of bank.sourceTopics[row[13]]) totals.set(key, (totals.get(key) ?? 0) + 1);
       }
-      availableTags = [...totals].map(([key, total]) => ({ key, name: bank.sourceTopicNames.get(key), total }))
+      availableTags = [...totals].map(([key, total]) => {
+        const name = sourceTopicName(bank, key, language);
+        return { key, name, search: key + " " + normalize(name), total };
+      })
         .sort((a, b) => b.total - a.total || language.collator.compare(a.name, b.name));
     }
     const active = normalize(filters.get("tag") || "");
     const words = queryTerms(tagSearch.value);
-    const tags = availableTags.filter(entry => words.every(word => entry.key.includes(word)));
+    const tags = availableTags.filter(entry => words.every(word => entry.search.includes(word)));
     const current = tags.findIndex(entry => entry.key === active);
     if (current > 0) tags.unshift(...tags.splice(current, 1));
     sourceChoices.innerHTML = tags.length ? tags.slice(0, tagCount).map(entry =>
@@ -646,7 +693,7 @@ function listView(page, bank, filters, language, signal) {
     const end = Math.min(start + perPage, matches.length);
     const pinned = filters.get("problem");
     const pinnedRow = bank.rows[bank.positions.get(pinned)];
-    resultTitle.textContent = bank.sourceTopicNames.get(normalize(filters.get("tag") || "")) ||
+    resultTitle.textContent = sourceTopicName(bank, normalize(filters.get("tag") || ""), language) ||
       label(filters.get("sub") || filters.get("topic") || "results");
     count.textContent = matches.length ? `${number.format(start + 1)}–${number.format(end)} / ${number.format(matches.length)}` : "0";
     const activeFilters = [...extraFields, ...checkFields].filter(key => filters.has(key)).length;
@@ -898,12 +945,15 @@ function listView(page, bank, filters, language, signal) {
 
 function figureURL(path) {
   if (path.startsWith("demo-")) return new URL("problem-" + path.slice(5) + ".png", demoAssets).href;
+  if (path.startsWith("assets/problems/")) return new URL(path.slice(7), demoAssets).href;
   if (path.startsWith("paper/")) return new URL(path, directory).href;
   if (path.startsWith("open/")) return new URL(path.slice(5), openDirectory).href;
   return new URL("images/" + path, directory).href;
 }
 
 function figureCaption(image, label) {
+  if (image[0] === "generic") return label("originalPages");
+  if (image[3] === "page") return `${label("figure")} ${image[0]} · ${label("originalPages")}`;
   return `${label(image[2] ? "page" : "figure")} ${image[0]}`;
 }
 
@@ -971,10 +1021,13 @@ function figureViewer(page, language, signal) {
 }
 
 function figureGallery(host, images, language, open, signal, options = {}) {
-  if (!images.length) return undefined;
+  const { label } = language;
+  const source = sourceLink(options.source);
+  if (!images.length && !source) return undefined;
   function display(target) {
     const grid = document.createElement("div");
     grid.className = "problem-gallery";
+    grid.toggleAttribute("data-compact", Boolean(options.compact));
     grid.innerHTML = images.map((image, index) => {
       const caption = esc(figureCaption(image, language.label));
       return `<figure><button class="problem-image" type="button" data-picture="${index}" aria-label="${caption}">
@@ -986,7 +1039,7 @@ function figureGallery(host, images, language, open, signal, options = {}) {
     }
     target.append(grid);
   }
-  if (options.inline === false) {
+  if (images.length && options.inline === false) {
     const details = document.createElement("details");
     details.className = "problem-figure-details";
     const summary = document.createElement("summary");
@@ -996,19 +1049,65 @@ function figureGallery(host, images, language, open, signal, options = {}) {
       if (details.open && !details.querySelector(".problem-gallery")) display(details);
     }, { signal });
     host.append(details);
-  } else {
+  } else if (images.length) {
     display(host);
   }
-  return number => {
-    const index = images.findIndex(image => image[0] === number);
-    if (index < 0) return undefined;
+  return (number, reference) => {
+    const index = images.findIndex(image => String(image[0]).toLowerCase().replace(/\s+/g, "") === number && (!reference || !image[2]));
+    if (index < 0) {
+      if (number === "generic") return undefined;
+      if (options.sourceMissing && reference) {
+        const missing = document.createElement("span");
+        missing.className = "problem-figure-unavailable";
+        missing.textContent = reference;
+        missing.title = label("figureMissingAtSource");
+        missing.setAttribute("aria-label", `${reference}. ${label("figureMissingAtSource")}`);
+        return missing;
+      }
+      if (reference && options.fallbackGallery && images.length) {
+        const button = document.createElement("button");
+        button.className = "problem-figure-reference";
+        button.type = "button";
+        button.textContent = reference;
+        button.title = label("viewFigures");
+        button.addEventListener("click", () => open(images, 0, button), { signal });
+        return button;
+      }
+      if (!reference || !source) return undefined;
+      const link = document.createElement("a");
+      link.href = source;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.className = "problem-figure-source";
+      link.textContent = reference;
+      link.title = label("viewFigures");
+      return link;
+    }
     const button = document.createElement("button");
     button.className = "problem-figure-reference";
     button.type = "button";
-    button.textContent = figureCaption(images[index], language.label);
+    button.textContent = reference || figureCaption(images[index], label);
     button.addEventListener("click", () => open(images, index, button), { signal });
     return button;
   };
+}
+
+function sourceLink(value) {
+  try {
+    const url = new URL(value);
+    if (["http:", "https:"].includes(url.protocol)) return url.href;
+  } catch { /* Some workbook entries only name a local source. */ }
+}
+
+function originalFigures(data, grade, repairs = []) {
+  const figures = data.figures ?? [];
+  const restored = grade ? [2, 3].filter(number => !figures.some(figure => !figure[2] && figure[0] === number))
+    .map(number => [number, `assets/problems/belpho-2026/${grade}-1-${number}.png`, 0]) : [];
+  const all = [...figures, ...restored];
+  for (const repair of repairs) {
+    if (!all.some(image => !image[2] && image[0] === repair[0])) all.push(repair);
+  }
+  return all.sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true }));
 }
 
 function proseSection(target, text, sourceLanguage, language, signal, link) {
@@ -1111,9 +1210,11 @@ async function fillCard(card, bank, row, language, signal, open) {
   const body = card.querySelector("[data-card-body]");
   let data;
   let pageImages = [];
+  let repairs = [];
   try {
     data = await detail(bank, id, language, false);
     if (!data) throw new Error("Problem record is missing");
+    repairs = (await repairedFigures())[id] || [];
     if (!data.text && !signal.aborted) pageImages = (await archivedPages())[id] || [];
   } catch (error) {
     if (signal.aborted) return;
@@ -1162,7 +1263,7 @@ async function fillCard(card, bank, row, language, signal, open) {
     ${["Hint", "Solution"].map(key => `<div class="problem-reveal-content" id="problem-${esc(id)}-${key}" data-reveal-content="${key}" hidden></div>`).join("")}
     <footer class="problem-card-footer">
       ${sourceTags.length ? `<div class="problem-card-tags" role="group" aria-label="${esc(label("sourceTopics"))}">
-        ${sourceTags.map(tag => `<button class="problem-subtopic" type="button" data-source-tag="${esc(tag)}">${esc(bank.sourceTopicNames.get(tag))}</button>`).join("")}</div>` : ""}
+        ${sourceTags.map(tag => `<button class="problem-subtopic" type="button" data-source-tag="${esc(tag)}">${esc(sourceTopicName(bank, tag, language))}</button>`).join("")}</div>` : ""}
       <details class="problem-facts">
         <summary>${esc(label("problemInfo"))}</summary>
         <dl>${facts.filter(([, value]) => value).map(([key, value]) =>
@@ -1174,9 +1275,18 @@ async function fillCard(card, bank, row, language, signal, open) {
     </footer>`;
   const statement = body.querySelector("[data-statement]");
   const inlineFigures = bank.difficulties.get(id) >= 8;
-  const statementFigures = figureGallery(statement, data.figures ?? [], language, open, signal, { inline: inlineFigures });
+  const restoredGrade = recoveredFigures[id];
+  const gallery = restoredGrade ? document.createElement("div") : statement;
+  const statementFigures = figureGallery(gallery, originalFigures(data, restoredGrade, repairs), language, open, signal, {
+    inline: Boolean(restoredGrade) || (inlineFigures && !repairs.some(image => image[3] === "page")), compact: Boolean(restoredGrade),
+    fallbackGallery: /^(?:https:\/\/huggingface\.co\/datasets\/physelite\/PhysElite\/|https:\/\/mathnet\.mit\.edu\/)/iu.test(data.source ?? ""),
+    sourceMissing: /^https:\/\/huggingface\.co\/datasets\/physelite\/PhysElite\//iu.test(data.source ?? "")
+      && !data.figures?.length && !repairs.length,
+    source: data.figureSource || edition?.href || data.source,
+  });
   if (data.text) {
     proseSection(statement, data.text, sourceLanguage, language, signal, statementFigures);
+    if (gallery !== statement) statement.append(gallery);
   } else if (pageImages.length) {
     const note = document.createElement("h4");
     note.className = "problem-original-pages-title";
@@ -1280,9 +1390,9 @@ export function renderProblems(main, id, params) {
     page.lang = language.locale;
     page.innerHTML = `<h1>${esc(label("problems"))}</h1><p role="status">${esc(label("loading"))}</p>`;
     try {
-      const bank = await loadCatalog();
+      const [bank, tagLabels] = await Promise.all([loadCatalog(), loadProblemTags(language.locale)]);
       if (signal.aborted) return;
-      listView(page, bank, filters, language, signal);
+      listView(page, bank, filters, { ...language, tagLabels }, signal);
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);

@@ -1,21 +1,15 @@
-import { disciplines } from "./data.js";
-import { all, inLevel } from "./graph-layout.js";
 import { translateText } from "./interface-language.js";
 import { pendulumDuration, pendulumTrace, timeSample } from "./lab-models.js";
-import { topicEdges } from "./topic-network.js";
 import { chalkPoint, chalkRing, curve, ellipse, label, limit, lineInk, stroke, TAU, writeChalk } from "./welcome-chalk.js";
 import { paintWelcomeGeometry } from "./welcome-geometry.js";
 import { orbitCenter, orbitHeight as artHeight, orbitWidth as artWidth } from "./welcome-orbits.js";
 
 export const welcomeTopics = [
-  { id: "phase-space", label: "Фазовий простір" },
-  { id: "nonlinear-pendulum", label: "Нелінійний маятник" },
-  { id: "verlet", label: "Інтегратор Верле" },
+  { id: "phase-space", label: "Фазовий простір", discipline: "math" },
+  { id: "nonlinear-pendulum", label: "Нелінійний маятник", discipline: "physics" },
+  { id: "verlet", label: "Інтегратор Верле", discipline: "program" },
 ];
 
-const topics = inLevel(2);
-export const welcomeDisciplineCounts = Object.fromEntries(disciplines.map(({ id }) =>
-  [id, topics.filter(topic => topic.d === id).length]));
 const fieldColors = ["math", "physics", "cs", "program"];
 const cross = (x, y, width, height) => [[[x - width, y], [x + width, y]], [[x, y - height], [x, y + height]]];
 const circled = (x, y, radius, start, color, options) =>
@@ -133,18 +127,18 @@ function pendulumOnBoard() {
   };
 }
 
-function topicNetwork() {
+function topicNetwork(network) {
   const start = [[108, 107], [267, 182], [433, 104]];
-  const anchors = welcomeTopics.map(({ id }, index) => {
-    const topic = all.get(id).parent;
-    return { topic, point: start[index], id, color: topic.d };
+  const anchors = welcomeTopics.map(({ id, discipline }, index) => {
+    const topic = network?.nodes.get(id)?.parent;
+    return { topic, point: start[index], id, color: topic?.d ?? discipline };
   });
   const reserved = new Set(anchors.map(({ topic }) => topic));
   const strokes = [];
   const paths = [];
   for (const [branch, anchor] of anchors.entries()) {
     const connected = [];
-    for (const edge of topicEdges) {
+    for (const edge of network?.edges ?? []) {
       const neighbor = edge.source === anchor.topic ? edge.topic : edge.topic === anchor.topic ? edge.source : null;
       if (!neighbor || reserved.has(neighbor)) continue;
       reserved.add(neighbor);
@@ -218,45 +212,25 @@ function problemSheets() {
   };
 }
 
-let boardGrain;
-function giveBoardGrain(surface) {
-  if (!boardGrain) {
-    const tile = document.createElement("canvas");
-    tile.width = 192;
-    tile.height = 136;
-    const context = tile.getContext("2d");
-    if (!context) return;
-    const texture = context.createImageData(tile.width, tile.height);
-    let seed = 1879327;
-    for (let i = 0; i < texture.data.length; i += 4) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const value = seed >>> 24;
-      texture.data[i] = texture.data[i + 1] = texture.data[i + 2] = value > 132 ? 230 : 16;
-      texture.data[i + 3] = (seed >>> 19) & 7;
-    }
-    context.putImageData(texture, 0, 0);
-    boardGrain = "url(" + tile.toDataURL() + ")";
-  }
-  surface.style.setProperty("--board-grain", boardGrain);
-}
-
-export function createWelcomeScene(canvas, surface) {
+export function createWelcomeScene(canvas, backing, surface) {
   const front = canvas.getContext("2d");
-  const backing = document.createElement("canvas");
   const back = backing.getContext("2d");
   if (!front || !back) return null;
-  giveBoardGrain(surface);
   const style = getComputedStyle(surface);
   const palette = Object.fromEntries(["chalk", ...fieldColors].map(color =>
     [color === "chalk" ? "ink" : color, style.getPropertyValue("--board-" + color).trim()]));
   palette.font = style.fontFamily;
-  const builders = [opening, disciplinesOnBoard, pendulumOnBoard, topicNetwork, problemSheets];
+  const builders = [opening, disciplinesOnBoard, pendulumOnBoard, () => topicNetwork(network), problemSheets];
   const sheets = new Map();
+  let network;
   let cached = -1;
+  let cachedProgress = -1;
+  let usedFront = false;
   let compact = false;
 
   function resize(width, height, useCompact) {
-    const density = Math.min(window.devicePixelRatio || 1, useCompact ? 1.35 : 1.8);
+    const budget = useCompact ? 230_000 : 810_000;
+    const density = Math.min(window.devicePixelRatio || 1, useCompact ? 1.35 : 1.65, Math.sqrt(budget / (width * height)));
     const wide = Math.max(1, Math.round(width * density));
     const high = Math.max(1, Math.round(height * density));
     if (canvas.width === wide && canvas.height === high && compact === useCompact) return;
@@ -264,6 +238,7 @@ export function createWelcomeScene(canvas, surface) {
     canvas.width = backing.width = wide;
     canvas.height = backing.height = high;
     cached = -1;
+    usedFront = false;
   }
 
   function fit(context) {
@@ -280,23 +255,21 @@ export function createWelcomeScene(canvas, surface) {
     const { chapter, progress, motion } = state;
     if (!sheets.has(chapter)) sheets.set(chapter, builders[chapter]());
     const sheet = sheets.get(chapter);
-    clear(front);
-    if (progress === 1) {
-      if (cached !== chapter) {
-        clear(back);
-        fit(back);
-        writeChalk(back, sheet, 1, palette, compact);
-        cached = chapter;
-      }
-      front.drawImage(backing, 0, 0);
-      fit(front);
-    } else {
-      fit(front);
-      writeChalk(front, sheet, progress, palette, compact, motion);
+    if (cached !== chapter || cachedProgress !== progress) {
+      clear(back);
+      fit(back);
+      writeChalk(back, sheet, progress, palette, compact, motion);
+      cached = chapter;
+      cachedProgress = progress;
     }
-
     const visibility = limit((progress - .76) / .24);
-    if (sheet.animate && (visibility || sheet.drawWhileWriting)) sheet.animate(front, palette, { ...state, visibility, compact });
+    const animate = sheet.animate && (visibility || sheet.drawWhileWriting);
+    if (usedFront || animate) clear(front);
+    if (animate) {
+      fit(front);
+      sheet.animate(front, palette, { ...state, visibility, compact });
+    }
+    usedFront = Boolean(animate);
   }
 
   function refreshLabels() {
@@ -306,6 +279,10 @@ export function createWelcomeScene(canvas, surface) {
 
   return {
     resize, paint, refreshLabels,
+    setNetwork(model) {
+      network = model;
+      refreshLabels();
+    },
     dispose() { backing.width = backing.height = 0; },
   };
 }

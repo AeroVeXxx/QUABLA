@@ -1,128 +1,106 @@
 import{disciplines as t}from"./data.js";import{inLevel as o}from"./graph-layout.js";import{topicEdges as n}from"./topic-network.js";import{topicInProgress as e}from"./topic-progress.js";import{matchesMapNode as s}from"./map-scope.js";import{trophyPath as c}from"./ui.js";export const mapTopics=o(2);const a=new Map(mapTopics.map(t=>[t,0]));for(const{source:l,topic:h}of n){a.set(l,a.get(l)+1);a.set(h,a.get(h)+1)}const clamp=(t,o,n)=>Math.min(n,Math.max(o,t));const i=[[-84,-46],[64,-78],[-64,70],[80,54]];
-import { drawGlobeAtmosphere, drawPlanet, drawPlanetImpact, impactDuration } from "./map-planets.js";
-function nearbyPairs(points, radius, visit) {
-  const grid = new Map();
-  const rowStride = 65536;
-  const neighbors = [1, rowStride - 1, rowStride, rowStride + 1];
-  for (const point of points) {
-    const cell = Math.floor(point.x / radius) + Math.floor(point.y / radius) * rowStride;
-    const bucket = grid.get(cell);
-    if (bucket) bucket.push(point);
-    else grid.set(cell, [point]);
-  }
-  const cutoff = radius * radius;
-  for (const [cell, bucket] of grid) {
-    for (let index = 0; index < bucket.length; index++) {
-      const point = bucket[index];
-      for (let next = index + 1; next < bucket.length; next++) {
-        compare(point, bucket[next]);
-      }
-      for (const offset of neighbors) {
-        const adjacent = grid.get(cell + offset);
-        if (adjacent) for (const other of adjacent) compare(point, other);
-      }
-    }
-  }
+import { drawTopicOrb, drawOrbPulse, impactDuration } from "./map-planets.js";
+import { nearbyPairs, relaxTopicPlane } from "./map-plane-layout.js";
 
-  function compare(first, second) {
-    const dx = second.x - first.x;
-    const dy = second.y - first.y;
-    const squared = dx * dx + dy * dy;
-    if (squared < cutoff) visit(first, second, dx, dy, squared);
-  }
-}
-
-function* networkPositions() {
+function layoutInput() {
   const centers = new Map(t.map(({ id }, index) => [id, i[index]]));
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   const points = mapTopics.map((node, index) => {
     const angle = index * goldenAngle;
     const radius = 14 * Math.sqrt(index + 1);
     const [ax, ay] = centers.get(node.d);
-    return { n: node, x: radius * Math.cos(angle), y: radius * Math.sin(angle), ax, ay, dx: 0, dy: 0 };
+    return { x: radius * Math.cos(angle), y: radius * Math.sin(angle), ax, ay, dx: 0, dy: 0 };
   });
-  const byNode = new Map(points.map(point => [point.n, point]));
-  const links = n.map(({ source, topic, evidence }) => ({
-    from: byNode.get(source),
-    to: byNode.get(topic),
-    strength: (.076 + .011 * Math.min(4, evidence.length)) /
+  const byNode = new Map(mapTopics.map((topic, index) => [topic, index]));
+  const edges = n.map(({ source, topic, evidence }) => [
+    byNode.get(source), byNode.get(topic),
+    (.076 + .011 * Math.min(4, evidence.length)) /
       (Math.sqrt(Math.min(a.get(source), a.get(topic))) * Math.max(a.get(source), a.get(topic)) ** .16),
-  }));
-  const iterations = 60;
-  for (let step = 0; step < iterations; step++) {
-    for (const point of points) {
-      point.dx = .009 * (point.ax - point.x) - .004 * point.x;
-      point.dy = .009 * (point.ay - point.y) - .004 * point.y;
-    }
-    nearbyPairs(points, 74, (first, second, dx, dy, squared) => {
-      const softened = squared + 170;
-      const repulsion = 390 * (1 - squared / (74 * 74)) / (softened * Math.sqrt(softened));
-      first.dx -= dx * repulsion;
-      first.dy -= dy * repulsion;
-      second.dx += dx * repulsion;
-      second.dy += dy * repulsion;
-    });
-    for (const { from, to, strength } of links) {
-      const dx = to.x - from.x;
-      const dy = to.y - from.y;
-      const distance = Math.sqrt(dx * dx + dy * dy) || 1;
-      const pull = (distance - 43) / distance * strength;
-      from.dx += dx * pull;
-      from.dy += dy * pull;
-      to.dx -= dx * pull;
-      to.dy -= dy * pull;
-    }
-    const damping = 1 - .7 * step / iterations;
-    for (const point of points) {
-      point.x += clamp(point.dx, -18, 18) * damping;
-      point.y += clamp(point.dy, -18, 18) * damping;
-    }
-    yield;
-  }
-  return points;
+  ]);
+  return { points, edges };
 }
+
 let p;
 let pendingLayout;
 
-export function warmTopicPlane() {
-  if (p) return Promise.resolve();
-  if (pendingLayout) return pendingLayout;
-  const iterations = networkPositions();
-  pendingLayout = new Promise((resolve, reject) => {
+function mapPositions(points) {
+  return points.map(({ x, y }, index) => ({ n: mapTopics[index], x, y }));
+}
+
+function solveInWorker(input) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./map-layout-worker.js", import.meta.url), { type: "module" });
+    const finish = (settle, value) => {
+      worker.terminate();
+      settle(value);
+    };
+    worker.onmessage = ({ data }) => {
+      if (!(data instanceof Float64Array) || data.length !== 2 * mapTopics.length) {
+        finish(reject, new Error("Map layout is incomplete."));
+        return;
+      }
+      finish(resolve, mapTopics.map((n, i) => ({ n, x: data[2 * i], y: data[2 * i + 1] })));
+    };
+    worker.onerror = event => finish(reject, event.error ?? new Error(event.message));
+    worker.onmessageerror = () => finish(reject, new Error("Could not read the map layout."));
+    worker.postMessage(input);
+  });
+}
+
+function solveInSlices({ points, edges }) {
+  const iterations = relaxTopicPlane(points, edges);
+  return new Promise((resolve, reject) => {
     function advance() {
       try {
         const deadline = performance.now() + 9;
         do {
           const step = iterations.next();
           if (step.done) {
-            p ??= step.value;
-            resolve();
+            resolve(mapPositions(step.value));
             return;
           }
         } while (!p && performance.now() < deadline);
-        if (p) resolve();
+        if (p) resolve(p);
         else setTimeout(advance, 0);
       } catch (error) {
         reject(error);
       }
     }
     advance();
-  }).finally(() => { pendingLayout = undefined; });
+  });
+}
+
+export function warmTopicPlane() {
+  if (p) return Promise.resolve();
+  if (pendingLayout) return pendingLayout;
+  const input = layoutInput();
+  const solving = typeof Worker === "function" ? solveInWorker(input).catch(() => solveInSlices(input)) : solveInSlices(input);
+  pendingLayout = solving.then(points => { p ??= points; }).finally(() => { pendingLayout = undefined; });
   return pendingLayout;
 }
 
 function calculateTopicPositions() {
-  const iterations = networkPositions();
+  const { points, edges } = layoutInput();
+  const iterations = relaxTopicPlane(points, edges);
   let step = iterations.next();
   while (!step.done) step = iterations.next();
-  return step.value;
+  return mapPositions(step.value);
 }
 
 
-export function layoutTopicPlane(width, height) {
-  p ??= calculateTopicPositions();
+export function layoutTopicPlane(width, height, spatialOnly = false) {
   const halfWidth = Math.min(1480, width * .96) / 2;
   const halfHeight = Math.min(830, Math.max(107, height * .94)) / 2;
+  if (spatialOnly) {
+    const points = new Map(mapTopics.map((n, index) => {
+      const angle = index * Math.PI * (3 - Math.sqrt(5));
+      const radius = Math.sqrt(index / mapTopics.length);
+      return [n, { x: halfWidth * radius * Math.cos(angle), y: halfHeight * radius * Math.sin(angle) }];
+    }));
+    return { points, gap: Math.sqrt(4 * halfWidth * halfHeight / points.size) * .79,
+      bounds: [-halfWidth, -halfHeight, halfWidth, halfHeight], spatialOnly };
+  }
+  p ??= calculateTopicPositions();
   const xValues = p.map(point => point.x);
   const yValues = p.map(point => point.y);
   const minX = Math.min(...xValues), rangeX = Math.max(...xValues) - minX || 1;
@@ -149,7 +127,7 @@ export function layoutTopicPlane(width, height) {
     points: new Map(points.map(({ n, x, y }) => [n, { x, y }])),
     gap,
     bounds: [-halfWidth, -halfHeight, halfWidth, halfHeight],
-    spaceSeeds: p,
+    spatialOnly,
   };
 }
 
@@ -162,6 +140,7 @@ const arrivalDuration = 235;
 export function createTopicMotion() {
   let lastFrame, entranceStarted, waveStarted, lastFocus, lastActivation, strike;
   let dim = 0;
+  let previousVisible, filterMoving = false;
   const opacity = new Map();
   const edges = new Map();
   const centres = new Map();
@@ -200,7 +179,7 @@ export function createTopicMotion() {
         const duration = clamp(270 + Math.hypot(target.cx - origin.cx, target.cy - origin.cy) * .78, 325, 465);
         const travel = (age - delay) / duration;
         const arrival = (age - delay - duration) / arrivalDuration;
-        if (travel >= 0 && travel < 1) signals.set(edge, travel);
+        if (!view.space && travel >= 0 && travel < 1) signals.set(edge, travel);
         if (arrival >= 0 && arrival < 1) arrivals.set(neighbor, arrival);
       }
     }
@@ -213,9 +192,15 @@ export function createTopicMotion() {
       return next;
     }
 
-    for (const node of mapTopics) {
-      const target = Number(visible.has(node));
-      opacity.set(node, approach(opacity.get(node) ?? target, target));
+    if (visible !== previousVisible || filterMoving) {
+      filterMoving = false;
+      for (const node of mapTopics) {
+        const target = Number(visible.has(node));
+        const value = approach(opacity.get(node) ?? target, target);
+        opacity.set(node, value);
+        filterMoving ||= value !== target;
+      }
+      previousVisible = visible;
     }
     dim = approach(dim, Number(Boolean(focus)));
     const edgeTargets = new Map();
@@ -267,8 +252,11 @@ function edgeStrength(edge, type) {
 
 export function createTopicProjection() {
   let filter, focus, geometry, hitList;
+  const positions = new Map(mapTopics.map(n => [n, { n }]));
+  const scratch = [];
 
-  return ({ screen, width, height, zoom, scope, started, progressVersion, type, over, expanded, layout, cameraKey, space }) => {
+  return ({ screen, width, height, zoom, scope, started, progressVersion, type, over, chosen, expanded, layout, cameraKey,
+    space, universe, detail }) => {
     if (!filter || filter.scope !== scope || filter.started !== started || filter.type !== type ||
         started && filter.progressVersion !== progressVersion) {
       const visible = new Set(mapTopics.filter(topic => matchesTopic(topic, scope, started)));
@@ -281,15 +269,19 @@ export function createTopicProjection() {
       filter = { scope, started, progressVersion, type, visible, scopeLinks };
     }
 
-    const limit = width < 560 ? 4 : 6;
-    if (!focus || focus.filter !== filter || focus.over !== over || focus.expanded !== expanded || focus.limit !== limit) {
+    const limit = space ? (width < 560 ? 3 : 4) : (width < 560 ? 4 : 6);
+    if (!focus || focus.filter !== filter || focus.over !== over || focus.expanded !== expanded || focus.limit !== limit ||
+        focus.universe !== universe || focus.chosen !== chosen) {
       const ranked = [];
       if (filter.visible.has(over)) {
+        const body = universe?.byTopic.get(over);
         for (const edge of edgesByTopic.get(over)) {
           const neighbor = edge.source === over ? edge.topic : edge.source;
           const score = edgeStrength(edge, type);
           if (score && filter.visible.has(neighbor)) {
-            ranked.push({ edge, neighbor, score: score + 2 * Number(Boolean(edge.note)), cross: neighbor.d !== over.d });
+            const anchor = neighbor === body?.parent?.topic || neighbor === body?.second?.topic;
+            ranked.push({ edge, neighbor, score: score + 2 * Number(Boolean(edge.note)) + 4 * Number(anchor),
+              cross: neighbor.d !== over.d });
           }
         }
       }
@@ -297,34 +289,68 @@ export function createTopicProjection() {
         first.neighbor.title.localeCompare(second.neighbor.title, "uk"));
       const shown = expanded ? ranked : ranked.slice(0, limit);
       const connections = shown.map(({ edge }) => edge);
-      focus = { filter, over, expanded, limit, shown, connections, secondary: new Set(connections.slice(limit)), remaining: Math.max(0, ranked.length - limit) };
+      const foreground = new Set([over, chosen, ...shown.map(({ neighbor }) => neighbor)]);
+      focus = { filter, over, chosen, expanded, limit, shown, connections, universe, foreground,
+        secondary: new Set(connections.slice(limit)), remaining: Math.max(0, ranked.length - limit) };
     }
 
     const radius = clamp(Math.min(layout.gap * .21, 4.7) * zoom ** .44, 1.55, 7.35);
-    if (!geometry || geometry.layout !== layout || geometry.key !== cameraKey || geometry.width !== width || geometry.height !== height) {
-      const positions = new Map(), onscreen = [];
+    const compact = width <= 760;
+    const { visible, scopeLinks } = filter;
+    if (!geometry || geometry.layout !== layout || geometry.key !== cameraKey || geometry.width !== width || geometry.height !== height ||
+        space && geometry.focus !== focus) {
+      const onscreen = [];
+      const lift = space > 0 && space < 1 ? (1 - space) * 2.1 : 0;
+      const close = compact ? .82 : 1.12;
+      const detailLimit = close * detail + lift;
+      const sparse = visible.size <= (compact ? 100 : 170);
+      const scale = Math.max(.57, detail) ** .50;
       for (const topic of mapTopics) {
         const { x, y } = layout.points.get(topic);
-        const [cx, cy, perspective = 1, depth = 0] = screen(x, y, topic);
-        const hitRadius = space ? clamp(8 + radius * perspective, 9, 17) : Math.min(14, 8 + radius);
-        const size = radius * (.67 + .32 * Math.min(1, Math.sqrt(a.get(topic) / 10))) *
-          perspective * (1 + space * (.16 + .21 * depth));
-        const mark = { n: topic, x: cx - hitRadius, y: cy - hitRadius, w: 2 * hitRadius, h: 2 * hitRadius, cx, cy, r: size, depth, perspective };
-        positions.set(topic, mark);
-        if (cx >= -hitRadius && cx <= width + hitRadius && cy >= -hitRadius && cy <= height + hitRadius) onscreen.push(mark);
+        const body = universe?.byTopic.get(topic);
+        const [cx, cy, perspective = 1, depth = 0] = screen(x, y, topic, scratch, body);
+        const flatRadius = radius * (.67 + .32 * Math.min(1, Math.sqrt(a.get(topic) / 10)));
+        const unit = body?.star ? (compact ? 5.5 : 7.0) : body?.kind === "shared" ? 4.3 : body?.depth > 1 ? 2.15 : 3.0;
+        const planetRadius = clamp(unit * scale * perspective * (.92 + .21 * (body?.seed ?? .5)), 1.45, 17);
+        const size = flatRadius + (planetRadius - flatRadius) * space;
+        const hitRadius = space ? Math.max(size + 2, compact ? 7 : 8) : Math.min(14, 8 + radius);
+        const inspect = space ? Math.max(size, (body?.star ? 9.2 : 10.8) * (compact ? 1 : 1.25)) : size;
+        const mark = positions.get(topic);
+        mark.cx = cx;
+        mark.cy = cy;
+        mark.x = cx - hitRadius;
+        mark.y = cy - hitRadius;
+        mark.w = mark.h = 2 * hitRadius;
+        mark.r = size;
+        mark.inspect = inspect;
+        mark.depth = depth;
+        mark.body = body;
+        mark.detail = !body || body.star || focus.foreground.has(topic) || sparse && visible.has(topic) ? 1
+          : clamp((detailLimit - body.reveal + .084) / .25, 0, 1);
+        if (mark.detail > 0 && cx >= -hitRadius && cx <= width + hitRadius && cy >= -hitRadius && cy <= height + hitRadius) {
+          onscreen.push(mark);
+        }
       }
-      if (space) onscreen.sort((first, second) => first.depth - second.depth);
-      geometry = { layout, key: cameraKey, width, height, positions, onscreen };
+      if (space) {
+        const cap = compact ? 245 : 420;
+        if (onscreen.length > cap) {
+          onscreen.sort((a, b) => Number(focus.foreground.has(b.n)) - Number(focus.foreground.has(a.n)) ||
+            Number(visible.has(b.n)) - Number(visible.has(a.n)) || a.body.reveal - b.body.reveal || b.depth - a.depth);
+          onscreen.length = cap;
+        }
+        onscreen.sort((first, second) => first.depth - second.depth);
+      }
+      geometry = { layout, key: cameraKey, width, height, onscreen, focus };
     }
 
-    const { positions, onscreen } = geometry;
-    const { visible, scopeLinks } = filter;
+    const { onscreen } = geometry;
     if (!hitList || hitList.geometry !== geometry || hitList.visible !== visible) {
-      hitList = { geometry, visible, hits: onscreen.filter(({ n: node }) => visible.has(node)) };
+      hitList = { geometry, visible, hits: onscreen.filter(mark => mark.detail > .38 && visible.has(mark.n)) };
     }
+
     const { shown, connections, secondary, remaining } = focus;
     const related = shown.map(({ edge, neighbor }) => ({ ...positions.get(neighbor), secondary: secondary.has(edge) }));
-    return { positions, onscreen, related, hits: hitList.hits, connections, secondary, remaining, scopeLinks, visible, radius, space,
+    return { positions, onscreen, related, hits: hitList.hits, connections, secondary, remaining, scopeLinks, visible, radius, space, compact,
       showTrophies: scope.olympiads.size > 0 || zoom >= (width < 620 ? 1.75 : 1.28), empty: !visible.size };
   };
 }
@@ -339,8 +365,8 @@ function curvePoint(start, control, end, progress) {
   };
 }
 
-export function drawTopicPlane(context, { width, height, color, chosen, motion, view, previewed, lift, globe }) {
-  const { positions, onscreen, hits, showTrophies, space } = view;
+export function drawTopicPlane(context, { width, height, color, chosen, focus, motion, view, previewed, lift, dark }) {
+  const { positions, onscreen, hits, showTrophies, space, compact } = view;
   const liftEnergy = lift ? Math.sin(Math.PI * space) : 0;
   const lightPlane = -1.1 + space * 2.2;
 
@@ -453,84 +479,69 @@ export function drawTopicPlane(context, { width, height, color, chosen, motion, 
     context.fill();
   }
 
-  context.save();
-  context.lineCap = "round";
-  drawGlobeAtmosphere(context, globe, color.brand, space, motion.dim);
-  for (const [edge, strength] of motion.edges) paintEdge(edge, strength);
-  for (const mark of onscreen) {
+  function paintMark(mark, selected = false) {
     const { n: node, cx, cy, r: baseRadius, depth } = mark;
     const opacity = motion.opacity.get(node);
-    if (!opacity || node === chosen) continue;
+    if (!opacity) return;
     const centre = motion.centres.get(node) ?? 0;
     const emphasis = Math.max(centre, motion.highlights.get(node) ?? 0);
     const distance = motion.arrival < 1 ? Math.min(1, Math.hypot((cx - width / 2) / (width / 2), (cy - height / 2) / (height / 2))) : 0;
     const progress = clamp((motion.arrival - distance * .48) / .52, 0, 1);
     const entrance = 1 - (1 - progress) ** 2;
     const sweep = liftEnergy ? liftEnergy * clamp(1 - Math.abs(depth - lightPlane) * 3.4, 0, 1) ** 2 : 0;
-    const radius = baseRadius * (.82 + .18 * opacity + .16 * emphasis) * (.52 + .48 * entrance) * (1 + .14 * sweep);
-    if (centre > .01) {
+    const ordinarySize = baseRadius * (.82 + .18 * opacity + .16 * emphasis) *
+      (.52 + .48 * entrance) * (1 + .14 * sweep);
+    const inspection = Math.max(centre, selected ? .39 : 0);
+    const arrival = motion.arrivals.get(node);
+    const shine = arrival === undefined ? 0 : opacity * (1 - arrival) ** 1.45;
+    const impact = motion.impact?.node === node ? (1 - motion.impact.age / impactDuration) ** 2 : 0;
+    const radius = space ? (ordinarySize + (mark.inspect - ordinarySize) * inspection) * (1 + .18 * shine + .14 * impact)
+      : selected ? baseRadius : ordinarySize;
+    if (!space && centre > .01 && !selected) {
       context.globalAlpha = .24 * opacity * centre;
       context.strokeStyle = color[node.d];
       context.lineWidth = 1;
       circle(cx, cy, radius + 3 + 3 * centre);
       context.stroke();
     }
-    const shade = 1 - space * (.29 - .26 * depth) * (1 - .84 * emphasis) * (1 - .82 * sweep);
-    const alpha = shade * opacity * (.22 + .78 * entrance) * (.93 + .07 * emphasis) * (1 - .62 * motion.dim * (1 - emphasis));
-    const highlight = Math.max(sweep * .82, space * clamp((depth + .04) * 1.09, 0, 1));
-    context.fillStyle = color[node.d];
-    if (highlight > .24 && radius > 2.45) {
-      context.globalAlpha = alpha * highlight * .22;
-      circle(cx, cy, radius + 1.6);
-      context.fill();
-    }
+    const distanceShade = compact ? .29 - .26 * depth : .72 * (1 - clamp((depth + .82) / 1.52, 0, 1));
+    const shade = 1 - space * distanceShade * (1 - .84 * emphasis) * (1 - .82 * sweep);
+    const alpha = selected ? 1 : shade * opacity * mark.detail * (.22 + .78 * entrance) *
+      (1 - (1 - space) * .07 * (1 - emphasis)) * (1 - (space ? .72 : .62) * motion.dim * (1 - emphasis));
+    if (alpha < .012) return;
+    const tint = color[node.d];
     if (space) {
-      drawPlanet(context, cx, cy, radius, color[node.d], alpha, space);
+      drawOrbPulse(context, cx, cy, radius, tint, Math.max(.15 * inspection, .46 * shine, .62 * impact) * space);
+      drawTopicOrb(context, cx, cy, radius, tint, alpha, space, mark.body.star, dark);
     } else {
+      context.fillStyle = tint;
       context.globalAlpha = alpha;
       circle(cx, cy, radius);
       context.fill();
     }
-    if (space < .6 && highlight > .32 && radius > 2.7) {
-      context.globalAlpha = alpha * highlight * .60;
-      context.fillStyle = color.fields[node.d];
-      circle(cx - radius * .27, cy - radius * .34, Math.max(.56, radius * .22));
-      context.fill();
+    if (selected && !space) {
+      context.strokeStyle = tint;
+      context.lineWidth = 1;
+      context.globalAlpha = .84;
+      circle(cx, cy, radius + 4);
+      context.stroke();
     }
     context.globalAlpha = alpha;
-    if (showTrophies) paintTrophy(mark, radius, .68 + .32 * entrance);
-    paintWaveAt(mark, radius, opacity);
+    if (!space && showTrophies || selected) paintTrophy(mark, radius, selected ? 1 : .68 + .32 * entrance);
+    if (!space) paintWaveAt(mark, radius, selected ? 1 : opacity);
+  }
+
+  context.save();
+  context.lineCap = "round";
+  if (!space) for (const [edge, strength] of motion.edges) paintEdge(edge, strength);
+  for (const mark of onscreen) {
+    if (mark.n !== chosen && (!space || mark.n !== focus)) paintMark(mark);
   }
   const selected = hits.find(({ n: node }) => node === chosen);
-  if (selected) {
-    const { cx, cy, r: baseRadius } = selected;
-    const radius = baseRadius * (1 + .23 * space);
-    const tint = color[chosen.d];
-    if (space) {
-      drawPlanet(context, cx, cy, radius, tint, 1, space);
-    } else {
-      context.fillStyle = tint;
-      context.globalAlpha = 1;
-      circle(cx, cy, radius);
-      context.fill();
-    }
-    context.strokeStyle = tint;
-    context.lineWidth = 1;
-    context.globalAlpha = .84;
-    const orbit = radius + 4;
-    context.beginPath();
-    context.ellipse(cx, cy, orbit, orbit * (1 - .38 * space), -.29 * space, 0, Math.PI * 2);
-    context.stroke();
-    context.globalAlpha = 1;
-    paintTrophy(selected, radius);
-    paintWaveAt(selected, radius, 1);
-  }
-  if (motion.impact) {
-    const { node, age } = motion.impact;
-    const { cx, cy, r } = positions.get(node);
-    if (cx > -32 && cx < width + 32 && cy > -32 && cy < height + 32) {
-      drawPlanetImpact(context, cx, cy, r, age, color[node.d], color.signal, width < 620, space);
-    }
+  if (selected) paintMark(selected, true);
+  if (space && focus && focus !== chosen) {
+    const inspected = positions.get(focus);
+    if (inspected) paintMark(inspected);
   }
   context.restore();
 }
