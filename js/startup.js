@@ -32,12 +32,9 @@ function afterPaint() {
 function startEntrance(expectBoard) {
   if (document.hidden || reduced.matches) {
     removeSplash();
-    return Promise.resolve();
+    return;
   }
   entrance.hidden = false;
-  const finished = new Promise(resolve => {
-    document.addEventListener("quabla:entrance-end", resolve, { once: true });
-  });
   const limit = setTimeout(removeSplash, 1600);
   void import("./app-entrance.js").then(({ playEntrance }) => {
     clearTimeout(limit);
@@ -47,7 +44,6 @@ function startEntrance(expectBoard) {
     removeSplash();
     console.error(error);
   });
-  return finished;
 }
 
 async function showWelcome() {
@@ -79,9 +75,14 @@ async function start() {
   status.textContent = opening[document.documentElement.lang] ?? opening.en;
   const expectBoard = opensWithWelcome();
   const wasAnimated = !entrance.hidden;
-  const finished = startEntrance(expectBoard);
+  // The board has its own lightweight preview. Keep the catalogue out of
+  // its transition, but let direct visits prepare their route under the splash.
+  const waitForBoard = expectBoard && wasAnimated
+    ? new Promise(resolve => document.addEventListener("quabla:entrance-end", resolve, { once: true }))
+    : null;
+  startEntrance(expectBoard);
   const preview = expectBoard ? showWelcome().catch(error => console.error(error)) : undefined;
-  await finished;
+  if (waitForBoard) await waitForBoard;
   if (wasAnimated) await afterPaint();
   const [{ startApp }, disposePreview] = await Promise.all([
     import("./app.js"), preview, loadMath(),

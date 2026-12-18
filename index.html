@@ -53,6 +53,7 @@
     </div>
   </div>
   <div class="app-entrance" aria-hidden="true" hidden>
+    <canvas class="app-entrance-field"></canvas>
     <div class="app-entrance-board">
       <div class="app-entrance-writing">
         <div class="app-entrance-emblem">
@@ -65,8 +66,19 @@
           </svg>
         </div>
         <div class="app-entrance-word" data-original-language>
-          <span class="app-entrance-lettering"><span class="app-entrance-ink">QUABLA</span></span>
-          <span class="app-entrance-chalk"></span>
+          <svg class="app-entrance-lettering" viewBox="0 0 452 96" focusable="false">
+            <mask id="entrance-writing" maskUnits="userSpaceOnUse" x="0" y="0" width="452" height="96">
+              <g fill="none" stroke="white" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+                <path pathLength="1" d="M36 13C0 13 0 76 36 76S72 13 35 13M44 58L73 81"/>
+                <path pathLength="1" d="M98 10V54Q98 76 121 76T144 54V10"/>
+                <path pathLength="1" d="M175 80L201 11L227 80M183 58H221"/>
+                <path pathLength="1" d="M259 80V14H279Q297 14 297 28T279 43H259H281Q301 43 301 59T282 75H259"/>
+                <path pathLength="1" d="M335 10V75H373"/>
+                <path pathLength="1" d="M393 80L419 11L445 80M401 58H439"/>
+              </g>
+            </mask>
+            <text x="0 86 168 246 322 386" y="79" mask="url(#entrance-writing)">QUABLA</text>
+          </svg>
           <span class="app-entrance-eraser"></span>
         </div>
       </div>

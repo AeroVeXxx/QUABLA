@@ -22,11 +22,30 @@ const vertices = [[19.4, 3.3], [33.8, 11.6], [33.8, 28.4], [19.4, 36.7], [5, 28.
 const rim = [[28, 31.75], ...vertices.slice(3), ...vertices.slice(0, 2), [33.8, 26.2]];
 const ring = [[19.4, 10.9], [27.3, 15.4], [27.3, 24.6], [19.4, 29.1], [11.5, 24.6], [11.5, 15.4], [19.4, 10.9]];
 const tail = [[21.4, 21.35], [34.75, 34.7]];
-const introMotes = Array.from({ length: 32 }, (_, index) => {
-  const angle = index * Math.PI * (3 - Math.sqrt(5));
-  const latitude = 1 - 2 * (index + .5) / 32;
-  return { angle, latitude, spread: Math.sqrt(1 - latitude ** 2), track: tracks[index % tracks.length] };
-});
+const lights = new Map();
+
+// A soft point light is shared by the flying tips, the facets and the satellites.
+function illuminate(context, [x, y], color, radius, brightness) {
+  if (brightness < .01) return;
+  if (!lights.has(color)) {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 128;
+    const ctx = tile.getContext("2d");
+    const light = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    light.addColorStop(0, color);
+    light.addColorStop(.16, color + "88");
+    light.addColorStop(.48, color + "28");
+    light.addColorStop(1, color + "00");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, 128, 128);
+    lights.set(color, tile);
+  }
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  context.globalAlpha = brightness;
+  context.drawImage(lights.get(color), x - radius, y - radius, radius * 2, radius * 2);
+  context.restore();
+}
 
 function ease(value) {
   const t = limit(value);
@@ -63,8 +82,12 @@ function orbitalPath(track) {
   };
 }
 
-function orbitCamera(time, pointer) {
-  return projector(.18 + time * .28 + pointer.x * .4, .23 + Math.sin(time * .76) * .21 + pointer.y * .28, -.09);
+function orbitCamera(time, pointer, opening = 0) {
+  return projector(
+    mix(.18 + time * .28 + pointer.x * .4, -.81 + time * .49, opening),
+    mix(.23 + Math.sin(time * .76) * .21 + pointer.y * .28, .17 * Math.cos(time * 2.3), opening),
+    mix(-.09, .16 * Math.sin(time * 2.1), opening),
+  );
 }
 
 function orbitBubbles(track, path, phase, time) {
@@ -178,12 +201,60 @@ function revealPolyline(points, progress) {
   return [...points.slice(0, step + 1), [mix(x, nextX, end - step), mix(y, nextY, end - step)]];
 }
 
-function paintCrest(context, palette, time, pointer, progress, scale) {
+function facet(context, points, color, alpha) {
+  context.beginPath();
+  for (const [x, y] of points) context.lineTo(x, y);
+  context.closePath();
+  context.fillStyle = color;
+  context.globalAlpha = alpha;
+  context.fill();
+}
+
+function paintCrystal(context, project, scale, time, progress, opening) {
+  const faces = [];
+  const toScreen = (x, y, z) => project(x * scale, y * scale, z * scale);
+  for (let i = 0; i < 6; i++) {
+    const loose = 1 - ease((progress - .18 - i * .035) / .41);
+    const angle = (i - 1) * TAU / 6 - loose * .83;
+    const offset = 73 * loose;
+    const depth = 16 + loose * (i % 2 ? 50 : -68);
+    const corner = (side, radius, height) => {
+      const a = angle + side * Math.PI / 6;
+      return toScreen(offset * Math.cos(angle) + radius * Math.cos(a),
+        offset * Math.sin(angle) + radius * Math.sin(a), depth + height);
+    };
+    const outer = [corner(-1, 60, 0), corner(1, 60, 0)];
+    const inner = [corner(-1, 39, -6), corner(1, 39, -6)];
+    const cut = corner(0, 45, 6);
+    faces.push({ outer, inner, cut, angle, loose });
+  }
+  faces.sort((a, b) => a.cut[2] - b.cut[2]);
+  context.save();
+  const alpha = opening * ease((progress - .19) / .23);
+  if (progress > .63) {
+    const center = vertices.map(([x, y]) => toScreen((x - 19.4) * 2.4, (y - 20) * 2.4, 8));
+    facet(context, center, "#0a2047", .94 * alpha * ease((progress - .63) / .14));
+  }
+  for (const { outer: [a, b], inner: [c, d], cut, angle, loose } of faces) {
+    const light = .5 + .5 * Math.cos(angle + time * 2.8);
+    const opacity = alpha * (1 - loose * .47);
+    facet(context, [a, b, cut], "#92d3ff", opacity * (.32 + .56 * light));
+    facet(context, [a, cut, c], "#386edc", opacity * .85);
+    facet(context, [b, d, cut], "#65beff", opacity * (.19 + .5 * light));
+    facet(context, [c, cut, d], "#1c509c", opacity * .74);
+    lineInk(context, [a, b, d, c, a], "#c1ebff", 1.05, opacity * .76);
+    lineInk(context, [a, cut, d], "#c1ebff", .7, opacity * .59);
+    illuminate(context, a, "#4d9fff", 32, opacity * light * .55);
+  }
+  context.restore();
+}
+
+function paintCrest(context, palette, time, pointer, progress, scale, opening) {
   if (progress <= .20) return;
   const project = projector(
-    .39 + .39 * Math.sin(time * .65) + pointer.x * .47,
-    .14 + .22 * Math.sin(time * .58) + pointer.y * .33,
-    -.05 + .095 * Math.sin(time * .41) + pointer.x * .06,
+    mix(.39 + .39 * Math.sin(time * .65) + pointer.x * .47, -.95 + .65 * time, opening),
+    mix(.14 + .22 * Math.sin(time * .58) + pointer.y * .33, .34 * Math.cos(time * 1.4), opening),
+    mix(-.05 + .095 * Math.sin(time * .41) + pointer.x * .06, -.26 * (1 - progress), opening),
   );
   const face = (points, depth) => points.map(([x, y]) => project((x - 19.4) * 3.6 * scale, (y - 20) * 3.6 * scale, depth * scale));
   const front = face(vertices, 16), back = face(vertices, -14);
@@ -204,16 +275,18 @@ function paintCrest(context, palette, time, pointer, progress, scale) {
   }
   context.restore();
   lineInk(context, [...back, back[0]], palette.math, 1.16, volume * .48, [2.4, 2.1]);
+  if (opening) paintCrystal(context, project, scale, time, progress, opening);
   lineInk(context, revealPolyline(face(rim, 16), volume), palette.math, 2.35, .92);
-  lineInk(context, revealPolyline(face(ring, 17), limit((progress - .42) / .36)), palette.ink, 3.75, .98);
-  lineInk(context, revealPolyline(face(tail, 17), limit((progress - .76) / .19)), palette.ink, 4.3, .98);
+  lineInk(context, revealPolyline(face(ring, 17), limit((progress - .42) / .36)), palette.ink, 3.75 + 3 * opening, .98);
+  lineInk(context, revealPolyline(face(tail, 17), limit((progress - .76) / .19)), palette.ink, 4.3 + 3 * opening, .98);
 }
 
 export function paintWelcomeOrbits(context, palette, {
   time, progress, pointer = { x: 0, y: 0 }, compact, opacity = 1, bubbleOpacity = opacity, crestScale = 1, boost = 0, opening = 0,
+  departing = false,
 }) {
   if (!progress) return;
-  const camera = opacity || bubbleOpacity ? orbitCamera(time, pointer) : null;
+  const camera = opacity || bubbleOpacity ? orbitCamera(time, pointer, opening) : null;
   const visibility = limit((progress - .52) / .38);
   const orbits = !camera ? [] : tracks.map(track => {
     const path = fraction => camera(...track.at(fraction));
@@ -229,44 +302,61 @@ export function paintWelcomeOrbits(context, palette, {
   });
   for (const orbit of orbits) paintTrack(context, orbit, false, palette, opacity, boost);
   if (bubbleOpacity) paintBubbles(context, orbits, false, palette, bubbleOpacity);
-  paintCrest(context, palette, time, pointer, progress, crestScale);
+  paintCrest(context, palette, time, pointer, progress, crestScale, opening);
   for (const orbit of orbits) paintTrack(context, orbit, true, palette, opacity, boost);
   if (bubbleOpacity) paintBubbles(context, orbits, true, palette, bubbleOpacity);
-  if (opening && camera) paintOrbitHeads(context, palette, camera, progress, opening);
+  if (opening && camera && !departing) paintOrbitHeads(context, palette, camera, progress, opening, time);
 }
 
-function paintOrbitHeads(context, palette, camera, progress, intensity) {
+function paintOrbitHeads(context, palette, camera, progress, intensity, time) {
   for (const track of tracks) {
     const write = limit((progress - track.start) / .59);
-    if (write <= 0 || write >= 1) continue;
-    const angle = track.phase + write;
-    const tip = camera(...track.at(angle));
-    const wake = Array.from({ length: 5 }, (_, index) => camera(...track.at(angle - Math.min(write, (4 - index) * .012))));
-    lineInk(context, wake, palette[track.color], 3.8 * tip[3], intensity * .65);
-    paintWelcomeBubble(context, tip, 3.8 * tip[3], palette[track.color], palette.ink, intensity, .66, 0);
+    if (write <= 0) continue;
+    const color = palette[track.color];
+    const drawing = write < 1;
+    const angle = track.phase + (drawing ? write : time * track.speed);
+    const brightness = intensity * (drawing ? Math.min(1, (1 - write) * 7) : ease((progress - .72) / .19));
+    const direction = drawing ? 1 : Math.sign(track.speed);
+    const length = Math.min(write, drawing ? .12 : .17);
+    const wake = Array.from({ length: 15 }, (_, i) => camera(...track.at(angle - direction * length * (1 - i / 14))));
+    const tip = wake.at(-1);
+    const strength = brightness * (tip[2] > 0 ? 1 : .67);
+    lineInk(context, wake, color, 6 * tip[3], strength * .13);
+    lineInk(context, wake.slice(4), color, 2.2 * tip[3], strength * .65);
+    lineInk(context, wake.slice(10), palette.ink, 1.18 * tip[3], strength);
+    illuminate(context, tip, color, 29 * tip[3], strength * .84);
+    paintWelcomeBubble(context, tip, (drawing ? 3.5 : 4.7) * tip[3], palette.ink, palette.ink, strength, 1, 0);
   }
 }
 
 function paintAssembly(context, palette, elapsed, compact) {
-  if (elapsed >= 1000) return;
-  const arrive = ease((elapsed - 80) / 590);
-  const alpha = ease(elapsed / 165) * (1 - ease((elapsed - 475) / 525));
-  const project = projector(-.7 + 1.05 * arrive, .51 - .32 * arrive, -.17 + .15 * arrive);
-  const radius = mix(242, 74, arrive);
-  const count = compact ? 16 : introMotes.length;
-  for (let index = 0; index < count; index++) {
-    const { angle, latitude, spread, track } = introMotes[index];
-    const radiusAt = radius * (index % 3 === 0 ? .84 : 1);
-    const turn = angle + elapsed * (.00038 + (index % 3) * .00016);
-    const x = radiusAt * spread * Math.cos(turn), z = radiusAt * spread * Math.sin(turn);
-    const y = radiusAt * latitude;
-    const point = project(x, y, z, .85);
-    const light = alpha * (.31 + .58 * limit((point[2] + 80) / 170));
-    const color = palette[track.color];
-    const trail = 1.03 + (1 - arrive) * .16;
-    lineInk(context, [project(x * trail, y * trail, z * trail, .85), point], color, 1, light * .52);
-    paintWelcomeBubble(context, point, (index % 4 ? 1.65 : 2.9) * point[3], color, palette.ink, light, .8, 0);
+  if (elapsed > 1280) return;
+  const flash = Math.exp(-(((elapsed - 470) / 165) ** 2));
+  const alpha = 1 - ease((elapsed - 900) / 380);
+  illuminate(context, orbitCenter, "#4a9aff", 152, alpha * (.35 + .59 * flash));
+  const count = compact ? 44 : 96;
+  const project = projector(-.51 + elapsed * .0012, .16, -.14);
+  context.save();
+  for (let i = 0; i < count; i++) {
+    // Stagger the collapse and rebound, keeping the same particles through both.
+    const t = elapsed - (i % 13) * 13;
+    const collapse = ease(t / 460);
+    const scatter = ease((t - 430) / 645);
+    const radius = 244 - 199 * collapse + (83 + 67 * (i % 5) / 4) * scatter;
+    const angle = i * 2.39996 + collapse * 1.34 + .6 * scatter;
+    const y = (i + .5) * 2 / count - 1;
+    const span = Math.sqrt(1 - y * y);
+    const point = project(radius * span * Math.cos(angle), radius * y, radius * span * Math.sin(angle), .66);
+    const strength = alpha * limit((point[2] + 211) / 289) * (.41 + .56 * (i % 3) / 2);
+    const color = palette[tracks[i % tracks.length].color];
+    if (i % 6 === 0) illuminate(context, point, color, 13, strength * .57);
+    context.globalAlpha = strength;
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(point[0], point[1], (i % 6 === 0 ? 2 : 1.05) * point[3], 0, TAU);
+    context.fill();
   }
+  context.restore();
 }
 
 function orbitBounds(element) {
@@ -288,8 +378,8 @@ export function createEntranceOrbits(canvas) {
 
   function resize(width, height) {
     compact = width < 440 || matchMedia("(pointer: coarse)").matches;
-    const budget = compact ? 160_000 : 460_000;
-    const density = Math.min(window.devicePixelRatio || 1, compact ? 1.25 : 1.5, Math.sqrt(budget / (width * height)));
+    const budget = compact ? 290_000 : 700_000;
+    const density = Math.min(window.devicePixelRatio || 1, 1.8, Math.sqrt(budget / (width * height)));
     canvas.width = Math.max(1, Math.round(width * density));
     canvas.height = Math.max(1, Math.round(height * density));
     const scale = Math.min(canvas.width / orbitWidth, canvas.height / orbitHeight);
@@ -300,18 +390,23 @@ export function createEntranceOrbits(canvas) {
   }
   resize(canvas.clientWidth, canvas.clientHeight);
 
-  function paint(elapsed) {
+  const orbitTime = elapsed => elapsed / 1000 + .53 * (1 - Math.exp(-elapsed / 320));
+
+  function paint(elapsed, handoff = 0, departing = false) {
     context.clearRect(...clearBox);
-    const drawing = ease(elapsed / 690);
-    const time = elapsed / 1000 + .62 * (1 - Math.exp(-elapsed / 350));
+    const drawing = ease(elapsed / 660);
+    const time = orbitTime(elapsed);
+    const opening = 1 - ease(handoff);
     paintAssembly(context, palette, elapsed, compact);
     paintWelcomeOrbits(context, palette, {
       time,
-      progress: .18 + .82 * drawing,
-      opening: 1 - ease((elapsed - 580) / 340),
-      crestScale: mix(.87, 1, drawing),
-      boost: .64 * (1 - ease((elapsed - 620) / 520)),
+      progress: .26 + .74 * drawing,
+      opening,
+      crestScale: 1 + opening * (.17 - .32 * (1 - drawing)),
+      boost: .9 * opening,
       compact,
+      bubbleOpacity: departing ? 0 : 1,
+      departing,
     });
     if (!painted) {
       canvas.setAttribute("data-ready", "");
@@ -320,7 +415,32 @@ export function createEntranceOrbits(canvas) {
     return time;
   }
 
-  function glideTo(target) {
+  function departure(elapsed) {
+    const bounds = orbitBounds(canvas);
+    const scale = bounds.width / orbitWidth;
+    const time = orbitTime(elapsed);
+    const camera = orbitCamera(time, { x: 0, y: 0 }, 1);
+    return tracks.map(track => {
+      const path = fraction => camera(...track.at(fraction));
+      const phase = track.phase + time * track.speed;
+      return {
+        discipline: track.color,
+        ink: palette[track.color],
+        bubbles: orbitBubbles(track, path, phase, time).map(({ position: [x, y, , depthScale], radius, opacity }, index) => {
+          const offset = phase - Math.sign(track.speed) * bubbles[index].offset;
+          const [nextX, nextY] = path(offset + Math.sign(track.speed) * .018);
+          return {
+            x: bounds.x + x * scale, y: bounds.y + y * scale,
+            dx: (nextX - x) * scale, dy: (nextY - y) * scale,
+            radius: radius * scale * depthScale,
+            opacity,
+          };
+        }),
+      };
+    });
+  }
+
+  function glideTo(target, duration) {
     const from = orbitBounds(canvas);
     const destination = orbitBounds(target);
     if (!from.width || !destination.width) return null;
@@ -329,17 +449,18 @@ export function createEntranceOrbits(canvas) {
     canvas.style.width = destination.width + "px";
     canvas.style.height = destination.height + "px";
     const arcHeight = Math.min(22, Math.abs(from.x - destination.x) * .09);
-    const move = progress => {
+    // The compositor can keep the arc moving while the board is being laid out.
+    const keyframes = Array.from({ length: 25 }, (_, index) => {
+      const progress = index / 24;
       const t = progress * progress * (3 - 2 * progress);
       const arch = arcHeight * 4 * t * (1 - t);
       const x = mix(from.x, destination.x, t), y = mix(from.y, destination.y, t) - arch;
       const scale = mix(from.width, destination.width, t) / destination.width;
-      canvas.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
-    };
-    move(0);
+      return { transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})` };
+    });
     document.body.append(canvas);
-    return move;
+    return canvas.animate(keyframes, { duration, fill: "both" });
   }
 
-  return { paint, glideTo, get compact() { return compact; } };
+  return { paint, glideTo, departure, get compact() { return compact; } };
 }

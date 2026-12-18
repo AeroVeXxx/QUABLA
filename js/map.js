@@ -141,9 +141,12 @@ let orbitsPaused = false;
 let waitingForPlane = false;
 const relationsDialog = d(".topic-relations-dialog", le);
 let topicOverlay;
+const openingSplash = document.querySelector(".app-entrance:not([hidden])");
+let sentEntrance = false;
+if (openingSplash) on(document, "quabla:entrance-end", request, { once: true });
 
 function updateOrbits(now, blocked) {
-  const active = wt && space.enabled && !blocked && !orbitsPaused && !Qe.matches && !document.hidden;
+  const active = wt && space.enabled && !blocked && !orbitsPaused && !Qe.matches && !document.hidden && !openingSplash?.isConnected;
   if (!active) {
     lastOrbit = undefined;
     return false;
@@ -529,7 +532,7 @@ function drawTopicView(now, pose, spaceAnimating, moving, orbiting) {
     topicOverlay = { key: overlayKey, peek };
   }
 
-  const motion = Ze(focus, view, movingLabels, now, Qe.matches, Qt);
+  const motion = Ze(focus, view, movingLabels, now, Qe.matches || Boolean(openingSplash?.isConnected), Qt);
   Y(me, { width: it, height: nt, color: zt, chosen: rt, focus, motion, view, dark: At !== "light",
     previewed: topicOverlay?.peek ? focus : null, lift: spaceAnimating && pose.spread > 0 && pose.spread < 1 });
   le.toggleAttribute("data-topic-focus", Boolean(focus));
@@ -542,6 +545,12 @@ function drawTopicView(now, pose, spaceAnimating, moving, orbiting) {
   Te.draw([], selected);
   ke([], selected);
   drawMini(view, moving);
+  if (!sentEntrance && openingSplash?.isConnected && !moving && view.hits.length) {
+    sentEntrance = true;
+    openingSplash.dispatchEvent(new CustomEvent("quabla:map-entrance", {
+      detail: { canvas: de, width: it, height: nt, hits: view.hits, colors: zt },
+    }));
+  }
   if (motion.running) request();
   else if (orbiting && !view.empty) queueOrbits(now);
 }
